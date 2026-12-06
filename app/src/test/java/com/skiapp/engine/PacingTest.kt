@@ -1,6 +1,8 @@
 package com.skiapp.engine
 
+import com.skiapp.data.Balance
 import com.skiapp.data.Stations
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -45,13 +47,16 @@ class PacingTest {
      *   bajar de unos 30 min.
      * - La Gran Estación se puede estrenar entre las 5 y las 8 h, y su primera temporada llega a la
      *   última zona en 2–4 h.
-     * - Todo completo entre las 15 y las 25 h, sin ningún rato de más de 25 min sin nada que comprar.
+     * - Todo completo (tienda, logros y las dos estaciones) entre las 15 y las 25 h, sin ningún rato
+     *   de más de 25 min sin nada que comprar.
+     * - Varios logros en la primera hora, para que siempre haya un objetivo cerca.
      */
     @Test
     fun `la partida entera llega a todo a su tiempo`() {
         val bot = PacingBot()
         bot.run(maxSeconds = 30 * 3600.0, dt = 0.2, stopAtLastZone = false, closeSeasons = true) { it.finished }
         println(bot.seasonTable())
+        println(bot.achievementTable())
         println("Pausa más larga sin compras: %.1f min (desde el min %.1f)".format(bot.longestWait / 60, bot.longestWaitFrom / 60))
         println("Todo completo a las %.2f h".format(bot.time / 3600))
 
@@ -72,6 +77,9 @@ class PacingTest {
         assertTrue("Gran Estación estrenada a las ${opened?.div(3600)} h", opened != null && opened in 5 * 3600.0..8 * 3600.0)
         val great = bot.seasons.first { it.station == Stations.great.id }.lastZone
         assertTrue("Gran Estación, primera temporada: ${great?.div(3600)} h", great != null && great in 2 * 3600.0..4 * 3600.0)
+        assertEquals("logros conseguidos", Balance.achievements.size, bot.achievementAt.size)
+        val firstHour = bot.achievementAt.values.count { it <= 3600.0 }
+        assertTrue("logros en la primera hora: $firstHour", firstHour >= 6)
         assertTrue("todo completo a las ${bot.time / 3600} h", bot.finished && bot.time in 15 * 3600.0..25 * 3600.0)
         assertTrue("pausa más larga sin compras: ${bot.longestWait / 60} min", bot.longestWait < 25 * 60.0)
     }

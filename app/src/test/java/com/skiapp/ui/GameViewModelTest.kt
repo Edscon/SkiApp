@@ -182,9 +182,38 @@ class GameViewModelTest {
         assertEquals(s, store.saved)
         val n = vm.notices.value.single() as Notice.SeasonStarted
         assertEquals(2, n.season)
-        assertEquals(GameEngine.crystalBonus(gained), n.bonus, 1e-12)
+        assertEquals(s.progress.incomeBonus, n.bonus, 1e-12)
         // Sin la última zona no se puede volver a cerrar.
         assertFalse(vm.closeSeason())
+        vm.onStop()
+    }
+
+    @Test
+    fun `un logro nuevo avisa y deja de ser novedad al abrir Progreso`() = runTest(dispatcher) {
+        val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(generators = mapOf("taquillero" to 1))))
+        vm.onStart()
+        runCurrent()
+        play(200)
+        val n = vm.notices.value.single() as Notice.AchievementsEarned
+        assertEquals(listOf("taquillero"), n.ids)
+        assertTrue(progressHasNews(vm.state.value))
+        vm.markAchievementsSeen()
+        assertFalse(progressHasNews(vm.state.value))
+        vm.onStop()
+    }
+
+    @Test
+    fun `varios logros a la vez van en un aviso y al cargar no se avisa de los que ya habia`() = runTest(dispatcher) {
+        val saved = GameEngine.newGame(now).copy(
+            generators = mapOf("taquillero" to 1), services = mapOf("cafeteria" to 1), upgrades = setOf("tpv"),
+            progress = Progress(achievements = setOf("taquillero"), achievementsSeen = 1),
+        )
+        val vm = newVm(MemoryStore(saved))
+        vm.onStart()
+        runCurrent()
+        play(200)
+        val n = vm.notices.value.single() as Notice.AchievementsEarned
+        assertEquals(listOf("servicio", "mejora"), n.ids)
         vm.onStop()
     }
 
@@ -206,7 +235,7 @@ class GameViewModelTest {
         assertEquals(s, store.saved)
         val n = vm.notices.value.single() as Notice.StationOpened
         assertEquals(Stations.great.id, n.station)
-        assertEquals(GameEngine.crystalBonus(s.progress.crystalsEarned), n.bonus, 1e-12)
+        assertEquals(s.progress.incomeBonus, n.bonus, 1e-12)
         // Ya no hay otra estación a la que ir.
         assertFalse(vm.moveToNextStation())
         vm.onStop()

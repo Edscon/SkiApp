@@ -60,7 +60,8 @@ class SaveCodecTest {
     fun `guarda y carga el progreso entre temporadas`() {
         val s = GameEngine.newGame(5L).copy(
             progress = Progress(station = 1, seasons = 3, crystals = 12, crystalsEarned = 75, perks = setOf("capital", "plantilla"),
-                records = mapOf("1:2" to 600.0, "1:3" to 2400.0), pastEarned = 1e14, pastTaps = 9_000),
+                records = mapOf("1:2" to 600.0, "1:3" to 2400.0), achievements = setOf("taquillero", "cumbre"),
+                achievementsSeen = 1, pastEarned = 1e14, pastTaps = 9_000),
         )
         assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
     }

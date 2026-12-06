@@ -23,6 +23,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.skiapp.R
 import com.skiapp.data.Balance
 import com.skiapp.data.Stations
+import com.skiapp.engine.Achievements
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
@@ -58,7 +59,11 @@ class GameScreenTest {
     private val dir = File(System.getProperty("skiapp.screenshotDir") ?: "build/screenshots").apply { mkdirs() }
 
     private companion object {
-        fun revealedFresh(s: GameState) = Unlocks.update(s, Economy.of(s))
+        /** Como tras un tick: lo que toca desvelar y los logros ya cumplidos. */
+        fun revealedFresh(s: GameState): GameState {
+            val eco = Economy.of(s)
+            return Achievements.update(Unlocks.update(s, eco), eco)
+        }
     }
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
@@ -92,6 +97,9 @@ class GameScreenTest {
         }
 
         override fun buyPerk(id: String) = apply(GameEngine.buyPerk(state, id))
+        override fun markAchievementsSeen() {
+            state = state.copy(progress = state.progress.copy(achievementsSeen = state.progress.achievements.size))
+        }
         override fun dismissNotice() = Unit
         override fun setVibration(enabled: Boolean) {
             state = state.copy(vibration = enabled)
@@ -518,4 +526,41 @@ class GameScreenTest {
 
     @Test
     fun capturaGranEstacionPicos() = shot("pantalla_16_gran_estacion_picos", FakeGame(greatPeaks()), ShopTab.LIFTS)
+
+    @Test
+    fun `Progreso ensena los logros mas cercanos y la lista entera`() {
+        val game = FakeGame(liftBottleneck())
+        show(game)
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        val total = Balance.achievements.size
+        compose.onNodeWithText(context.getString(R.string.achievements_title, 1, total)).performScrollTo()
+        // La reputación va por la mitad (2,5 de 4,95 estrellas): es el logro más cercano.
+        compose.onNodeWithText(context.getString(R.string.ach_estrellas)).performScrollTo()
+        compose.onNodeWithText(context.getString(R.string.achievement_progress, Fmt.percent(0.5))).performScrollTo()
+        // La lista entera, con el ya conseguido marcado.
+        compose.onNodeWithText(context.getString(R.string.ach_tienda)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.achievements_show_all)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.ach_tienda)).performScrollTo()
+        compose.onNodeWithText(context.getString(R.string.achievement_done)).performScrollTo()
+        // Abrir Progreso deja vistos los logros: el punto del HUD ya no avisa de ellos.
+        assertEquals(1, game.state.progress.achievementsSeen)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun capturaLogros() {
+        show(FakeGame(summit()))
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        compose.onNodeWithText(context.getString(R.string.achievements_show_all)).performScrollTo()
+        compose.waitForIdle()
+        captureScreenRoboImage(File(dir, "pantalla_17_logros.png").path)
+    }
+
+    @Test
+    fun capturaAvisoLogro() {
+        compose.mainClock.autoAdvance = false
+        show(FakeGame(zoneReady()), notice = Notice.AchievementsEarned(listOf("zona_media")))
+        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().captureRoboImage(File(dir, "pantalla_18_aviso_logro.png").path)
+    }
 }

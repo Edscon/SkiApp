@@ -82,6 +82,10 @@ data class Progress(
     val perks: Set<String> = emptySet(),
     /** Mejor tiempo (s de juego de la temporada) en abrir cada zona, con clave «estación:zona». */
     val records: Map<String, Double> = emptyMap(),
+    /** Logros conseguidos: cada uno da +1 % de ingresos para siempre. */
+    val achievements: Set<String> = emptySet(),
+    /** Cuántos logros había la última vez que se abrió Progreso (el punto del HUD avisa de los nuevos). */
+    val achievementsSeen: Int = 0,
     // Totales de las temporadas ya cerradas (las estadísticas les suman la temporada actual).
     val pastEarned: Double = 0.0,
     val pastSkiers: Double = 0.0,
@@ -89,6 +93,10 @@ data class Progress(
     val pastSeconds: Double = 0.0,
 ) {
     fun hasPerk(id: String): Boolean = id in perks
+
+    /** Bonus de ingresos permanente: +2 % por Cristal ganado y +1 % por logro (0,5 = +50 %). */
+    val incomeBonus: Double
+        get() = Balance.CRYSTAL_BONUS * crystalsEarned + Balance.ACHIEVEMENT_BONUS * achievements.size
 
     companion object {
         fun recordKey(station: Int, zone: Int) = "$station:$zone"

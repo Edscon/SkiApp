@@ -15,8 +15,8 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Multiplicadores acumulados: los de las mejoras de la temporada y los permanentes (Cristales y
- * ventajas). Es el único sitio que los suma.
+ * Multiplicadores acumulados: los de las mejoras de la temporada y los permanentes (Cristales,
+ * logros y ventajas). Es el único sitio que los suma.
  */
 data class Modifiers(
     val clickMult: Double = 1.0,
@@ -30,8 +30,8 @@ data class Modifiers(
     val satisfactionFloor: Double = 0.0,
     val queueTolerance: Double = 1.0,
     val offlineHours: Double = Balance.OFFLINE_CAP_HOURS,
-    /** Bonus permanente de los Cristales ganados: +2 % de ingresos por Cristal. */
-    val crystalBonus: Double = 1.0,
+    /** Bonus permanente de ingresos: +2 % por Cristal ganado y +1 % por logro ([Progress.incomeBonus]). */
+    val permanentBonus: Double = 1.0,
     /** Fracción del precio que cuestan las mejoras únicas (ventaja «Ofertas»). */
     val upgradeCostMult: Double = 1.0,
     /** Múltiplo de Cristales al cerrar la temporada (ventaja «Prensa»). */
@@ -41,13 +41,13 @@ data class Modifiers(
     fun service(id: String): Double = serviceMult[id] ?: 1.0
 
     /** Todo lo que multiplica los ingresos (y el valor de cada toque). */
-    val incomeMult: Double get() = crystalBonus
+    val incomeMult: Double get() = permanentBonus
 
     companion object {
         fun of(s: GameState): Modifiers {
             val p = s.progress
-            if (s.upgrades.isEmpty() && p.crystalsEarned == 0L && p.perks.isEmpty()) return NONE
-            var m = Modifiers(crystalBonus = 1.0 + Balance.CRYSTAL_BONUS * p.crystalsEarned)
+            if (s.upgrades.isEmpty() && p.crystalsEarned == 0L && p.perks.isEmpty() && p.achievements.isEmpty()) return NONE
+            var m = Modifiers(permanentBonus = 1.0 + p.incomeBonus)
             for (u in s.station.upgrades) {
                 if (u.id !in s.upgrades) continue
                 m = when (val e = u.effect) {

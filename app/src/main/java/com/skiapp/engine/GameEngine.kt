@@ -67,7 +67,7 @@ object GameEngine {
 
     // ------------------------------------------------------------------ Tiempo
 
-    /** Avanza la simulación [dt] segundos. */
+    /** Avanza la simulación [dt] segundos: dinero, reputación, lo que se desvela y los logros. */
     fun tick(s: GameState, dt: Double): GameState {
         val eco = Economy.of(s)
         val earned = eco.incomePerSecond * dt
@@ -80,7 +80,8 @@ object GameEngine {
             playSeconds = s.playSeconds + dt,
             reputation = (s.reputation + (target - s.reputation) * k).coerceIn(0.0, Balance.REP_MAX),
         )
-        return Unlocks.update(next, Economy.of(next, eco.modifiers))
+        val nextEco = Economy.of(next, eco.modifiers)
+        return Achievements.update(Unlocks.update(next, nextEco), nextEco)
     }
 
     /**

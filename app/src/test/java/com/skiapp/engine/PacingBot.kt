@@ -38,10 +38,13 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
     /** Cuándo quedó comprada toda la tienda de ventajas (tiempo total, s). */
     var shopCompleteAt: Double? = null
         private set
+    /** Cuándo se consiguió cada logro (tiempo total, s), por orden de llegada. */
+    val achievementAt = LinkedHashMap<String, Double>()
 
-    /** Toda la tienda comprada y la última estación jugada hasta su última zona: el juego, completo. */
+    /** La tienda, todos los logros y la última estación jugada hasta su última zona: el juego, completo. */
     val finished: Boolean
-        get() = shopCompleteAt != null && seasons.any { it.station == Stations.all.last().id && it.lastZone != null }
+        get() = shopCompleteAt != null && achievementAt.size == Balance.achievements.size &&
+            seasons.any { it.station == Stations.all.last().id && it.lastZone != null }
 
     /** Resumen de una temporada cerrada. Los tiempos de zona son de la temporada (s). */
     class Season(
@@ -52,6 +55,8 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         val length: Double,
         val crystals: Long,
         val crystalsTotal: Long,
+        /** Bonus de ingresos con el que empieza la temporada siguiente (Cristales y logros). */
+        val bonus: Double,
         val perks: List<String>,
     ) {
         val lastZone: Double? get() = zoneTimes[Stations.get(station).lastZone]
@@ -94,6 +99,8 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
             }
             state = GameEngine.tick(state, dt)
             time += dt
+            val got = state.progress.achievements
+            if (got.size != achievementAt.size) for (id in got) if (id !in achievementAt) achievementAt[id] = time
             taps += dt * tapsPerSecond
             while (taps >= 1.0) {
                 state = GameEngine.tap(state).state
@@ -135,8 +142,11 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
             perks += p.id
         }
         if (shopCompleteAt == null && Balance.perks.all { state.progress.hasPerk(it.id) }) shopCompleteAt = time
-        state = Unlocks.update(state, Economy.of(state))
-        seasons += Season(number, station, seasonStart, seasonZones, length, gained, state.progress.crystalsEarned, perks)
+        // Los logros de cerrar la temporada y de comprar ventajas cuentan ya para el bonus nuevo.
+        val eco = Economy.of(state)
+        state = Achievements.update(Unlocks.update(state, eco), eco)
+        val progress = state.progress
+        seasons += Season(number, station, seasonStart, seasonZones, length, gained, progress.crystalsEarned, progress.incomeBonus, perks)
         seasonZones = HashMap()
         seasonStart = time
         bestRate = 0.0
@@ -439,6 +449,15 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         if (seasons.isNotEmpty()) append(seasonTable())
     }
 
+    /** Cuándo llegó cada logro, en el orden de la lista. */
+    fun achievementTable(): String = buildString {
+        appendLine("Logro             | Llega a las")
+        for (def in Balance.achievements) {
+            val t = achievementAt[def.id]
+            appendLine("%-17s | %s".format(def.id, if (t == null) "—" else "%d h %02d min".format((t / 3600).toInt(), ((t % 3600) / 60).toInt())))
+        }
+    }
+
     fun seasonTable(): String = buildString {
         appendLine("Temporada | Estación | Empieza | Zona 2 | Zona 3 | Zona 4 | Cierre | Cristales | Total | Bonus | Ventajas")
         fun minutes(t: Double?) = if (t == null) "        —" else "%5.1f min".format(t / 60)
@@ -448,7 +467,7 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
                     x.number, x.station, x.startedAt / 3600,
                     minutes(x.zoneTimes[2]), minutes(x.zoneTimes[3]), minutes(x.zoneTimes[4]),
                     x.length / 60, x.crystals, x.crystalsTotal,
-                    GameEngine.crystalBonus(x.crystalsTotal) * 100, x.perks.joinToString(","),
+                    x.bonus * 100, x.perks.joinToString(","),
                 ),
             )
         }

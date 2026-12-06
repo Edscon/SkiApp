@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material3.AlertDialog
@@ -28,12 +29,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -50,28 +54,37 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.skiapp.R
+import com.skiapp.data.AchievementDef
 import com.skiapp.data.Balance
 import com.skiapp.data.PerkDef
 import com.skiapp.data.StationDef
 import com.skiapp.data.Stations
+import com.skiapp.engine.Achievements
+import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Progress
 import com.skiapp.render.Palette
 import com.skiapp.ui.theme.Tabular
+import kotlin.math.floor
 
-/** ¿Hay algo que hacer en la hoja Progreso? (cerrar la temporada o comprar una ventaja). */
-fun progressHasNews(s: GameState): Boolean =
-    GameEngine.canCloseSeason(s) || Balance.perks.any { !s.progress.hasPerk(it.id) && it.cost <= s.progress.crystals }
+/** ¿Hay algo nuevo en la hoja Progreso? (cerrar la temporada, una ventaja que se puede comprar o logros sin ver). */
+fun progressHasNews(s: GameState): Boolean {
+    val p = s.progress
+    return GameEngine.canCloseSeason(s) || p.achievements.size > p.achievementsSeen ||
+        Balance.perks.any { !p.hasPerk(it.id) && it.cost <= p.crystals }
+}
 
 /**
- * Hoja «Progreso»: los Cristales y su bonus, cerrar la temporada, estrenar la Gran Estación, la
- * tienda de ventajas y los récords. Todo lo que se conserva entre temporadas vive aquí.
+ * Hoja «Progreso»: los Cristales y su bonus, cerrar la temporada, estrenar la Gran Estación, los
+ * logros, la tienda de ventajas y los récords. Todo lo que se conserva entre temporadas vive aquí.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProgressSheet(state: GameState, actions: GameActions, onBought: () -> Unit, onDismiss: () -> Unit) {
+fun ProgressSheet(state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit, onDismiss: () -> Unit) {
+    // Mientras la hoja está abierta, los logros (también los que lleguen) ya están vistos.
+    LaunchedEffect(state.progress.achievements.size) { actions.markAchievementsSeen() }
     var confirmClose by rememberSaveable { mutableStateOf(false) }
     var confirmMove by rememberSaveable { mutableStateOf(false) }
     val next = Stations.next(state.progress.station)
@@ -91,6 +104,8 @@ fun ProgressSheet(state: GameState, actions: GameActions, onBought: () -> Unit, 
                 SectionTitle(stringResource(R.string.great_title))
                 NextStationSection(state, next, onMove = { confirmMove = true })
             }
+            SectionTitle(stringResource(R.string.achievements_title, state.progress.achievements.size, Balance.achievements.size))
+            AchievementsSection(state, eco)
             SectionTitle(stringResource(R.string.shop_title))
             Text(stringResource(R.string.shop_desc), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             for (def in Balance.perks) PerkRow(def, state, onBuy = { if (actions.buyPerk(def.id)) onBought() })
@@ -134,14 +149,14 @@ private fun CrystalHeader(p: Progress) {
         Column {
             Text(count, style = MaterialTheme.typography.headlineSmall.merge(Tabular), fontWeight = FontWeight.Bold, color = Palette.Ink)
             Text(
-                stringResource(R.string.crystal_bonus, Fmt.percent(GameEngine.crystalBonus(p.crystalsEarned))),
+                stringResource(R.string.crystal_bonus, Fmt.percent(p.incomeBonus)),
                 style = MaterialTheme.typography.bodyMedium.merge(Tabular),
                 color = Palette.Ink,
             )
         }
     }
     Text(
-        stringResource(R.string.crystal_bonus_desc, Fmt.percent(Balance.CRYSTAL_BONUS)),
+        stringResource(R.string.crystal_bonus_desc, Fmt.percent(Balance.CRYSTAL_BONUS), Fmt.percent(Balance.ACHIEVEMENT_BONUS)),
         style = MaterialTheme.typography.bodySmall,
         color = Palette.Muted,
         modifier = Modifier.padding(top = 8.dp),
@@ -231,6 +246,106 @@ private fun NextStationSection(state: GameState, next: StationDef, onMove: () ->
         }
     }
 }
+
+/**
+ * Logros: primero los 3 más cercanos con su barra, para que siempre haya un objetivo a la vista, y
+ * al desplegar la lista entera.
+ */
+@Composable
+private fun AchievementsSection(state: GameState, eco: Economy) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    Text(
+        stringResource(R.string.achievements_desc, Fmt.percent(Balance.ACHIEVEMENT_BONUS)),
+        style = MaterialTheme.typography.bodySmall,
+        color = Palette.Muted,
+    )
+    val next = Achievements.closest(state, eco, CLOSEST_ACHIEVEMENTS)
+    if (next.isEmpty()) {
+        Text(
+            stringResource(R.string.achievements_all_done),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Palette.Ink,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    } else {
+        for ((def, fraction) in next) AchievementRow(def, fraction, done = false)
+    }
+    TextButton(onClick = { showAll = !showAll }, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(
+            stringResource(if (showAll) R.string.achievements_hide_all else R.string.achievements_show_all),
+            color = Palette.Blue,
+        )
+    }
+    if (showAll) {
+        for (def in Balance.achievements) {
+            val done = def.id in state.progress.achievements
+            AchievementRow(def, if (done) 1.0 else Achievements.progress(state, eco, def.goal), done, compact = true)
+        }
+    }
+}
+
+/**
+ * Un logro: nombre, qué pide y cuánto falta (barra y porcentaje) o, si ya está, «Conseguido» con
+ * una marca. En la lista completa ([compact]) va sin barra.
+ */
+@Composable
+private fun AchievementRow(def: AchievementDef, fraction: Double, done: Boolean, compact: Boolean = false) {
+    val (name, desc) = ContentNames.achievement(def.id)
+    // Sin redondear hacia arriba: un 99,6 % no debe leerse «100 %» si aún no está.
+    val percent = Fmt.percent(floor(fraction * 100.0) / 100.0)
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = if (compact) 4.dp else 6.dp).semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(if (compact) 32.dp else 40.dp).clip(RoundedCornerShape(10.dp))
+                .background(if (done) Palette.Green.copy(alpha = 0.12f) else Palette.AccentSoft),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (done) Icons.Filled.Check else Icons.Filled.EmojiEvents,
+                contentDescription = null,
+                tint = if (done) Palette.Green else Palette.AccentText,
+                modifier = Modifier.size(if (compact) 18.dp else 22.dp),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = Palette.Ink)
+            Text(stringResource(desc), style = MaterialTheme.typography.bodySmall, color = Palette.Ink)
+            if (!compact && !done) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                    LinearProgressIndicator(
+                        progress = { fraction.toFloat() },
+                        modifier = Modifier.weight(1f).height(6.dp),
+                        color = Palette.Accent,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        strokeCap = StrokeCap.Round,
+                        gapSize = 0.dp,
+                        drawStopIndicator = {},
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(R.string.achievement_progress, percent),
+                        style = MaterialTheme.typography.labelMedium.merge(Tabular),
+                        color = Palette.Muted,
+                    )
+                }
+            }
+        }
+        if (compact) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (done) stringResource(R.string.achievement_done) else percent,
+                style = MaterialTheme.typography.labelMedium.merge(Tabular),
+                color = if (done) Palette.Green else Palette.Muted,
+            )
+        }
+    }
+}
+
+private const val CLOSEST_ACHIEVEMENTS = 3
 
 /** Ventaja de la tienda: qué hace y el botón con su precio en Cristales. */
 @Composable

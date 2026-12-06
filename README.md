@@ -13,7 +13,10 @@ Cada temporada va más deprisa que la anterior.
 
 Con 90 Cristales ganados se estrena **la Gran Estación**: una montaña más grande, con 4 zonas,
 teleférico, snowpark y contenido nuevo. La mudanza es para siempre, y se conservan los Cristales,
-las ventajas y los récords.
+las ventajas, los logros y los récords.
+
+Por el camino hay 30 **logros**, como abrir la Cumbre, llegar a 5 estrellas o tener todos los
+servicios. Cada uno da +1 % de ingresos para siempre.
 
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
@@ -27,6 +30,9 @@ las ventajas y los récords.
 <p>
   <img src="docs/img/gran_llegada.png" width="240" alt="Llegada a la Gran Estación: la montaña entera antes de bajar al Valle">
   <img src="docs/img/gran_estacion.png" width="480" alt="La Gran Estación con los Picos abiertos, el snowpark y el teleférico de pico a pico">
+</p>
+<p>
+  <img src="docs/img/logros.png" width="240" alt="Hoja Progreso: los tres logros más cercanos, cada uno con su barra y su porcentaje">
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
@@ -82,7 +88,7 @@ clave (`apksigner`) o añade un `signingConfig` en `app/build.gradle.kts`.
 ./gradlew test
 ```
 
-Son 70 tests JVM, rápidos y sin emulador:
+Son 90 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -94,24 +100,25 @@ Son 70 tests JVM, rápidos y sin emulador:
 | `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía |
 | `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
 | `engine/GreatStationTest` | Cuándo se puede estrenar la Gran Estación, qué se conserva al mudarse, que allí se siguen cerrando temporadas, sus tablas propias (teleférico, contenido nuevo) y el snowpark como quinto color |
+| `engine/AchievementsTest` | Que haya unos 30 logros, su bonus (que se suma al de los Cristales), que el tick los apunte una sola vez, el progreso de cada tipo de objetivo (abrir una zona o mudarse no cuentan hasta hacerlo), los 3 más cercanos y que se conserven al cerrar la temporada y al mudarse |
 | `engine/PacingTest` | **Test de ritmo**: un bot juega la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo) |
 | `data/MountainMapTest` | Que cada mapa sea coherente: ids únicos, cada pista sale de un remonte y lleva a algún sitio, la cadena de requisitos, un sitio para cada servicio y todo dentro de la pantalla |
 | `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1 y corrige una estación que no existe |
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
 | `render/SkierSimTest` | La cola de puntos crece con cuello de botella y se vacía al mejorar el remonte; el pool nunca se desborda |
-| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada y estreno de la Gran Estación |
+| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación y avisos de logros (varios a la vez van en uno) |
 
 ```bash
 ./gradlew test -PuiTests
 ```
 
-Añade 35 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 38 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
-las fichas, el aviso offline, los ajustes y la hoja Progreso (cerrar la temporada, comprar ventajas
-y estrenar la Gran Estación). También guardan capturas en `app/screenshots/`, entre ellas la
-llegada a la Gran Estación y sus zonas con estados sacados de la partida del bot. Son más
-lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan con
-`-PuiTests`.
+las fichas, el aviso offline, los ajustes y la hoja Progreso (cerrar la temporada, comprar ventajas,
+estrenar la Gran Estación y la lista de logros). También guardan capturas en `app/screenshots/`,
+entre ellas la llegada a la Gran Estación y sus zonas con estados sacados de la partida del bot. Son
+más lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan
+con `-PuiTests`.
 
 ## Ajustar el balance
 
@@ -133,22 +140,24 @@ resultados actuales:
 |---|---|---|
 | Primera automatización | < 1 min | 2,3 s |
 | Primera mejora de remonte | < 5 min | 0,6 min |
-| Zona media | 20–40 min | 24,8 min |
-| Cumbre | 1,5–3 h | 1 h 43 min |
-| Rato más largo sin nada útil que comprar (extra) | < 25 min | 16,9 min |
+| Zona media | 20–40 min | 23,5 min |
+| Cumbre | 1,5–3 h | 1 h 35 min |
+| Rato más largo sin nada útil que comprar (extra) | < 25 min | 15,0 min |
 
-Y cuando juega la partida entera, con temporadas y Gran Estación:
+Y cuando juega la partida entera, con temporadas, logros y Gran Estación:
 
 | Objetivo | Bot |
 |---|---|
-| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 53 min, 26 Cristales |
-| Cada temporada llega antes a la última zona, sin bajar de ~30 min | Primera estación: 103 → 68 → 44 → 35 min. Gran Estación: 139 → 102 → 80 → 67 → 56 → 49 min |
-| La Gran Estación se puede estrenar entre las 5 y las 8 h | 6 h 40 min |
-| Su primera temporada llega a los Picos en 2–4 h | 2 h 19 min |
-| Tienda y las dos estaciones completas entre las 15 y las 25 h | 18 h 53 min |
-| Ningún rato de más de 25 min sin nada útil que comprar | 21,6 min |
+| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 36 min, 26 Cristales |
+| Cada temporada llega antes a la última zona, sin bajar de ~30 min | Primera estación: 94 → 60 → 40 → 33 min. Gran Estación: 130 → 95 → 78 → 67 → 55 → 49 min |
+| La Gran Estación se puede estrenar entre las 5 y las 8 h | 6 h 1 min |
+| Su primera temporada llega a los Picos en 2–4 h | 2 h 10 min |
+| Tienda, logros y las dos estaciones completas entre las 15 y las 25 h | 17 h 29 min |
+| Varios logros en la primera hora | 12 (el último logro llega a las 17 h 29 min) |
+| Ningún rato de más de 25 min sin nada útil que comprar | 18,9 min |
 
-La tabla completa de temporadas está en [docs/balance.md §4](docs/balance.md#la-partida-entera).
+La tabla completa de temporadas está en [docs/balance.md §4](docs/balance.md#la-partida-entera), y
+cuándo llega cada logro, en [§2](docs/balance.md#logros).
 
 ---
 
@@ -163,6 +172,7 @@ app/src/main/java/com/skiapp/
 │   ├── Economy.kt           Foto derivada del estado: demanda, capacidad, satisfacción, ingresos…
 │   ├── Costs.kt             Costes geométricos y compra múltiple
 │   ├── Unlocks.kt           Desbloqueo progresivo de pestañas y tarjetas
+│   ├── Achievements.kt      Logros: cuánto falta para cada uno y cuáles se acaban de conseguir
 │   ├── Preview.kt           «Qué cambiaría si compro esto» para las tarjetas y fichas
 │   └── Fmt.kt               Números compactos en español (1,2 K · 3,4 M · 5,6 B…)
 ├── data/                    Balance y guardado
@@ -188,7 +198,7 @@ app/src/main/java/com/skiapp/
     ├── ShopPanel.kt         Panel plegable con pestañas y selector ×1 / ×10 / Máx
     ├── OfferCard.kt         Tarjeta de compra con barra de progreso hasta poder pagarla
     ├── DetailSheet.kt       Ficha de remonte, pista, edificio o zona
-    ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, Gran Estación, tienda y récords
+    ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, Gran Estación, logros, tienda y récords
     ├── Dialogs.kt           «Mientras no estabas…» y Ajustes
     └── …                    Textos, iconos propios y tema
 ```
@@ -223,6 +233,7 @@ Todo lo de arriba hasta `upgrades` es de la temporada en curso: al cerrarla vuel
 | `seasons` | Temporadas cerradas |
 | `crystals`, `crystalsEarned` | Cristales por gastar y ganados en total (el bonus va con los ganados) |
 | `perks` | Ventajas compradas en la tienda |
+| `achievements`, `achievementsSeen` | Logros conseguidos (ids) y cuántos se han visto ya en Progreso: el punto del HUD avisa de los nuevos |
 | `records` | Mejor tiempo de temporada en abrir cada zona, con clave `"estación:zona"` |
 | `pastEarned`, `pastSkiers`, `pastTaps`, `pastSeconds` | Lo acumulado en temporadas cerradas, para las estadísticas de toda la partida |
 
@@ -303,8 +314,8 @@ cambian algo visible.
 **Temporadas y Cristales** (detalles en [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado))
 
 - Solo se puede cerrar la temporada con la última zona abierta. La hoja Progreso (botón del Cristal
-  en el HUD) enseña cuántos Cristales darías y un punto naranja avisa cuando hay algo que hacer:
-  cerrar la temporada o comprar una ventaja.
+  en el HUD) enseña cuántos Cristales darías y un punto naranja avisa cuando hay algo nuevo: se
+  puede cerrar la temporada, comprar una ventaja o hay logros sin ver.
 - Cristales = `⌊7 × (ganado / 1 B €)^(1/8)⌋`. Con una raíz tan suave, el mejor momento para cerrar
   la primera temporada cae entre las 2 y las 3 h.
 - La tienda tiene 7 ventajas (375 Cristales). No hay «empezar con todo desvelado», porque lo
@@ -319,12 +330,12 @@ cambian algo visible.
 
 - Se estrena con **90 Cristales ganados** en total (gastarlos no cuenta en contra), desde la hoja
   Progreso. El botón «Estrenar la Gran Estación» cierra la temporada como «Cerrar temporada» y,
-  además, se muda. Al ritmo del bot llega en la cuarta temporada, a las 6 h 40 min.
+  además, se muda. Al ritmo del bot llega en la cuarta temporada, a las 6 h 1 min.
 - La mudanza es para siempre: no se vuelve a la primera estación, que queda en Progreso con sus
   récords. Elegir estación en cada temporada habría duplicado el balance.
-- Se conservan los Cristales, las ventajas, los récords y las pestañas desveladas. Las zonas se
-  descubren de nuevo. Las ventajas de inicio también valen allí: «Remonte renovado» mejora El Valle
-  y «Accesos abiertos» abre los Lagos.
+- Se conservan los Cristales, las ventajas, los logros, los récords y las pestañas desveladas. Las
+  zonas se descubren de nuevo. Las ventajas de inicio también valen allí: «Remonte renovado» mejora
+  El Valle y «Accesos abiertos» abre los Lagos.
 - Cada estación es un `StationDef` (`Station.kt`): mapa, zonas, generadores, servicios, tipos de
   remonte, mejoras y base de los Cristales. El motor, el render y la interfaz leen la de la
   partida, así que una tercera estación sería otro `StationDef` con su mapa.
@@ -338,6 +349,23 @@ cambian algo visible.
 - La llegada tiene un destello (0,8 s), la montaña entera sin velo durante 1,4 s y la bajada hasta
   el Valle (2,6 s). Es la única animación de más de 300 ms, como permite el enunciado.
 - Récords agrupados por estación en Progreso, con el nombre de cada una encima.
+
+**Logros** (detalles en [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado))
+
+- 30 logros, todos con el mismo premio: +1 % de ingresos para siempre. Se suma al bonus de los
+  Cristales (`1 + 2 % × Cristales ganados + 1 % × logros`), así que los 30 juntos dan +30 %. Se nota
+  en la primera hora y no descuadra el final de la partida.
+- El motor los comprueba en cada tick y los apunta en `Progress`, así que no se pierden ni al cerrar
+  la temporada ni al mudarse. Los que miden algo de la temporada (ingresos, esquiadores, mejoras)
+  se pueden conseguir en cualquiera.
+- Al conseguir uno aparece un aviso breve con su bonus. Si llegan varios a la vez, van en un solo
+  aviso.
+- En Progreso salen primero los 3 más cercanos, con su barra y el porcentaje escrito. «Ver todos los
+  logros» despliega la lista entera, con los conseguidos marcados. El punto naranja del HUD también
+  avisa de los logros nuevos, hasta abrir Progreso.
+- Abrir una zona o estrenar la Gran Estación se quedan en el 99 % hasta hacerlo: poder pagarlo no
+  basta.
+- La lista entera enseña desde el principio los de la Gran Estación, como anticipo de lo que viene.
 
 **Técnica**
 
@@ -359,7 +387,8 @@ Se hace por partes, cada una en su commit:
 - [x] **Temporadas y Cristales**: cerrar la temporada, tienda de ventajas, récords y hoja Progreso.
 - [x] **La Gran Estación**: una segunda estación más grande (4 zonas, 10 remontes, 20 pistas) con
   teleférico, snowpark, contenido nuevo y una llegada animada.
-- [ ] **Logros.**
+- [x] **Logros**: 30 logros con +1 % de ingresos cada uno, aviso al conseguirlos y lista en Progreso
+  con los más cercanos primero.
 - [ ] **Nevadas.**
 - [ ] **Anuncios recompensados**, siempre opcionales.
 

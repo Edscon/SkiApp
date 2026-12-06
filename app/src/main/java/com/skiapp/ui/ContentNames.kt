@@ -275,4 +275,39 @@ object ContentNames {
 
     val upgradeIcon: ImageVector get() = Icons.Filled.AutoAwesome
     val zoneIcon: ImageVector get() = Icons.Filled.AcUnit
+
+    /** Nombre y descripción de cada logro de [com.skiapp.data.Balance.achievements]. */
+    fun achievement(id: String): Pair<Int, Int> = when (id) {
+        "taquillero" -> R.string.ach_taquillero to R.string.ach_taquillero_desc
+        "servicio" -> R.string.ach_servicio to R.string.ach_servicio_desc
+        "telesilla" -> R.string.ach_telesilla to R.string.ach_telesilla_desc
+        "mejora" -> R.string.ach_mejora to R.string.ach_mejora_desc
+        "estrellas" -> R.string.ach_estrellas to R.string.ach_estrellas_desc
+        "forfaits" -> R.string.ach_forfaits to R.string.ach_forfaits_desc
+        "zona_media" -> R.string.ach_zona_media to R.string.ach_zona_media_desc
+        "esq_1k" -> R.string.ach_esq_1k to R.string.ach_esq_1k_desc
+        "euros_1k" -> R.string.ach_euros_1k to R.string.ach_euros_1k_desc
+        "euros_1m" -> R.string.ach_euros_1m to R.string.ach_euros_1m_desc
+        "esq_100k" -> R.string.ach_esq_100k to R.string.ach_esq_100k_desc
+        "telecabina" -> R.string.ach_telecabina to R.string.ach_telecabina_desc
+        "mejoras_15" -> R.string.ach_mejoras_15 to R.string.ach_mejoras_15_desc
+        "cumbre" -> R.string.ach_cumbre to R.string.ach_cumbre_desc
+        "colores" -> R.string.ach_colores to R.string.ach_colores_desc
+        "servicios" -> R.string.ach_servicios to R.string.ach_servicios_desc
+        "euros_1b" -> R.string.ach_euros_1b to R.string.ach_euros_1b_desc
+        "temporada" -> R.string.ach_temporada to R.string.ach_temporada_desc
+        "ventaja" -> R.string.ach_ventaja to R.string.ach_ventaja_desc
+        "gran_estacion" -> R.string.ach_gran_estacion to R.string.ach_gran_estacion_desc
+        "snowpark" -> R.string.ach_snowpark to R.string.ach_snowpark_desc
+        "cristales_100" -> R.string.ach_cristales_100 to R.string.ach_cristales_100_desc
+        "glaciar" -> R.string.ach_glaciar to R.string.ach_glaciar_desc
+        "teleferico" -> R.string.ach_teleferico to R.string.ach_teleferico_desc
+        "picos" -> R.string.ach_picos to R.string.ach_picos_desc
+        "helisqui" -> R.string.ach_helisqui to R.string.ach_helisqui_desc
+        "euros_1t" -> R.string.ach_euros_1t to R.string.ach_euros_1t_desc
+        "cristales_300" -> R.string.ach_cristales_300 to R.string.ach_cristales_300_desc
+        "temporadas_10" -> R.string.ach_temporadas_10 to R.string.ach_temporadas_10_desc
+        "tienda" -> R.string.ach_tienda to R.string.ach_tienda_desc
+        else -> error("Logro sin textos: $id")
+    }
 }

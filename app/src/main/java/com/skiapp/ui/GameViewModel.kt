@@ -87,6 +87,7 @@ class GameViewModel(
                 last = now
                 if (acc < Balance.TICK_SECONDS) continue
                 var s = _state.value
+                val achievements = s.progress.achievements
                 while (acc >= Balance.TICK_SECONDS) {
                     s = GameEngine.tick(s, Balance.TICK_SECONDS)
                     acc -= Balance.TICK_SECONDS
@@ -98,6 +99,11 @@ class GameViewModel(
                     store.persist(s)
                 }
                 publish(s)
+                // El motor apunta los logros en el tick; aquí solo se avisa de los nuevos.
+                val earned = s.progress.achievements
+                if (earned !== achievements && earned.size > achievements.size) {
+                    push(Notice.AchievementsEarned(Balance.achievements.map { it.id }.filter { it in earned && it !in achievements }))
+                }
             }
         }
     }
@@ -157,7 +163,7 @@ class GameViewModel(
         // La montaña vuelve a empezar: simulación y cámara desde cero.
         _generation.value++
         val p = next.progress
-        val bonus = GameEngine.crystalBonus(p.crystalsEarned)
+        val bonus = p.incomeBonus
         if (moveOn) {
             // La llegada a la estación nueva va sola: los avisos pendientes ya no vienen al caso.
             _notices.value = listOf(Notice.StationOpened(p.station, bonus))
@@ -166,6 +172,12 @@ class GameViewModel(
         }
         store.persist(_state.value)
         return true
+    }
+
+    override fun markAchievementsSeen() {
+        val s = _state.value
+        val p = s.progress
+        if (p.achievementsSeen != p.achievements.size) publish(s.copy(progress = p.copy(achievementsSeen = p.achievements.size)))
     }
 
     override fun dismissNotice() {

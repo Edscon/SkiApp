@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skiapp.R
+import com.skiapp.data.Balance
 import com.skiapp.data.StationDef
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
@@ -191,7 +194,7 @@ fun GameScreen(
         )
     }
     if (showProgress) {
-        ProgressSheet(state, actions, onBought, onDismiss = { showProgress = false })
+        ProgressSheet(state, eco, actions, onBought, onDismiss = { showProgress = false })
     }
     if (offline != null) OfflineDialog(offline, onDismiss = actions::dismissOffline)
 }
@@ -251,6 +254,19 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
                 SkiIcons.Crystal to stringResource(R.string.notice_season, n.season, Fmt.percent(n.bonus))
             is Notice.StationOpened -> SkiIcons.Crystal to
                 stringResource(R.string.notice_station, stringResource(ContentNames.station(n.station)), Fmt.percent(n.bonus))
+            is Notice.AchievementsEarned -> Icons.Filled.EmojiEvents to (
+                if (n.ids.size == 1) {
+                    stringResource(
+                        R.string.notice_achievement,
+                        stringResource(ContentNames.achievement(n.ids[0]).first),
+                        Fmt.percent(Balance.ACHIEVEMENT_BONUS),
+                    )
+                } else {
+                    pluralStringResource(
+                        R.plurals.notice_achievements, n.ids.size, n.ids.size, Fmt.percent(Balance.ACHIEVEMENT_BONUS * n.ids.size),
+                    )
+                }
+            )
         }
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -261,7 +277,11 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
             Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     icon, contentDescription = null, modifier = Modifier.size(20.dp),
-                    tint = if (icon == SkiIcons.Crystal) Color.Unspecified else Palette.Blue,
+                    tint = when (icon) {
+                        SkiIcons.Crystal -> Color.Unspecified
+                        Icons.Filled.EmojiEvents -> Palette.AccentText
+                        else -> Palette.Blue
+                    },
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(text, style = MaterialTheme.typography.bodyMedium.merge(Tabular), fontWeight = FontWeight.SemiBold, color = Palette.Ink)

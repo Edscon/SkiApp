@@ -64,6 +64,45 @@ sealed interface PerkEffect {
 data class PerkDef(val id: String, val cost: Long, val effect: PerkEffect)
 
 /**
+ * Lo que pide un logro. Lo que depende de la temporada (unidades, remontes, ingresos…) vale en
+ * cualquier temporada; lo de la partida (toques, temporadas, Cristales, ventajas) se acumula.
+ */
+sealed interface Goal {
+    data class Generator(val id: String, val count: Int) : Goal
+    /** Unidades de servicio en total. */
+    data class Services(val count: Int) : Goal
+    /** Al menos una unidad de cada servicio de la estación. */
+    data object AllServices : Goal
+    /** Al menos una unidad de este servicio. */
+    data class Service(val id: String) : Goal
+    /** Algún remonte de este tipo o de uno superior. */
+    data class LiftType(val id: String) : Goal
+    /** Colores distintos de pista abiertos a la vez. */
+    data class Colors(val count: Int) : Goal
+    /** Alguna pista abierta de esta dificultad. */
+    data class SlopeColor(val difficulty: Difficulty) : Goal
+    /** Mejoras únicas compradas en la temporada. */
+    data class Upgrades(val count: Int) : Goal
+    data class Zone(val station: Int, val zone: Int) : Goal
+    /** Esquiadores atendidos por minuto. */
+    data class Served(val perMinute: Double) : Goal
+    /** Ingresos por segundo. */
+    data class Income(val perSecond: Double) : Goal
+    /** Toques en la Taquilla en toda la partida. */
+    data class Taps(val count: Long) : Goal
+    data class Stars(val stars: Double) : Goal
+    data class Seasons(val count: Int) : Goal
+    data class Perks(val count: Int) : Goal
+    /** Cristales ganados en total. */
+    data class Crystals(val count: Long) : Goal
+    /** Haber estrenado esta estación. */
+    data class Station(val id: Int) : Goal
+}
+
+/** Logro: un objetivo sencillo que, una vez cumplido, da +1 % de ingresos para siempre. */
+data class AchievementDef(val id: String, val goal: Goal)
+
+/**
  * TODOS los números de balance del juego. Están documentados en docs/balance.md.
  * Para ajustar el ritmo, toca este archivo y ejecuta el test de ritmo (PacingTest).
  */
@@ -184,6 +223,43 @@ object Balance {
         PerkDef("ofertas", 60, PerkEffect.UpgradeDiscount(0.5)),
         PerkDef("prensa", 100, PerkEffect.CrystalMult(1.1)),
         PerkDef("zona2", 150, PerkEffect.StartZone(2)),
+    )
+
+    // --- Logros ---
+    /** Cada logro conseguido da este bonus de ingresos para siempre (+1 %). */
+    const val ACHIEVEMENT_BONUS = 0.01
+    /** Más o menos en el orden en que llegan: primero los de la primera hora. */
+    val achievements: List<AchievementDef> = listOf(
+        AchievementDef("taquillero", Goal.Generator("taquillero", 1)),
+        AchievementDef("servicio", Goal.Services(1)),
+        AchievementDef("mejora", Goal.Upgrades(1)),
+        AchievementDef("estrellas", Goal.Stars(4.95)),
+        AchievementDef("telesilla", Goal.LiftType("telesilla2")),
+        AchievementDef("forfaits", Goal.Taps(1_000)),
+        AchievementDef("zona_media", Goal.Zone(1, 2)),
+        AchievementDef("euros_1k", Goal.Income(1_000.0)),
+        AchievementDef("esq_1k", Goal.Served(1_000.0)),
+        AchievementDef("telecabina", Goal.LiftType("telecabina")),
+        AchievementDef("euros_1m", Goal.Income(1e6)),
+        AchievementDef("mejoras_15", Goal.Upgrades(15)),
+        AchievementDef("esq_100k", Goal.Served(100_000.0)),
+        AchievementDef("cumbre", Goal.Zone(1, 3)),
+        AchievementDef("colores", Goal.Colors(4)),
+        AchievementDef("servicios", Goal.AllServices),
+        AchievementDef("euros_1b", Goal.Income(1e9)),
+        AchievementDef("temporada", Goal.Seasons(1)),
+        AchievementDef("ventaja", Goal.Perks(1)),
+        AchievementDef("gran_estacion", Goal.Station(2)),
+        AchievementDef("teleferico", Goal.LiftType("teleferico")),
+        AchievementDef("snowpark", Goal.SlopeColor(Difficulty.PARK)),
+        AchievementDef("glaciar", Goal.Zone(2, 3)),
+        AchievementDef("euros_1t", Goal.Income(1e12)),
+        AchievementDef("picos", Goal.Zone(2, 4)),
+        AchievementDef("helisqui", Goal.Service("helisqui")),
+        AchievementDef("cristales_100", Goal.Crystals(100)),
+        AchievementDef("cristales_300", Goal.Crystals(300)),
+        AchievementDef("temporadas_10", Goal.Seasons(10)),
+        AchievementDef("tienda", Goal.Perks(perks.size)),
     )
 
     // --- Mejoras únicas ---
