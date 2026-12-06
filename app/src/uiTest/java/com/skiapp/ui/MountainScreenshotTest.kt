@@ -33,7 +33,14 @@ class MountainScreenshotTest {
 
     private val dir = File(System.getProperty("skiapp.screenshotDir") ?: "build/screenshots").apply { mkdirs() }
 
-    private fun shot(name: String, state: GameState, selection: Selection? = null, prewarm: Float = 150f) {
+    private fun shot(
+        name: String,
+        state: GameState,
+        selection: Selection? = null,
+        prewarm: Float = 150f,
+        intro: Boolean = false,
+        frames: Int = 40,
+    ) {
         val eco = Economy.of(state)
         println(
             "$name: demanda=${eco.demand.toInt()} capacidad=${eco.capacity.toInt()} (remontes ${eco.liftCapacity.toInt()}, " +
@@ -50,11 +57,12 @@ class MountainScreenshotTest {
                     onSelect = {},
                     modifier = Modifier.fillMaxSize(),
                     prewarmSeconds = prewarm,
+                    intro = intro,
                 )
             }
         }
         // Unos frames para que el bucle se asiente después del precalentamiento.
-        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        repeat(frames) { compose.mainClock.advanceTimeByFrame() }
         compose.onRoot().captureRoboImage(File(dir, "$name.png").path)
     }
 
@@ -95,4 +103,16 @@ class MountainScreenshotTest {
             reputation = 4.5,
         ),
     )
+
+    @Test
+    fun granEstacionLlegada() = shot("mountain_05_gran_llegada", GreatFixtures.valle, intro = true, frames = 78)
+
+    @Test
+    fun granEstacionValle() = shot("mountain_06_gran_valle", GreatFixtures.valle)
+
+    @Test
+    fun granEstacionLagos() = shot("mountain_07_gran_lagos", GreatFixtures.lagos, selection = Selection.Slope("parque"))
+
+    @Test
+    fun granEstacionPicos() = shot("mountain_08_gran_picos", GreatFixtures.picos, selection = Selection.Lift("teleferico"))
 }

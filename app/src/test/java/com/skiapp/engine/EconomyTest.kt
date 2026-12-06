@@ -1,7 +1,7 @@
 package com.skiapp.engine
 
 import com.skiapp.data.Balance
-import com.skiapp.data.MountainMap
+import com.skiapp.data.Stations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -95,8 +95,9 @@ class EconomyTest {
 
     @Test
     fun `los tipos de remonte suben capacidad y la telecabina admite niveles extra`() {
-        val slot = MountainMap.lift("debutantes")
-        val caps = (1..8).map { Lifts.capacity(slot, it, Modifiers()) }
+        val st = Stations.first
+        val slot = st.map.lift("debutantes")
+        val caps = (1..8).map { Lifts.capacity(st, slot, it, Modifiers()) }
         assertTrue(caps.zipWithNext().all { (a, b) -> b > a })
         assertEquals(Balance.liftTypes[5].capacity * Balance.LIFT_EXTRA_CAPACITY_GROWTH, caps[6], 1e-9) // Telecabina +1
     }

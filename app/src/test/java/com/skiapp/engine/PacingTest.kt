@@ -1,5 +1,6 @@
 package com.skiapp.engine
 
+import com.skiapp.data.Stations
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,31 +37,42 @@ class PacingTest {
     }
 
     /**
-     * Temporadas en la primera estación: cerrar la primera compensa entre las 2 y las 3 h, y cada
-     * temporada llega a la última zona antes que la anterior, sin bajar de unos 30 min.
+     * La partida entera, sin anuncios: el bot cierra temporadas cuando sus Cristales por hora dejan
+     * de subir, compra ventajas y estrena la Gran Estación en cuanto puede, hasta tener toda la tienda
+     * y la Gran Estación jugada hasta su última zona.
+     * - Cerrar la primera temporada compensa entre las 2 y las 3 h.
+     * - Dentro de cada estación, cada temporada llega a la última zona antes que la anterior, sin
+     *   bajar de unos 30 min.
+     * - La Gran Estación se puede estrenar entre las 5 y las 8 h, y su primera temporada llega a la
+     *   última zona en 2–4 h.
+     * - Todo completo entre las 15 y las 25 h, sin ningún rato de más de 25 min sin nada que comprar.
      */
     @Test
-    fun `cada temporada va mas deprisa que la anterior`() {
+    fun `la partida entera llega a todo a su tiempo`() {
         val bot = PacingBot()
-        bot.run(maxSeconds = 12 * 3600.0, dt = 0.2, stopAtLastZone = false, closeSeasons = true) {
-            it.seasons.size >= SEASONS
-        }
+        bot.run(maxSeconds = 30 * 3600.0, dt = 0.2, stopAtLastZone = false, closeSeasons = true) { it.finished }
         println(bot.seasonTable())
         println("Pausa más larga sin compras: %.1f min (desde el min %.1f)".format(bot.longestWait / 60, bot.longestWaitFrom / 60))
+        println("Todo completo a las %.2f h".format(bot.time / 3600))
 
         val first = bot.seasons.first()
         assertTrue("cierre de la primera temporada: ${first.length / 3600} h", first.length in 2 * 3600.0..3 * 3600.0)
-        for (i in 1 until bot.seasons.size) {
-            val prev = bot.seasons[i - 1].lastZone!!
-            val cur = bot.seasons[i].lastZone!!
-            assertTrue("temporada ${i + 1}: última zona en ${cur / 60} min (antes ${prev / 60})", cur < prev)
-            assertTrue("temporada ${i + 1}: última zona en ${cur / 60} min, por debajo de ~30", cur >= 25 * 60.0)
+        for (station in Stations.all) {
+            val played = bot.seasons.filter { it.station == station.id }
+            assertTrue("estación ${station.id} sin temporadas", played.isNotEmpty())
+            for (i in 1 until played.size) {
+                val prev = played[i - 1].lastZone!!
+                val cur = played[i].lastZone!!
+                val n = played[i].number
+                assertTrue("temporada $n: última zona en ${cur / 60} min (antes ${prev / 60})", cur < prev)
+                assertTrue("temporada $n: última zona en ${cur / 60} min, por debajo de ~30", cur >= 25 * 60.0)
+            }
         }
+        val opened = bot.stationOpenedAt[Stations.great.id]
+        assertTrue("Gran Estación estrenada a las ${opened?.div(3600)} h", opened != null && opened in 5 * 3600.0..8 * 3600.0)
+        val great = bot.seasons.first { it.station == Stations.great.id }.lastZone
+        assertTrue("Gran Estación, primera temporada: ${great?.div(3600)} h", great != null && great in 2 * 3600.0..4 * 3600.0)
+        assertTrue("todo completo a las ${bot.time / 3600} h", bot.finished && bot.time in 15 * 3600.0..25 * 3600.0)
         assertTrue("pausa más larga sin compras: ${bot.longestWait / 60} min", bot.longestWait < 25 * 60.0)
-    }
-
-    private companion object {
-        /** Temporadas que se juegan en la primera estación antes de poder ir a la Gran Estación. */
-        const val SEASONS = 4
     }
 }

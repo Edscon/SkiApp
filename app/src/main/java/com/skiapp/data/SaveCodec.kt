@@ -43,6 +43,9 @@ object SaveCodec {
         if (p.crystals < 0 || p.crystalsEarned < 0 || p.crystals > p.crystalsEarned) {
             state = state.copy(progress = p.copy(crystalsEarned = maxOf(0L, p.crystalsEarned), crystals = p.crystals.coerceIn(0L, maxOf(0L, p.crystalsEarned))))
         }
-        return state.copy(zone = state.zone.coerceIn(1, Balance.zones.size))
+        if (p.station !in 1..Stations.all.size) {
+            state = state.copy(progress = state.progress.copy(station = p.station.coerceIn(1, Stations.all.size)))
+        }
+        return state.copy(zone = state.zone.coerceIn(1, state.station.lastZone))
     }
 }

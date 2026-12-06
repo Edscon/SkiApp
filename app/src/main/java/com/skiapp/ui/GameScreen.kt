@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skiapp.R
+import com.skiapp.data.StationDef
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
@@ -110,7 +111,7 @@ fun GameScreen(
     var selection by remember { mutableStateOf(initialSelection) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showProgress by rememberSaveable { mutableStateOf(false) }
-    val sim = remember { SkierSim() }
+    val sim = remember { SkierSim(state.station) }
     val view = LocalView.current
     val onBought = {
         if (state.vibration) {
@@ -139,6 +140,8 @@ fun GameScreen(
                     modifier = Modifier.fillMaxSize(),
                     prewarmSeconds = prewarmSeconds,
                     sim = sim,
+                    // La pantalla se recrea al estrenar estación: si empieza con ese aviso, hay llegada.
+                    intro = notice is Notice.StationOpened,
                 )
                 BottleneckChip(
                     bottleneck = eco.bottleneck,
@@ -150,6 +153,7 @@ fun GameScreen(
                 )
                 NoticeBanner(
                     notice = notice,
+                    station = state.station,
                     onDone = actions::dismissNotice,
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp, start = 16.dp, end = 16.dp),
                 )
@@ -221,7 +225,7 @@ private fun ProgressButton(news: Boolean, onClick: () -> Unit) {
  * segundos; mientras se desvanece conserva el texto.
  */
 @Composable
-private fun NoticeBanner(notice: Notice?, onDone: () -> Unit, modifier: Modifier = Modifier) {
+private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val last = remember { arrayOf(notice) }
     if (notice != null) last[0] = notice
     LaunchedEffect(notice) {
@@ -239,12 +243,14 @@ private fun NoticeBanner(notice: Notice?, onDone: () -> Unit, modifier: Modifier
         val n = last[0] ?: return@AnimatedVisibility
         val (icon, text) = when (n) {
             is Notice.ZoneOpened -> {
-                val zone = stringResource(ContentNames.zone(n.zone))
+                val zone = stringResource(ContentNames.zone(station, n.zone))
                 val time = Fmt.duration(n.seconds)
                 Icons.Filled.Flag to stringResource(if (n.record) R.string.notice_zone_record else R.string.notice_zone, zone, time)
             }
             is Notice.SeasonStarted ->
                 SkiIcons.Crystal to stringResource(R.string.notice_season, n.season, Fmt.percent(n.bonus))
+            is Notice.StationOpened -> SkiIcons.Crystal to
+                stringResource(R.string.notice_station, stringResource(ContentNames.station(n.station)), Fmt.percent(n.bonus))
         }
         Surface(
             shape = RoundedCornerShape(20.dp),

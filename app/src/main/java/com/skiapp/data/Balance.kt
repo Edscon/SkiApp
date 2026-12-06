@@ -84,8 +84,11 @@ object Balance {
     const val REP_TAU_SECONDS = 20.0
     const val REP_MULT_MIN = 0.5
     const val REP_MULT_MAX = 1.5
-    /** Bonus de afluencia según colores distintos de pista abiertos (índice = nº de colores). */
-    val VARIETY_BONUS = doubleArrayOf(0.0, 0.0, 0.10, 0.25, 0.50)
+    /**
+     * Bonus de afluencia según colores distintos de pista abiertos (índice = nº de colores). El
+     * Snowpark de la Gran Estación es el quinto color.
+     */
+    val VARIETY_BONUS = doubleArrayOf(0.0, 0.0, 0.10, 0.25, 0.50, 0.75)
 
     // --- Progreso offline ---
     const val OFFLINE_CAP_HOURS = 4.0
@@ -131,13 +134,15 @@ object Balance {
     const val LIFT_EXTRA_COST_GROWTH = 2.5
 
     // --- Pistas ---
-    /** Capacidad (esq/min) de una pista de nivel 1 en la zona 1, por dificultad. */
+    /** Capacidad (esq/min) de una pista de nivel 1 en la zona 1, por tipo. */
     val slopeBaseCapacity = mapOf(
         Difficulty.GREEN to 12.0, Difficulty.BLUE to 16.0, Difficulty.RED to 20.0, Difficulty.BLACK to 24.0,
+        Difficulty.PARK to 20.0,
     )
-    /** Coste de abrir una pista en la zona 1, por dificultad. */
+    /** Coste de abrir una pista en la zona 1, por tipo. */
     val slopeOpenCost = mapOf(
         Difficulty.GREEN to 50.0, Difficulty.BLUE to 300.0, Difficulty.RED to 2_500.0, Difficulty.BLACK to 15_000.0,
+        Difficulty.PARK to 8_000.0,
     )
     /** Cada nivel multiplica la capacidad de la pista por este valor… */
     const val SLOPE_LEVEL_CAPACITY_GROWTH = 1.6
@@ -148,15 +153,15 @@ object Balance {
     /** Velocidad de bajada (unidades de mapa/s, solo visual). */
     val slopeSkiSpeed = mapOf(
         Difficulty.GREEN to 0.030f, Difficulty.BLUE to 0.038f, Difficulty.RED to 0.046f, Difficulty.BLACK to 0.055f,
+        Difficulty.PARK to 0.034f,
     )
 
-    // --- Zonas ---
+    // --- Zonas (primera estación) ---
     val zones: List<ZoneDef> = listOf(
         ZoneDef(1, unlockCost = 0.0, priceMult = 1.0, capacityMult = 1.0, costMult = 1.0),
         ZoneDef(2, unlockCost = 60_000.0, priceMult = 2.5, capacityMult = 5.0, costMult = 80.0),
         ZoneDef(3, unlockCost = 12_000_000_000.0, priceMult = 7.5, capacityMult = 60.0, costMult = 900.0),
     )
-    fun zone(z: Int): ZoneDef = zones[(z - 1).coerceIn(0, zones.size - 1)]
 
     // --- Temporadas y Cristales ---
     /** Cada Cristal ganado da este bonus de ingresos para siempre (+2 %), aunque se gaste. */
@@ -210,6 +215,47 @@ object Balance {
         UpgradeDef("terraza", 10_000_000_000.0, Effect.ServiceMult("restaurante", 2.0), listOf(Req.Service("restaurante", 10))),
         UpgradeDef("vuelos", 15_000_000_000.0, Effect.GeneratorMult("aeropuerto", 2.0), listOf(Req.Generator("aeropuerto", 10))),
         UpgradeDef("dj", 150_000_000_000.0, Effect.ServiceMult("apres", 2.0), listOf(Req.Service("apres", 10))),
+    )
+
+    // --- Gran Estación ---
+    /** Cristales ganados en total para poder estrenar la Gran Estación al cerrar una temporada. */
+    const val GREAT_STATION_CRYSTALS = 90L
+    /** La Gran Estación gana a otra escala: su base de la fórmula de Cristales es mayor. */
+    const val GREAT_CRYSTAL_BASE = 1e12
+    /** Teleférico: el tipo de remonte que sigue a la Telecabina, con cabinas grandes. */
+    val teleferico = LiftTypeDef("teleferico", seats = 40, capacity = 1_600.0, speed = 0.050f, cost = 1_100_000.0)
+    val greatZones: List<ZoneDef> = listOf(
+        ZoneDef(1, unlockCost = 0.0, priceMult = 1.0, capacityMult = 1.0, costMult = 1.0),
+        ZoneDef(2, unlockCost = 1e6, priceMult = 2.5, capacityMult = 5.0, costMult = 80.0),
+        ZoneDef(3, unlockCost = 3e11, priceMult = 7.5, capacityMult = 60.0, costMult = 900.0),
+        ZoneDef(4, unlockCost = 4e15, priceMult = 25.0, capacityMult = 800.0, costMult = 15_000.0),
+    )
+    /** Generadores y servicios que solo hay en la Gran Estación (se suman a los de siempre). */
+    val greatGenerators: List<GeneratorDef> = listOf(
+        GeneratorDef("ave", 3_500_000_000.0, 1_200_000.0),
+        GeneratorDef("internacional", 45_000_000_000.0, 6_500_000.0),
+    )
+    val greatServices: List<ServiceDef> = listOf(
+        ServiceDef("balneario", 3, 50_000_000_000.0, 360.0),
+        ServiceDef("helisqui", 4, 700_000_000_000.0, 1_100.0),
+    )
+    /** Mejoras que solo hay en la Gran Estación (se suman a las de siempre). */
+    val greatUpgrades: List<UpgradeDef> = listOf(
+        UpgradeDef("freestyle", 10_000_000.0, Effect.DemandMult(1.25), listOf(Req.Zone(2))),
+        UpgradeDef("forfait_lagos", 50_000_000.0, Effect.TicketMult(1.5), listOf(Req.Zone(2))),
+        UpgradeDef("rampas", 200_000_000.0, Effect.SlopeCapacityMult(1.25), listOf(Req.Zone(2), Req.SlopesOpen(9))),
+        UpgradeDef("app_gran", 1_000_000_000.0, Effect.ClickIncomeShare(0.05), listOf(Req.Taps(5_000))),
+        UpgradeDef("cabinas_xl", 20_000_000_000.0, Effect.LiftCapacityMult(1.25), listOf(Req.Zone(3))),
+        UpgradeDef("ave_express", 30_000_000_000.0, Effect.GeneratorMult("ave", 2.0), listOf(Req.Generator("ave", 10))),
+        UpgradeDef("pisapistas_gps", 50_000_000_000.0, Effect.SlopeCapacityMult(1.25), listOf(Req.Zone(3))),
+        UpgradeDef("hub", 400_000_000_000.0, Effect.GeneratorMult("internacional", 2.0), listOf(Req.Generator("internacional", 10))),
+        UpgradeDef("forfait_glaciar", 500_000_000_000.0, Effect.TicketMult(2.0), listOf(Req.Zone(3))),
+        UpgradeDef("colas_vip", 1e12, Effect.QueueTolerance(1.2), listOf(Req.Zone(3))),
+        UpgradeDef("termas", 5e12, Effect.ServiceMult("balneario", 2.0), listOf(Req.Service("balneario", 10))),
+        UpgradeDef("heli_doble", 7e13, Effect.ServiceMult("helisqui", 2.0), listOf(Req.Service("helisqui", 10))),
+        UpgradeDef("campeonato", 1e14, Effect.DemandMult(1.5), listOf(Req.Earned(1e14))),
+        UpgradeDef("innivacion", 3e16, Effect.SatisfactionFloor(0.75), listOf(Req.Zone(4))),
+        UpgradeDef("forfait_picos", 5e16, Effect.TicketMult(2.0), listOf(Req.Zone(4))),
     )
 
     // --- Simulación visual de puntos ---

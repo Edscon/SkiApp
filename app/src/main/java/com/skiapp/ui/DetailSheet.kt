@@ -40,8 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.skiapp.R
-import com.skiapp.data.Balance
-import com.skiapp.data.MountainMap
 import com.skiapp.engine.Availability
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Bottleneck
@@ -94,13 +92,14 @@ fun DetailSheet(
 
 @Composable
 private fun LiftDetail(id: String, state: GameState, eco: Economy, sim: SkierSim?, actions: GameActions, onBought: () -> Unit) {
-    val slot = MountainMap.lift(id)
+    val st = state.station
+    val slot = st.map.lift(id)
     val level = state.liftLevel(id)
     val availability = GameEngine.liftAvailability(state, id)
     val q = GameEngine.quoteLift(state, id)
     val (capNow, capNext) = Preview.liftCapacity(state, eco, id)
     val subtitle = if (level > 0) {
-        stringResource(R.string.note_join, liftTypeName(Lifts.typeIndex(slot, level)), stringResource(R.string.card_level, level))
+        stringResource(R.string.note_join, liftTypeName(st, Lifts.typeIndex(slot, level)), stringResource(R.string.card_level, level))
     } else {
         stringResource(R.string.not_built)
     }
@@ -115,7 +114,7 @@ private fun LiftDetail(id: String, state: GameState, eco: Economy, sim: SkierSim
             if (busy) Palette.Alert else Palette.Green,
         )
         if (sim != null) {
-            val i = Geo.lifts.indexOfFirst { it.slot.id == id }
+            val i = Geo.of(st.map).lifts.indexOfFirst { it.slot.id == id }
             if (i >= 0) {
                 // Se relee en cada recomposición (el estado cambia en cada tick).
                 val waiting = sim.queueLen[i] * sim.scale
@@ -127,7 +126,7 @@ private fun LiftDetail(id: String, state: GameState, eco: Economy, sim: SkierSim
         }
     }
     var next = stringResource(
-        R.string.note_join, liftTypeName(Lifts.typeIndex(slot, level + 1)),
+        R.string.note_join, liftTypeName(st, Lifts.typeIndex(slot, level + 1)),
         stringResource(R.string.skiers_per_min, Fmt.compact(capNext)),
     )
     if (level == 0 && state.slopeLevel(slot.mainSlope) == 0) {
@@ -135,7 +134,7 @@ private fun LiftDetail(id: String, state: GameState, eco: Economy, sim: SkierSim
     }
     InfoRow(stringResource(R.string.detail_next), next)
     val blocked = when (availability) {
-        Availability.ZONE_LOCKED -> stringResource(R.string.requires_zone, stringResource(ContentNames.zone(slot.zone)))
+        Availability.ZONE_LOCKED -> stringResource(R.string.requires_zone, stringResource(ContentNames.zone(st, slot.zone)))
         Availability.NEEDS_LIFT -> stringResource(R.string.requires_lift, stringResource(ContentNames.lift(slot.requiresLift ?: id)))
         Availability.OK -> null
     }
@@ -151,7 +150,8 @@ private fun LiftDetail(id: String, state: GameState, eco: Economy, sim: SkierSim
 
 @Composable
 private fun SlopeDetail(id: String, state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit) {
-    val slot = MountainMap.slope(id)
+    val st = state.station
+    val slot = st.map.slope(id)
     val level = state.slopeLevel(id)
     val availability = GameEngine.slopeAvailability(state, id)
     val q = GameEngine.quoteSlope(state, id, BuyMode.ONE)
@@ -181,9 +181,9 @@ private fun SlopeDetail(id: String, state: GameState, eco: Economy, actions: Gam
     if (variety > 0) next = stringResource(R.string.note_join, next, stringResource(R.string.variety_new, Fmt.percent(variety)))
     InfoRow(stringResource(R.string.detail_next), next)
     val blocked = when (availability) {
-        Availability.ZONE_LOCKED -> stringResource(R.string.requires_zone, stringResource(ContentNames.zone(slot.zone)))
+        Availability.ZONE_LOCKED -> stringResource(R.string.requires_zone, stringResource(ContentNames.zone(st, slot.zone)))
         Availability.NEEDS_LIFT -> {
-            val lift = MountainMap.liftReaching(slot.fromNode)
+            val lift = st.map.liftReaching(slot.fromNode)
             stringResource(R.string.requires_lift, if (lift != null) stringResource(ContentNames.lift(lift.id)) else "")
         }
         Availability.OK -> null
@@ -200,7 +200,7 @@ private fun SlopeDetail(id: String, state: GameState, eco: Economy, actions: Gam
 
 @Composable
 private fun ServiceDetail(id: String, state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit) {
-    val def = Services.def(id)
+    val def = state.station.service(id)
     val count = state.serviceCount(id)
     val q = GameEngine.quoteService(state, id, BuyMode.ONE)
     Header(
@@ -209,7 +209,7 @@ private fun ServiceDetail(id: String, state: GameState, eco: Economy, actions: G
     )
     Description(stringResource(ContentNames.serviceDesc(id)))
     InfoRow(stringResource(R.string.detail_spend), stringResource(R.string.per_skier, Fmt.compact(Services.spend(def, count, eco.modifiers) * eco.priceMult)))
-    InfoRow(stringResource(R.string.detail_next), stringResource(R.string.effect_spend, Fmt.compact(Preview.serviceGain(eco, id, 1))))
+    InfoRow(stringResource(R.string.detail_next), stringResource(R.string.effect_spend, Fmt.compact(Preview.serviceGain(state, eco, id, 1))))
     SheetAction(
         label = stringResource(R.string.action_buy),
         cost = q.cost,
@@ -222,21 +222,22 @@ private fun ServiceDetail(id: String, state: GameState, eco: Economy, actions: G
 
 @Composable
 private fun ZoneDetail(zone: Int, state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit, onDismiss: () -> Unit) {
-    val def = Balance.zone(zone)
-    val current = Balance.zone(state.zone)
+    val st = state.station
+    val def = st.zone(zone)
+    val current = st.zone(state.zone)
     val newTicket = eco.ticketPrice / current.priceMult * def.priceMult
-    Header(Icons.Filled.Landscape, Palette.Blue, stringResource(ContentNames.zone(zone)), null)
+    Header(Icons.Filled.Landscape, Palette.Blue, stringResource(ContentNames.zone(st, zone)), null)
     Description(stringResource(R.string.zone_card_desc, Fmt.compact(def.priceMult / current.priceMult)))
     InfoRow(stringResource(R.string.detail_zone_cost), Fmt.money(def.unlockCost))
     InfoRow(stringResource(R.string.detail_zone_ticket), stringResource(R.string.detail_change, Fmt.money(eco.ticketPrice), Fmt.money(newTicket)))
-    InfoRow(stringResource(R.string.detail_zone_new), MountainMap.lifts.count { it.zone == zone }.toString())
+    InfoRow(stringResource(R.string.detail_zone_new), st.map.lifts.count { it.zone == zone }.toString())
     val reachable = zone == state.zone + 1
     SheetAction(
         label = stringResource(R.string.action_unlock_zone),
         cost = def.unlockCost,
         money = state.money,
         enabled = reachable && state.money >= def.unlockCost,
-        blockedReason = if (reachable) null else stringResource(R.string.requires_zone, stringResource(ContentNames.zone(zone - 1))),
+        blockedReason = if (reachable) null else stringResource(R.string.requires_zone, stringResource(ContentNames.zone(st, zone - 1))),
         onClick = {
             if (actions.unlockZone()) {
                 onBought()

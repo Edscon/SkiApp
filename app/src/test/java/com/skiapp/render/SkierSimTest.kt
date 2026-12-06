@@ -1,5 +1,6 @@
 package com.skiapp.render
 
+import com.skiapp.data.Stations
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
@@ -26,7 +27,7 @@ class SkierSimTest {
     fun `la cola crece con cuello de botella y se vacia al mejorar el remonte`() {
         val saturated = GameEngine.newGame().copy(generators = mapOf("taquillero" to 9, "cartel" to 1))
         assertEquals(Bottleneck.LIFTS, Economy.of(saturated).bottleneck)
-        val sim = SkierSim()
+        val sim = SkierSim(Stations.first)
         run(sim, saturated, 180)
         val before = sim.queueLen[cinta]
         assertTrue("cola larga: $before", before >= 12)
@@ -43,7 +44,7 @@ class SkierSimTest {
     fun `sin cuello de botella no hay cola`() {
         val fluid = GameEngine.newGame().copy(generators = mapOf("taquillero" to 3))
         assertEquals(Bottleneck.NONE, Economy.of(fluid).bottleneck)
-        val sim = SkierSim()
+        val sim = SkierSim(Stations.first)
         run(sim, fluid, 180)
         assertTrue("cola corta: ${sim.queueLen[cinta]}", sim.queueLen[cinta] <= 3)
         assertEquals(0, waitingAtLeast(sim, SkierSim.PATIENCE_ORANGE))
@@ -60,7 +61,7 @@ class SkierSimTest {
                 "bosque" to 8, "rebeco" to 8, "cumbre" to 8, "aguila" to 8, "glaciar" to 8, "diablo" to 8,
             ),
         )
-        val sim = SkierSim()
+        val sim = SkierSim(Stations.first)
         run(sim, huge, 150)
         assertTrue(sim.scale > 1.0)
         assertTrue(sim.activeDots <= SkierSim.N)

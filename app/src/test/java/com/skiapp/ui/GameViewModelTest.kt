@@ -1,10 +1,13 @@
 package com.skiapp.ui
 
+import com.skiapp.data.Balance
 import com.skiapp.data.SaveStore
+import com.skiapp.data.Stations
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
+import com.skiapp.engine.Progress
 import com.skiapp.engine.Unlocks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -182,6 +185,30 @@ class GameViewModelTest {
         assertEquals(GameEngine.crystalBonus(gained), n.bonus, 1e-12)
         // Sin la última zona no se puede volver a cerrar.
         assertFalse(vm.closeSeason())
+        vm.onStop()
+    }
+
+    @Test
+    fun `estrenar la Gran Estacion guarda, recrea la pantalla y avisa de la llegada`() = runTest(dispatcher) {
+        val summit = GameEngine.newGame(now).copy(
+            zone = 3, totalEarned = 4e13, playSeconds = 9_000.0, money = 1e9,
+            progress = Progress(seasons = 3, crystals = 10, crystalsEarned = Balance.GREAT_STATION_CRYSTALS),
+        )
+        val store = MemoryStore(summit)
+        val vm = newVm(store)
+        vm.onStart()
+        runCurrent()
+        assertTrue(vm.moveToNextStation())
+        val s = vm.state.value
+        assertEquals(Stations.great, s.station)
+        assertEquals(1, s.zone)
+        assertEquals(1, vm.generation.value)
+        assertEquals(s, store.saved)
+        val n = vm.notices.value.single() as Notice.StationOpened
+        assertEquals(Stations.great.id, n.station)
+        assertEquals(GameEngine.crystalBonus(s.progress.crystalsEarned), n.bonus, 1e-12)
+        // Ya no hay otra estación a la que ir.
+        assertFalse(vm.moveToNextStation())
         vm.onStop()
     }
 }

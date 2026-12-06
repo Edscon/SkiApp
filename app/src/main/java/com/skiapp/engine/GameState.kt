@@ -1,7 +1,9 @@
 package com.skiapp.engine
 
 import com.skiapp.data.Balance
-import com.skiapp.data.MountainMap
+import com.skiapp.data.FirstMountain
+import com.skiapp.data.StationDef
+import com.skiapp.data.Stations
 import kotlinx.serialization.Serializable
 
 /**
@@ -30,9 +32,9 @@ data class GameState(
     /** Unidades compradas de cada servicio. */
     val services: Map<String, Int> = emptyMap(),
     /** Nivel de cada remonte (0 = sin construir; 1 = su tipo mínimo; cada nivel sube un tipo). */
-    val lifts: Map<String, Int> = mapOf(MountainMap.START_LIFT to 1),
+    val lifts: Map<String, Int> = mapOf(FirstMountain.map.startLift to 1),
     /** Nivel de cada pista (0 = cerrada). */
-    val slopes: Map<String, Int> = mapOf(MountainMap.START_SLOPE to 1),
+    val slopes: Map<String, Int> = mapOf(FirstMountain.map.startSlope to 1),
     val upgrades: Set<String> = emptySet(),
     // ------------------------------------------------------------------ Para siempre
     /** Elementos de interfaz ya desvelados (pestañas, tarjetas): una vez vistos, no desaparecen. */
@@ -49,6 +51,9 @@ data class GameState(
     fun slopeLevel(id: String): Int = slopes[id] ?: 0
     fun hasUpgrade(id: String): Boolean = id in upgrades
     fun isRevealed(key: String): Boolean = key in revealed
+
+    /** Estación en la que se juega: su mapa y sus tablas. */
+    val station: StationDef get() = Stations.get(progress.station)
 
     /** Estadísticas de toda la partida: las temporadas cerradas más la actual. */
     val lifetimeEarned: Double get() = progress.pastEarned + totalEarned

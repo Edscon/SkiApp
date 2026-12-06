@@ -21,6 +21,8 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.skiapp.R
+import com.skiapp.data.Balance
+import com.skiapp.data.Stations
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
@@ -83,6 +85,12 @@ class GameScreenTest {
             return true
         }
 
+        override fun moveToNextStation(): Boolean {
+            val next = GameEngine.closeSeason(state, 0L, moveOn = true) ?: return false
+            state = revealedFresh(next)
+            return true
+        }
+
         override fun buyPerk(id: String) = apply(GameEngine.buyPerk(state, id))
         override fun dismissNotice() = Unit
         override fun setVibration(enabled: Boolean) {
@@ -110,12 +118,12 @@ class GameScreenTest {
 
     private fun revealed(s: GameState) = revealedFresh(s)
 
-    private fun show(game: FakeGame, tab: ShopTab = ShopTab.FLOW, selection: Selection? = null) {
+    private fun show(game: FakeGame, tab: ShopTab = ShopTab.FLOW, selection: Selection? = null, notice: Notice? = null) {
         compose.setContent {
             SkiTheme {
                 GameScreen(
                     game.state, Economy.of(game.state), game,
-                    initialTab = tab, initialSelection = selection, offline = game.offline,
+                    initialTab = tab, initialSelection = selection, offline = game.offline, notice = notice,
                 )
             }
         }
@@ -176,6 +184,17 @@ class GameScreenTest {
             ),
         ),
     )
+
+    /** La misma Cumbre, pero en la cuarta temporada y con los Cristales que pide la Gran Estación. */
+    private fun readyToMove() = summit().let {
+        it.copy(progress = it.progress.copy(seasons = 3, crystalsEarned = Balance.GREAT_STATION_CRYSTALS))
+    }
+
+    /** La Gran Estación recién estrenada, en el Valle. */
+    private fun greatArrival() = GameEngine.closeSeason(readyToMove(), 0L, moveOn = true)!!.let(::revealed)
+
+    /** La Gran Estación con los Picos recién abiertos (de la partida del bot). */
+    private fun greatPeaks() = revealed(GreatFixtures.picos)
 
     private fun tabNode(tab: ShopTab) = compose.onNode(hasText(context.getString(tab.label)) and isSelectable())
 
@@ -430,4 +449,73 @@ class GameScreenTest {
         ),
         ShopTab.UPGRADES,
     )
+
+    @Test
+    fun `estrenar la Gran Estacion desde Progreso se muda y empieza en el Valle`() {
+        val game = FakeGame(readyToMove())
+        val gained = GameEngine.seasonCrystals(game.state)
+        show(game)
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        compose.onNodeWithText(context.getString(R.string.great_ready)).performScrollTo()
+        compose.onNodeWithText(context.getString(R.string.great_open)).performScrollTo().performClick()
+        val confirm = context.resources.getQuantityString(R.plurals.great_open_confirm, gained.toInt(), Fmt.whole(gained.toDouble()))
+        compose.onNodeWithText(confirm).performClick()
+        compose.waitForIdle()
+        val s = game.state
+        assertEquals(Stations.great.id, s.progress.station)
+        assertEquals(4, s.progress.seasons)
+        assertEquals(Balance.GREAT_STATION_CRYSTALS + gained, s.progress.crystalsEarned)
+        assertEquals(1, s.zone)
+        assertEquals(setOf("capital", "plantilla"), s.progress.perks)
+        // «Capital inicial» y «Plantilla fija» también valen allí.
+        assertEquals(50_000.0, s.money, 0.0)
+        assertEquals(10, s.generatorCount("taquillero"))
+    }
+
+    @Test
+    fun `sin los Cristales ganados la Gran Estacion solo dice cuanto falta`() {
+        show(FakeGame(summit()))
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        val needed = Fmt.whole(Balance.GREAT_STATION_CRYSTALS.toDouble())
+        compose.onNodeWithText(context.getString(R.string.great_progress, "25", needed)).performScrollTo()
+        compose.onNodeWithText(context.getString(R.string.great_open)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `en la Gran Estacion Progreso ya no ofrece otra mudanza`() {
+        show(FakeGame(greatPeaks()))
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        compose.onNodeWithText(context.getString(R.string.season_close)).performScrollTo()
+        compose.onNodeWithText(context.getString(R.string.great_title)).assertDoesNotExist()
+        // Los récords de cada estación, con su nombre encima.
+        compose.onNodeWithText(context.getString(R.string.station_1)).performScrollTo()
+        compose.onNodeWithText(context.getString(R.string.station_2)).performScrollTo()
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun capturaProgresoGranEstacion() {
+        show(FakeGame(readyToMove()))
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        compose.onNodeWithText(context.getString(R.string.great_open)).performScrollTo()
+        compose.waitForIdle()
+        captureScreenRoboImage(File(dir, "pantalla_13_progreso_gran_estacion.png").path)
+    }
+
+    /** La llegada: destello, la montaña entera sin velo y, después, la bajada hasta el Valle. */
+    @Test
+    fun capturaLlegadaGranEstacion() {
+        val game = FakeGame(greatArrival())
+        compose.mainClock.autoAdvance = false
+        show(game, notice = Notice.StationOpened(Stations.great.id, GameEngine.crystalBonus(game.state.progress.crystalsEarned)))
+        // A 1,3 s: ya sin destello, en plena pausa con toda la montaña a la vista.
+        repeat(78) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().captureRoboImage(File(dir, "pantalla_14_llegada_gran_estacion.png").path)
+        // Al acabar la bajada solo queda el Valle a la vista.
+        repeat(180) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().captureRoboImage(File(dir, "pantalla_15_gran_estacion_valle.png").path)
+    }
+
+    @Test
+    fun capturaGranEstacionPicos() = shot("pantalla_16_gran_estacion_picos", FakeGame(greatPeaks()), ShopTab.LIFTS)
 }

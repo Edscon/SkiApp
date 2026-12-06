@@ -5,8 +5,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DirectionsBus
+import androidx.compose.material.icons.filled.DirectionsRailway
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.FlightTakeoff
+import androidx.compose.material.icons.filled.HotTub
 import androidx.compose.material.icons.filled.Hotel
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Language
@@ -26,8 +29,9 @@ import androidx.compose.material.icons.filled.Train
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.skiapp.R
 import com.skiapp.data.Difficulty
+import com.skiapp.data.StationDef
 
-/** Traduce los ids del contenido a textos de strings.xml e iconos. */
+/** Traduce los ids del contenido (de todas las estaciones) a textos de strings.xml e iconos. */
 object ContentNames {
     @StringRes
     fun generator(id: String): Int = when (id) {
@@ -38,6 +42,8 @@ object ContentNames {
         "agencia" -> R.string.gen_agencia
         "hotel" -> R.string.gen_hotel
         "tren" -> R.string.gen_tren
+        "ave" -> R.string.gen_ave
+        "internacional" -> R.string.gen_internacional
         else -> R.string.gen_aeropuerto
     }
 
@@ -50,6 +56,8 @@ object ContentNames {
         "agencia" -> R.string.gen_agencia_desc
         "hotel" -> R.string.gen_hotel_desc
         "tren" -> R.string.gen_tren_desc
+        "ave" -> R.string.gen_ave_desc
+        "internacional" -> R.string.gen_internacional_desc
         else -> R.string.gen_aeropuerto_desc
     }
 
@@ -61,6 +69,8 @@ object ContentNames {
         "agencia" -> Icons.Filled.Luggage
         "hotel" -> Icons.Filled.Hotel
         "tren" -> Icons.Filled.Train
+        "ave" -> Icons.Filled.DirectionsRailway
+        "internacional" -> Icons.Filled.FlightTakeoff
         else -> Icons.Filled.Flight
     }
 
@@ -71,6 +81,8 @@ object ContentNames {
         "escuela" -> R.string.svc_escuela
         "tienda" -> R.string.svc_tienda
         "restaurante" -> R.string.svc_restaurante
+        "balneario" -> R.string.svc_balneario
+        "helisqui" -> R.string.svc_helisqui
         else -> R.string.svc_apres
     }
 
@@ -81,6 +93,8 @@ object ContentNames {
         "escuela" -> R.string.svc_escuela_desc
         "tienda" -> R.string.svc_tienda_desc
         "restaurante" -> R.string.svc_restaurante_desc
+        "balneario" -> R.string.svc_balneario_desc
+        "helisqui" -> R.string.svc_helisqui_desc
         else -> R.string.svc_apres_desc
     }
 
@@ -90,6 +104,8 @@ object ContentNames {
         "escuela" -> Icons.Filled.School
         "tienda" -> Icons.Filled.Storefront
         "restaurante" -> Icons.Filled.Restaurant
+        "balneario" -> Icons.Filled.HotTub
+        "helisqui" -> SkiIcons.Helicopter
         else -> Icons.Filled.Nightlife
     }
 
@@ -100,19 +116,29 @@ object ContentNames {
         "collado" -> R.string.lift_collado
         "bosque" -> R.string.lift_bosque
         "cumbre" -> R.string.lift_cumbre
+        "valle" -> R.string.lift_valle
+        "solana" -> R.string.lift_solana
+        "abedul" -> R.string.lift_abedul
+        "ibon" -> R.string.lift_ibon
+        "laguna" -> R.string.lift_laguna
+        "morrena" -> R.string.lift_morrena
+        "seracs" -> R.string.lift_seracs
+        "hielo" -> R.string.lift_hielo
+        "pico_norte" -> R.string.lift_pico_norte
+        "teleferico" -> R.string.lift_teleferico
         else -> R.string.lift_glaciar
     }
 
-    /** Nombre del tipo de remonte para un índice de tipo (6+ son niveles extra de telecabina). */
+    /** Nombre de un tipo de remonte por su id. */
     @StringRes
-    fun liftType(typeIndex: Int): Int = when (typeIndex) {
-        0 -> R.string.lift_type_cinta
-        1 -> R.string.lift_type_telesqui
-        2 -> R.string.lift_type_telesilla2
-        3 -> R.string.lift_type_telesilla4
-        4 -> R.string.lift_type_telesilla6
-        5 -> R.string.lift_type_telecabina
-        else -> R.string.lift_type_extra
+    fun liftType(id: String): Int = when (id) {
+        "cinta" -> R.string.lift_type_cinta
+        "telesqui" -> R.string.lift_type_telesqui
+        "telesilla2" -> R.string.lift_type_telesilla2
+        "telesilla4" -> R.string.lift_type_telesilla4
+        "telesilla6" -> R.string.lift_type_telesilla6
+        "teleferico" -> R.string.lift_type_teleferico
+        else -> R.string.lift_type_telecabina
     }
 
     @StringRes
@@ -128,6 +154,26 @@ object ContentNames {
         "cumbre" -> R.string.slope_cumbre
         "aguila" -> R.string.slope_aguila
         "glaciar" -> R.string.slope_glaciar
+        "corzo" -> R.string.slope_corzo
+        "liebre" -> R.string.slope_liebre
+        "solana" -> R.string.slope_solana
+        "arroyo" -> R.string.slope_arroyo
+        "abedul" -> R.string.slope_abedul
+        "ibon" -> R.string.slope_ibon
+        "nutria" -> R.string.slope_nutria
+        "laguna" -> R.string.slope_laguna
+        "garza" -> R.string.slope_garza
+        "parque" -> R.string.slope_parque
+        "morrena" -> R.string.slope_morrena
+        "grieta" -> R.string.slope_grieta
+        "seracs" -> R.string.slope_seracs
+        "hielo" -> R.string.slope_hielo
+        "cornisa" -> R.string.slope_cornisa
+        "norte" -> R.string.slope_norte
+        "corredor" -> R.string.slope_corredor
+        "vertigo" -> R.string.slope_vertigo
+        "helada" -> R.string.slope_helada
+        "gran_bajada" -> R.string.slope_gran_bajada
         else -> R.string.slope_diablo
     }
 
@@ -137,13 +183,27 @@ object ContentNames {
         Difficulty.BLUE -> R.string.difficulty_blue
         Difficulty.RED -> R.string.difficulty_red
         Difficulty.BLACK -> R.string.difficulty_black
+        Difficulty.PARK -> R.string.difficulty_park
     }
 
     @StringRes
-    fun zone(zone: Int): Int = when (zone) {
-        1 -> R.string.zone_1
-        2 -> R.string.zone_2
-        else -> R.string.zone_3
+    fun station(id: Int): Int = if (id <= 1) R.string.station_1 else R.string.station_2
+
+    /** Nombre de una zona de una estación. */
+    @StringRes
+    fun zone(st: StationDef, zone: Int): Int = if (st.id <= 1) {
+        when (zone) {
+            1 -> R.string.zone_1
+            2 -> R.string.zone_2
+            else -> R.string.zone_3
+        }
+    } else {
+        when (zone) {
+            1 -> R.string.zone_great_1
+            2 -> R.string.zone_great_2
+            3 -> R.string.zone_great_3
+            else -> R.string.zone_great_4
+        }
     }
 
     @StringRes
@@ -174,6 +234,21 @@ object ContentNames {
         "tren_directo" -> R.string.upg_tren_directo
         "terraza" -> R.string.upg_terraza
         "vuelos" -> R.string.upg_vuelos
+        "freestyle" -> R.string.upg_freestyle
+        "forfait_lagos" -> R.string.upg_forfait_lagos
+        "rampas" -> R.string.upg_rampas
+        "app_gran" -> R.string.upg_app_gran
+        "cabinas_xl" -> R.string.upg_cabinas_xl
+        "ave_express" -> R.string.upg_ave_express
+        "pisapistas_gps" -> R.string.upg_pisapistas_gps
+        "hub" -> R.string.upg_hub
+        "forfait_glaciar" -> R.string.upg_forfait_glaciar
+        "colas_vip" -> R.string.upg_colas_vip
+        "termas" -> R.string.upg_termas
+        "heli_doble" -> R.string.upg_heli_doble
+        "campeonato" -> R.string.upg_campeonato
+        "innivacion" -> R.string.upg_innivacion
+        "forfait_picos" -> R.string.upg_forfait_picos
         else -> R.string.upg_dj
     }
 

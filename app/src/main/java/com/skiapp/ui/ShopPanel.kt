@@ -63,10 +63,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.skiapp.R
-import com.skiapp.data.Balance
 import com.skiapp.data.GeneratorDef
 import com.skiapp.data.LiftSlot
-import com.skiapp.data.MountainMap
 import com.skiapp.data.ServiceDef
 import com.skiapp.data.SlopeSlot
 import com.skiapp.data.UpgradeDef
@@ -232,7 +230,7 @@ private fun TabHeader(tab: ShopTab, state: GameState, eco: Economy, mode: BuyMod
         ShopTab.LIFTS -> stringResource(R.string.summary_capacity, Fmt.compact(eco.liftCapacity))
         ShopTab.SLOPES -> stringResource(R.string.summary_capacity, Fmt.compact(eco.slopeCapacity))
         ShopTab.SERVICES -> stringResource(R.string.summary_services, Fmt.compact(eco.serviceSpend))
-        ShopTab.UPGRADES -> stringResource(R.string.upgrades_bought, state.upgrades.size, Balance.upgrades.size)
+        ShopTab.UPGRADES -> stringResource(R.string.upgrades_bought, state.upgrades.size, state.station.upgrades.size)
     }
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 2.dp),
@@ -265,7 +263,7 @@ private fun TabHeader(tab: ShopTab, state: GameState, eco: Economy, mode: BuyMod
 // ---------------------------------------------------------------------------------- Afluencia
 
 private fun LazyListScope.flowItems(state: GameState, eco: Economy, mode: BuyMode, actions: GameActions, onBought: () -> Unit) {
-    val defs = Balance.generators.filter { state.isRevealed(Unlocks.generatorKey(it.id)) }
+    val defs = state.station.generators.filter { state.isRevealed(Unlocks.generatorKey(it.id)) }
     items(defs, key = { it.id }) { def -> GeneratorCard(state, eco, def, mode, actions, onBought) }
     // Al principio solo hay una tarjeta: el hueco sirve para explicar cómo empezar.
     if (defs.size == 1) {
@@ -319,7 +317,7 @@ private fun LazyListScope.liftItems(state: GameState, eco: Economy, actions: Gam
     if (next != null && state.isRevealed(Unlocks.zoneKey(next.zone))) {
         item(key = "zone") { ZoneCard(state, eco, next, actions, onBought) }
     }
-    val slots = MountainMap.lifts.filter { it.zone <= state.zone + 1 }
+    val slots = state.station.map.lifts.filter { it.zone <= state.zone + 1 }
     items(slots, key = { it.id }) { slot -> LiftCard(state, eco, slot, actions, onBought) }
 }
 
@@ -330,9 +328,10 @@ private fun LiftCard(state: GameState, eco: Economy, slot: LiftSlot, actions: Ga
     val q = GameEngine.quoteLift(state, slot.id)
     val (capNow, capNext) = Preview.liftCapacity(state, eco, slot.id)
     val name = stringResource(ContentNames.lift(slot.id))
-    val nextType = liftTypeName(Lifts.typeIndex(slot, level + 1))
+    val st = state.station
+    val nextType = liftTypeName(st, Lifts.typeIndex(slot, level + 1))
     val note = when (availability) {
-        Availability.ZONE_LOCKED -> stringResource(R.string.requires_zone, stringResource(ContentNames.zone(slot.zone)))
+        Availability.ZONE_LOCKED -> stringResource(R.string.requires_zone, stringResource(ContentNames.zone(st, slot.zone)))
         Availability.NEEDS_LIFT ->
             stringResource(R.string.requires_lift, stringResource(ContentNames.lift(slot.requiresLift ?: slot.id)))
         Availability.OK -> if (level > 0) {
@@ -350,7 +349,7 @@ private fun LiftCard(state: GameState, eco: Economy, slot: LiftSlot, actions: Ga
     OfferCard(
         icon = SkiIcons.Lift,
         tint = Palette.Cable,
-        title = if (level > 0) stringResource(R.string.lift_title, name, liftTypeName(Lifts.typeIndex(slot, level))) else name,
+        title = if (level > 0) stringResource(R.string.lift_title, name, liftTypeName(st, Lifts.typeIndex(slot, level))) else name,
         badge = if (level > 0) stringResource(R.string.card_level, level) else stringResource(R.string.not_built),
         effect = if (level > 0) {
             stringResource(R.string.effect_capacity, Fmt.compact(capNow), Fmt.compact(capNext))
@@ -370,11 +369,11 @@ private fun LiftCard(state: GameState, eco: Economy, slot: LiftSlot, actions: Ga
 
 @Composable
 private fun ZoneCard(state: GameState, eco: Economy, next: ZoneDef, actions: GameActions, onBought: () -> Unit) {
-    val current = Balance.zone(state.zone)
+    val current = state.station.zone(state.zone)
     OfferCard(
         icon = Icons.Filled.Landscape,
         tint = Palette.Blue,
-        title = stringResource(R.string.zone_card_title, stringResource(ContentNames.zone(next.zone))),
+        title = stringResource(R.string.zone_card_title, stringResource(ContentNames.zone(state.station, next.zone))),
         badge = null,
         effect = stringResource(R.string.zone_card_desc, Fmt.compact(next.priceMult / current.priceMult)),
         note = stringResource(
@@ -394,7 +393,7 @@ private fun ZoneCard(state: GameState, eco: Economy, next: ZoneDef, actions: Gam
 // ---------------------------------------------------------------------------------- Pistas
 
 private fun LazyListScope.slopeItems(state: GameState, eco: Economy, mode: BuyMode, actions: GameActions, onBought: () -> Unit) {
-    val slots = MountainMap.slopes.filter { it.zone <= state.zone + 1 }
+    val slots = state.station.map.slopes.filter { it.zone <= state.zone + 1 }
     items(slots, key = { it.id }) { slot -> SlopeCard(state, eco, slot, mode, actions, onBought) }
 }
 
@@ -408,10 +407,10 @@ private fun SlopeCard(state: GameState, eco: Economy, slot: SlopeSlot, mode: Buy
     val note = when (availability) {
         Availability.ZONE_LOCKED -> stringResource(
             R.string.note_join, difficulty,
-            stringResource(R.string.requires_zone, stringResource(ContentNames.zone(slot.zone))),
+            stringResource(R.string.requires_zone, stringResource(ContentNames.zone(state.station, slot.zone))),
         )
         Availability.NEEDS_LIFT -> {
-            val lift = MountainMap.liftReaching(slot.fromNode)
+            val lift = state.station.map.liftReaching(slot.fromNode)
             val liftName = if (lift != null) stringResource(ContentNames.lift(lift.id)) else ""
             stringResource(R.string.note_join, difficulty, stringResource(R.string.requires_lift, liftName))
         }
@@ -444,7 +443,7 @@ private fun SlopeCard(state: GameState, eco: Economy, slot: SlopeSlot, mode: Buy
 // ---------------------------------------------------------------------------------- Servicios
 
 private fun LazyListScope.serviceItems(state: GameState, eco: Economy, mode: BuyMode, actions: GameActions, onBought: () -> Unit) {
-    val defs = Balance.services.filter { state.isRevealed(Unlocks.serviceKey(it.id)) }
+    val defs = state.station.services.filter { state.isRevealed(Unlocks.serviceKey(it.id)) }
     items(defs, key = { it.id }) { def -> ServiceCard(state, eco, def, mode, actions, onBought) }
 }
 
@@ -458,11 +457,11 @@ private fun ServiceCard(state: GameState, eco: Economy, def: ServiceDef, mode: B
         tint = Palette.AccentText,
         title = stringResource(ContentNames.service(def.id)),
         badge = if (count > 0) stringResource(R.string.card_count, count) else null,
-        effect = stringResource(R.string.effect_spend, Fmt.compact(Preview.serviceGain(eco, def.id, q.quantity))),
+        effect = stringResource(R.string.effect_spend, Fmt.compact(Preview.serviceGain(state, eco, def.id, q.quantity))),
         note = if (available) {
             stringResource(ContentNames.serviceDesc(def.id))
         } else {
-            stringResource(R.string.requires_zone, stringResource(ContentNames.zone(def.zone)))
+            stringResource(R.string.requires_zone, stringResource(ContentNames.zone(state.station, def.zone)))
         },
         action = stringResource(R.string.action_buy),
         cost = q.cost,
@@ -477,7 +476,7 @@ private fun ServiceCard(state: GameState, eco: Economy, def: ServiceDef, mode: B
 // ---------------------------------------------------------------------------------- Mejoras
 
 private fun LazyListScope.upgradeItems(state: GameState, actions: GameActions, onBought: () -> Unit) {
-    val visible = Balance.upgrades.filter { GameEngine.upgradeVisible(state, it) }.sortedBy { it.cost }
+    val visible = state.station.upgrades.filter { GameEngine.upgradeVisible(state, it) }.sortedBy { it.cost }
     if (visible.isEmpty()) {
         item {
             Text(

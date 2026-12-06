@@ -31,11 +31,21 @@ object Palette {
     val Dashed = Color(0xFFAFBCCC)
     val DashedFaint = Color(0xFFC9D3DF)
     val Building = Color(0xFF5B6B82)
+    /** Snowpark: morado. */
+    val Park = Color(0xFF8E44AD)
+    val ParkShadow = Color(0xFF5E2B74)
+    /** Cabinas del teleférico. */
+    val Tram = Color(0xFFD64545)
+    /** Glaciar y lago helado (solo decorativos). */
+    val Ice = Color(0xFFE3F0FB)
+    val Lake = Color(0xFFC3DDF3)
+    val LakeEdge = Color(0xFFA7C8E6)
 
     fun difficulty(d: Difficulty): Color = when (d) {
         Difficulty.GREEN -> Green
         Difficulty.BLUE -> Blue
         Difficulty.RED -> Red
         Difficulty.BLACK -> Black
+        Difficulty.PARK -> Park
     }
 }

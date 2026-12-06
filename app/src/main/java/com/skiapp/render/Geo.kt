@@ -5,8 +5,8 @@ import com.skiapp.data.MountainMap
 import com.skiapp.data.SlopeSlot
 import kotlin.math.sqrt
 
-/** Geometría precalculada del mapa (en unidades de mapa). */
-object Geo {
+/** Geometría precalculada de un mapa (en unidades de mapa). Se calcula una vez por mapa: [of]. */
+class Geo private constructor(map: MountainMap) {
     class LiftGeo(val slot: LiftSlot) {
         val bx = slot.bottom.x
         val by = slot.bottom.y
@@ -82,6 +82,12 @@ object Geo {
         }
     }
 
-    val lifts: List<LiftGeo> = MountainMap.lifts.map { LiftGeo(it) }
-    val slopes: List<SlopeGeo> = MountainMap.slopes.map { SlopeGeo(it) }
+    val lifts: List<LiftGeo> = map.lifts.map { LiftGeo(it) }
+    val slopes: List<SlopeGeo> = map.slopes.map { SlopeGeo(it) }
+
+    companion object {
+        private val cache = HashMap<MountainMap, Geo>()
+
+        fun of(map: MountainMap): Geo = synchronized(cache) { cache.getOrPut(map) { Geo(map) } }
+    }
 }

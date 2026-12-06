@@ -66,6 +66,29 @@ class SaveCodecTest {
     }
 
     @Test
+    fun `guarda y carga una partida en la Gran Estacion`() {
+        val s = GameEngine.newGame(5L).copy(
+            zone = 4, money = 3e15, lifts = mapOf("valle" to 9, "teleferico" to 2), slopes = mapOf("corzo" to 7, "parque" to 3),
+            generators = mapOf("ave" to 4), services = mapOf("helisqui" to 1), upgrades = setOf("forfait_picos"),
+            progress = Progress(station = 2, seasons = 6, crystals = 40, crystalsEarned = 200, perks = setOf("capital"),
+                records = mapOf("1:3" to 2_400.0, "2:4" to 8_000.0)),
+        )
+        val back = SaveCodec.decode(SaveCodec.encode(s))!!
+        assertEquals(s, back)
+        assertEquals(Stations.great, back.station)
+    }
+
+    @Test
+    fun `una estacion que no existe se corrige y la zona se ajusta a la estacion`() {
+        val s = SaveCodec.decode("""{"zone":9,"progress":{"station":7,"crystals":5,"crystalsEarned":5}}""")!!
+        assertEquals(Stations.all.last().id, s.progress.station)
+        assertEquals(Stations.all.last().lastZone, s.zone)
+        val first = SaveCodec.decode("""{"zone":4,"progress":{"station":0}}""")!!
+        assertEquals(1, first.progress.station)
+        assertEquals(3, first.zone)
+    }
+
+    @Test
     fun `texto corrupto no rompe nada`() {
         assertNull(SaveCodec.decode("no es json"))
     }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import com.skiapp.R
 import com.skiapp.data.Balance
 import com.skiapp.data.PerkDef
+import com.skiapp.data.StationDef
+import com.skiapp.data.Stations
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
@@ -63,13 +66,15 @@ fun progressHasNews(s: GameState): Boolean =
     GameEngine.canCloseSeason(s) || Balance.perks.any { !s.progress.hasPerk(it.id) && it.cost <= s.progress.crystals }
 
 /**
- * Hoja «Progreso»: los Cristales y su bonus, cerrar la temporada, la tienda de ventajas y los
- * récords. Todo lo que se conserva entre temporadas vive aquí.
+ * Hoja «Progreso»: los Cristales y su bonus, cerrar la temporada, estrenar la Gran Estación, la
+ * tienda de ventajas y los récords. Todo lo que se conserva entre temporadas vive aquí.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProgressSheet(state: GameState, actions: GameActions, onBought: () -> Unit, onDismiss: () -> Unit) {
     var confirmClose by rememberSaveable { mutableStateOf(false) }
+    var confirmMove by rememberSaveable { mutableStateOf(false) }
+    val next = Stations.next(state.progress.station)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color.White) {
         Column(
@@ -82,12 +87,26 @@ fun ProgressSheet(state: GameState, actions: GameActions, onBought: () -> Unit, 
             CrystalHeader(state.progress)
             SectionTitle(stringResource(R.string.season_title, state.progress.seasons + 1))
             SeasonSection(state, onClose = { confirmClose = true })
+            if (next != null) {
+                SectionTitle(stringResource(R.string.great_title))
+                NextStationSection(state, next, onMove = { confirmMove = true })
+            }
             SectionTitle(stringResource(R.string.shop_title))
             Text(stringResource(R.string.shop_desc), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             for (def in Balance.perks) PerkRow(def, state, onBuy = { if (actions.buyPerk(def.id)) onBought() })
             SectionTitle(stringResource(R.string.records_title))
             Records(state.progress)
         }
+    }
+    if (confirmMove) {
+        MoveDialog(
+            crystals = GameEngine.seasonCrystals(state),
+            onConfirm = {
+                confirmMove = false
+                if (actions.moveToNextStation()) onBought()
+            },
+            onDismiss = { confirmMove = false },
+        )
     }
     if (confirmClose) {
         CloseSeasonDialog(
@@ -146,9 +165,9 @@ private fun SectionTitle(text: String) {
 @Composable
 private fun SeasonSection(state: GameState, onClose: () -> Unit) {
     if (!GameEngine.canCloseSeason(state)) {
-        val last = Balance.zones.size
+        val st = state.station
         Text(
-            stringResource(R.string.season_locked, stringResource(ContentNames.zone(last))),
+            stringResource(R.string.season_locked, stringResource(ContentNames.zone(st, st.lastZone))),
             style = MaterialTheme.typography.bodyMedium,
             color = Palette.Muted,
         )
@@ -182,6 +201,37 @@ private fun SeasonSection(state: GameState, onClose: () -> Unit) {
     }
 }
 
+/**
+ * La estación siguiente: qué es, cuánto falta y, cuando ya se puede, el botón para estrenarla
+ * (cierra la temporada como el botón de arriba, pero además se muda).
+ */
+@Composable
+private fun NextStationSection(state: GameState, next: StationDef, onMove: () -> Unit) {
+    val needed = Fmt.whole(next.unlockCrystals.toDouble())
+    Text(stringResource(R.string.great_desc, needed), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
+    val earned = state.progress.crystalsEarned
+    val ready = GameEngine.nextStation(state) != null
+    Text(
+        if (ready) stringResource(R.string.great_ready) else stringResource(R.string.great_progress, Fmt.whole(earned.toDouble()), needed),
+        style = MaterialTheme.typography.bodyMedium.merge(Tabular),
+        fontWeight = FontWeight.SemiBold,
+        color = Palette.Ink,
+        modifier = Modifier.padding(top = 6.dp),
+    )
+    if (ready) {
+        Button(
+            onClick = onMove,
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Palette.Blue, contentColor = Color.White),
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 52.dp),
+        ) {
+            Icon(Icons.Filled.Landscape, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.great_open), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
 /** Ventaja de la tienda: qué hace y el botón con su precio en Cristales. */
 @Composable
 private fun PerkRow(def: PerkDef, state: GameState, onBuy: () -> Unit) {
@@ -206,7 +256,7 @@ private fun PerkRow(def: PerkDef, state: GameState, onBuy: () -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 color = Palette.Ink,
             )
-            Text(perkEffect(def), style = MaterialTheme.typography.bodySmall, color = Palette.Ink)
+            Text(perkEffect(def, state.station), style = MaterialTheme.typography.bodySmall, color = Palette.Ink)
             if (!owned && GameEngine.perkStartsNextSeason(def)) {
                 Text(stringResource(R.string.perk_next_season), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
             }
@@ -254,17 +304,30 @@ private fun CrystalButton(cost: Long, enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Récords de cada estación jugada (la primera sigue aquí tras la mudanza). */
 @Composable
 private fun Records(p: Progress) {
-    val rows = (2..Balance.zones.size).mapNotNull { z ->
-        p.records[Progress.recordKey(p.station, z)]?.let { z to it }
+    val played = Stations.all.filter { it.id <= p.station }
+    val byStation = played.map { st ->
+        st to (2..st.lastZone).mapNotNull { z -> p.records[Progress.recordKey(st.id, z)]?.let { z to it } }
     }
-    if (rows.isEmpty()) {
+    if (byStation.all { it.second.isEmpty() }) {
         Text(stringResource(R.string.records_none), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
         return
     }
-    for ((zone, seconds) in rows) {
-        InfoRow(stringResource(ContentNames.zone(zone)), Fmt.duration(seconds))
+    for ((st, rows) in byStation) {
+        if (rows.isEmpty()) continue
+        if (played.size > 1) {
+            Text(
+                stringResource(ContentNames.station(st.id)),
+                style = MaterialTheme.typography.labelLarge,
+                color = Palette.Muted,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        for ((zone, seconds) in rows) {
+            InfoRow(stringResource(ContentNames.zone(st, zone)), Fmt.duration(seconds))
+        }
     }
     Spacer(Modifier.height(4.dp))
 }
@@ -285,6 +348,34 @@ private fun CloseSeasonDialog(crystals: Long, onConfirm: () -> Unit, onDismiss: 
             ) {
                 Text(
                     pluralStringResource(R.plurals.season_close_confirm, crystals.toQuantity(), Fmt.whole(crystals.toDouble())),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.season_keep_playing), color = Palette.Blue)
+            }
+        },
+    )
+}
+
+@Composable
+private fun MoveDialog(crystals: Long, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        icon = { Icon(Icons.Filled.Landscape, contentDescription = null, tint = Palette.Blue) },
+        title = { Text(stringResource(R.string.great_open_title), color = Palette.Ink) },
+        text = { Text(stringResource(R.string.great_open_body), color = Palette.Ink) },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Blue, contentColor = Color.White),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    pluralStringResource(R.plurals.great_open_confirm, crystals.toQuantity(), Fmt.whole(crystals.toDouble())),
                     fontWeight = FontWeight.Bold,
                 )
             }

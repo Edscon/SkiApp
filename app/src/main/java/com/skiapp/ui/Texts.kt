@@ -17,15 +17,17 @@ import com.skiapp.R
 import com.skiapp.data.Effect
 import com.skiapp.data.PerkDef
 import com.skiapp.data.PerkEffect
+import com.skiapp.data.StationDef
 import com.skiapp.data.UpgradeDef
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.Lifts
 
-/** Nombre del tipo de remonte, con los niveles extra de telecabina («Telecabina +2»). */
+/** Nombre del tipo de remonte, con los niveles por encima del último tipo («Telecabina +2»). */
 @Composable
-fun liftTypeName(typeIndex: Int): String {
-    val extra = Lifts.extra(typeIndex)
-    return if (extra > 0) stringResource(R.string.lift_type_extra, extra) else stringResource(ContentNames.liftType(typeIndex))
+fun liftTypeName(st: StationDef, typeIndex: Int): String {
+    val name = stringResource(ContentNames.liftType(Lifts.typeDef(st, typeIndex).id))
+    val extra = Lifts.extra(st, typeIndex)
+    return if (extra > 0) stringResource(R.string.lift_type_extra, name, extra) else name
 }
 
 /** Frase con el efecto de una mejora: «Cada toque vale ×2», «Afluencia +25 %»… */
@@ -46,16 +48,16 @@ fun upgradeEffect(def: UpgradeDef): String = when (val e = def.effect) {
     is Effect.OfflineHours -> stringResource(R.string.eff_offline, Fmt.compact(e.add))
 }
 
-/** Frase con el efecto de una ventaja de la tienda de Cristales. */
+/** Frase con el efecto de una ventaja de la tienda de Cristales (en la estación [st]). */
 @Composable
-fun perkEffect(def: PerkDef): String = when (val e = def.effect) {
+fun perkEffect(def: PerkDef, st: StationDef): String = when (val e = def.effect) {
     is PerkEffect.StartMoney -> stringResource(R.string.perk_capital_desc, Fmt.money(e.amount))
     is PerkEffect.StartGenerators -> pluralStringResource(R.plurals.perk_plantilla_desc, e.count, e.count)
     is PerkEffect.StartLiftLevels -> pluralStringResource(R.plurals.perk_telesilla_desc, e.levels, e.levels)
     is PerkEffect.OfflineHours -> stringResource(R.string.perk_vigilantes_desc, Fmt.compact(e.add))
     is PerkEffect.UpgradeDiscount -> stringResource(R.string.perk_ofertas_desc, Fmt.percent(1.0 - e.mult))
     is PerkEffect.CrystalMult -> stringResource(R.string.perk_prensa_desc, Fmt.percent(e.mult - 1.0))
-    is PerkEffect.StartZone -> stringResource(R.string.perk_zona2_desc, stringResource(ContentNames.zone(e.zone)))
+    is PerkEffect.StartZone -> stringResource(R.string.perk_zona2_desc, stringResource(ContentNames.zone(st, e.zone)))
 }
 
 /** Icono de una mejora según lo que mejora. */

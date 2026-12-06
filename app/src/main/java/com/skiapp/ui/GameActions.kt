@@ -18,6 +18,8 @@ interface GameActions {
 
     /** Cierra la temporada a cambio de Cristales (solo con la última zona abierta). */
     fun closeSeason(): Boolean
+    /** Cierra la temporada y estrena la estación siguiente, para siempre (con Cristales suficientes). */
+    fun moveToNextStation(): Boolean
     /** Compra una ventaja de la tienda con Cristales. */
     fun buyPerk(id: String): Boolean
 
@@ -37,4 +39,6 @@ sealed interface Notice {
     data class ZoneOpened(val zone: Int, val seconds: Double, val record: Boolean) : Notice
     /** Empieza la temporada [season] con este bonus de ingresos (0,5 = +50 %). */
     data class SeasonStarted(val season: Int, val bonus: Double) : Notice
+    /** Se estrena la estación [station] con este bonus de ingresos. */
+    data class StationOpened(val station: Int, val bonus: Double) : Notice
 }

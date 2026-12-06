@@ -1,6 +1,6 @@
 package com.skiapp.engine
 
-import com.skiapp.data.MountainMap
+import com.skiapp.data.FirstMountain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -22,7 +22,7 @@ class PreviewTest {
     @Test
     fun `capacidades antes y despues`() {
         val eco = Economy.of(start)
-        val (now, next) = Preview.liftCapacity(start, eco, MountainMap.START_LIFT)
+        val (now, next) = Preview.liftCapacity(start, eco, FirstMountain.map.startLift)
         assertEquals(10.0, now, 1e-9)
         assertEquals(24.0, next, 1e-9)
         val (closed, open) = Preview.slopeCapacity(start, eco, "ardilla", 1)
@@ -33,7 +33,7 @@ class PreviewTest {
     @Test
     fun `variedad al abrir un color nuevo`() {
         // Solo hay verde: abrir otra verde no suma; abrir el remonte del Prado estrena el azul (+10 %).
-        assertEquals(0.0, Preview.varietyGain(start, MountainMap.slope("ardilla")), 1e-9)
+        assertEquals(0.0, Preview.varietyGain(start, FirstMountain.map.slope("ardilla")), 1e-9)
         assertEquals(0.10, Preview.liftVarietyGain(start, "prado"), 1e-9)
     }
 

@@ -147,13 +147,23 @@ class GameViewModel(
         return true
     }
 
-    override fun closeSeason(): Boolean {
-        val next = GameEngine.closeSeason(_state.value, wallClock()) ?: return false
+    override fun closeSeason(): Boolean = close(moveOn = false)
+
+    override fun moveToNextStation(): Boolean = close(moveOn = true)
+
+    private fun close(moveOn: Boolean): Boolean {
+        val next = GameEngine.closeSeason(_state.value, wallClock(), moveOn) ?: return false
         publish(Unlocks.update(next, Economy.of(next)))
         // La montaña vuelve a empezar: simulación y cámara desde cero.
         _generation.value++
         val p = next.progress
-        push(Notice.SeasonStarted(p.seasons + 1, GameEngine.crystalBonus(p.crystalsEarned)))
+        val bonus = GameEngine.crystalBonus(p.crystalsEarned)
+        if (moveOn) {
+            // La llegada a la estación nueva va sola: los avisos pendientes ya no vienen al caso.
+            _notices.value = listOf(Notice.StationOpened(p.station, bonus))
+        } else {
+            push(Notice.SeasonStarted(p.seasons + 1, bonus))
+        }
         store.persist(_state.value)
         return true
     }

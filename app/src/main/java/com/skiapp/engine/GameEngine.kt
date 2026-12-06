@@ -1,10 +1,11 @@
 package com.skiapp.engine
 
 import com.skiapp.data.Balance
-import com.skiapp.data.MountainMap
 import com.skiapp.data.PerkDef
 import com.skiapp.data.PerkEffect
 import com.skiapp.data.Req
+import com.skiapp.data.StationDef
+import com.skiapp.data.Stations
 import com.skiapp.data.UpgradeDef
 import kotlin.math.exp
 import kotlin.math.floor
@@ -120,39 +121,41 @@ object GameEngine {
     // ------------------------------------------------------------------ Presupuestos
 
     fun quoteGenerator(s: GameState, id: String, mode: BuyMode): Quote {
-        val def = Generators.def(id)
+        val def = s.station.generator(id)
         return geometricQuote(def.baseCost, Balance.GENERATOR_GROWTH, s.generatorCount(id), s.money, mode)
     }
 
     fun quoteService(s: GameState, id: String, mode: BuyMode): Quote {
-        val def = Services.def(id)
+        val def = s.station.service(id)
         return geometricQuote(def.baseCost, Balance.SERVICE_GROWTH, s.serviceCount(id), s.money, mode)
     }
 
     /** Los remontes suben de nivel de uno en uno: cada nivel es un tipo nuevo. */
     fun quoteLift(s: GameState, id: String): Quote {
-        val cost = Lifts.nextCost(MountainMap.lift(id), s.liftLevel(id))
+        val st = s.station
+        val cost = Lifts.nextCost(st, st.map.lift(id), s.liftLevel(id))
         return Quote(1, cost, s.money >= cost)
     }
 
     fun quoteSlope(s: GameState, id: String, mode: BuyMode): Quote {
-        val slot = MountainMap.slope(id)
+        val st = s.station
+        val slot = st.map.slope(id)
         val level = s.slopeLevel(id)
         if (mode == BuyMode.ONE) {
-            val c = Slopes.nextCost(slot, level)
+            val c = Slopes.nextCost(st, slot, level)
             return Quote(1, c, s.money >= c)
         }
         val limit = if (mode == BuyMode.TEN) 10 else 500
         var qty = 0
         var total = 0.0
         while (qty < limit) {
-            val c = Slopes.nextCost(slot, level + qty)
+            val c = Slopes.nextCost(st, slot, level + qty)
             if (mode == BuyMode.MAX && total + c > s.money) break
             total += c
             qty++
         }
         if (qty == 0) {
-            val c = Slopes.nextCost(slot, level)
+            val c = Slopes.nextCost(st, slot, level)
             return Quote(1, c, false)
         }
         return Quote(qty, total, s.money >= total)
@@ -171,7 +174,7 @@ object GameEngine {
     // ------------------------------------------------------------------ Disponibilidad
 
     fun liftAvailability(s: GameState, id: String): Availability {
-        val slot = MountainMap.lift(id)
+        val slot = s.station.map.lift(id)
         if (slot.zone > s.zone) return Availability.ZONE_LOCKED
         val req = slot.requiresLift
         if (req != null && s.liftLevel(req) <= 0) return Availability.NEEDS_LIFT
@@ -179,14 +182,16 @@ object GameEngine {
     }
 
     fun slopeAvailability(s: GameState, id: String): Availability {
-        val slot = MountainMap.slope(id)
+        val map = s.station.map
+        val slot = map.slope(id)
         if (slot.zone > s.zone) return Availability.ZONE_LOCKED
-        val lift = MountainMap.liftReaching(slot.fromNode)
+        val lift = map.liftReaching(slot.fromNode)
         if (lift != null && s.liftLevel(lift.id) <= 0) return Availability.NEEDS_LIFT
         return Availability.OK
     }
 
-    fun serviceAvailable(s: GameState, id: String): Boolean = Services.def(id).zone <= s.zone
+    fun serviceAvailable(s: GameState, id: String): Boolean =
+        s.station.hasService(id) && s.station.service(id).zone <= s.zone
 
     fun upgradeVisible(s: GameState, u: UpgradeDef): Boolean =
         u.id !in s.upgrades && u.reqs.all { isMet(s, it) }
@@ -201,11 +206,12 @@ object GameEngine {
         is Req.Taps -> s.taps >= r.count
     }
 
-    fun nextZone(s: GameState) = Balance.zones.firstOrNull { it.zone == s.zone + 1 }
+    fun nextZone(s: GameState) = s.station.zones.firstOrNull { it.zone == s.zone + 1 }
 
     // ------------------------------------------------------------------ Compras
 
     fun buyGenerator(s: GameState, id: String, mode: BuyMode): GameState? {
+        if (!s.station.hasGenerator(id)) return null
         val q = quoteGenerator(s, id, mode)
         if (!q.affordable) return null
         return s.copy(money = s.money - q.cost, generators = s.generators + (id to s.generatorCount(id) + q.quantity))
@@ -220,10 +226,10 @@ object GameEngine {
 
     /** Construye el remonte (y abre su pista principal) o lo sube un tipo. */
     fun buyLift(s: GameState, id: String): GameState? {
-        if (liftAvailability(s, id) != Availability.OK) return null
+        if (!s.station.map.hasLift(id) || liftAvailability(s, id) != Availability.OK) return null
         val q = quoteLift(s, id)
         if (!q.affordable) return null
-        val slot = MountainMap.lift(id)
+        val slot = s.station.map.lift(id)
         val level = s.liftLevel(id)
         var slopes = s.slopes
         if (level == 0 && s.slopeLevel(slot.mainSlope) == 0) slopes = slopes + (slot.mainSlope to 1)
@@ -232,7 +238,7 @@ object GameEngine {
 
     /** Abre la pista o la sube de nivel. */
     fun buySlope(s: GameState, id: String, mode: BuyMode): GameState? {
-        if (slopeAvailability(s, id) != Availability.OK) return null
+        if (!s.station.map.hasSlope(id) || slopeAvailability(s, id) != Availability.OK) return null
         val q = quoteSlope(s, id, mode)
         if (!q.affordable) return null
         return s.copy(money = s.money - q.cost, slopes = s.slopes + (id to s.slopeLevel(id) + q.quantity))
@@ -242,7 +248,7 @@ object GameEngine {
     fun upgradeCost(s: GameState, u: UpgradeDef): Double = u.cost * Modifiers.of(s).upgradeCostMult
 
     fun buyUpgrade(s: GameState, id: String): GameState? {
-        val u = Balance.upgrades.firstOrNull { it.id == id } ?: return null
+        val u = s.station.upgrade(id) ?: return null
         val cost = upgradeCost(s, u)
         if (!upgradeVisible(s, u) || s.money < cost) return null
         return s.copy(money = s.money - cost, upgrades = s.upgrades + id)
@@ -266,26 +272,37 @@ object GameEngine {
 
     // ------------------------------------------------------------------ Temporadas y Cristales
 
-    /** Cristales (sin redondear) que da haber ganado [earned] en una temporada. */
-    fun crystalsFor(earned: Double): Double =
-        if (earned <= 0.0) 0.0 else Balance.CRYSTAL_K * (earned / Balance.CRYSTAL_BASE).pow(Balance.CRYSTAL_P)
+    /** Cristales (sin redondear) que da haber ganado [earned] en una temporada en la estación [st]. */
+    fun crystalsFor(st: StationDef, earned: Double): Double =
+        if (earned <= 0.0) 0.0 else Balance.CRYSTAL_K * (earned / st.crystalBase).pow(Balance.CRYSTAL_P)
 
     /** Cristales que daría cerrar la temporada ahora mismo. */
-    fun seasonCrystals(s: GameState): Long = floor(crystalsFor(s.totalEarned) * Modifiers.of(s).crystalMult).toLong()
+    fun seasonCrystals(s: GameState): Long =
+        floor(crystalsFor(s.station, s.totalEarned) * Modifiers.of(s).crystalMult).toLong()
 
     /** «Cerrar temporada» aparece al abrir la última zona de la estación. */
-    fun canCloseSeason(s: GameState): Boolean = s.zone >= Balance.zones.size
+    fun canCloseSeason(s: GameState): Boolean = s.zone >= s.station.lastZone
+
+    /** La estación que se podría estrenar al cerrar esta temporada (null si aún no o si no hay más). */
+    fun nextStation(s: GameState): StationDef? {
+        val next = Stations.next(s.progress.station) ?: return null
+        if (!canCloseSeason(s)) return null
+        return if (s.progress.crystalsEarned + seasonCrystals(s) >= next.unlockCrystals) next else null
+    }
 
     /**
      * Cierra la temporada: cobra sus Cristales y empieza otra desde cero (dinero, generadores,
      * remontes, pistas, servicios, mejoras y zonas). Se conservan los Cristales, las ventajas,
-     * los récords, las estadísticas, lo desvelado y los ajustes.
+     * los récords, las estadísticas, lo desvelado y los ajustes. Con [moveOn], la temporada nueva
+     * empieza en la estación siguiente, para siempre.
      */
-    fun closeSeason(s: GameState, nowMs: Long): GameState? {
+    fun closeSeason(s: GameState, nowMs: Long, moveOn: Boolean = false): GameState? {
         if (!canCloseSeason(s)) return null
+        val next = if (moveOn) nextStation(s) ?: return null else null
         val gained = seasonCrystals(s)
         val p = s.progress
         val progress = p.copy(
+            station = next?.id ?: p.station,
             seasons = p.seasons + 1,
             crystals = p.crystals + gained,
             crystalsEarned = p.crystalsEarned + gained,
@@ -294,21 +311,28 @@ object GameEngine {
             pastTaps = p.pastTaps + s.taps,
             pastSeconds = p.pastSeconds + s.playSeconds,
         )
-        return newSeason(progress, s.revealed, s.vibration, nowMs)
+        // En una estación nueva, sus zonas se descubren de nuevo.
+        val revealed = if (next == null) s.revealed else s.revealed.filterNot { it.startsWith(Unlocks.ZONE_PREFIX) }.toSet()
+        return newSeason(progress, revealed, s.vibration, nowMs)
     }
 
-    /** Una temporada recién empezada, con lo que dan las ventajas de la tienda. */
+    /** Una temporada recién empezada en la estación de [progress], con lo que dan las ventajas. */
     fun newSeason(progress: Progress, revealed: Set<String>, vibration: Boolean, nowMs: Long): GameState {
-        var s = GameState(progress = progress, revealed = revealed, lastSeenEpochMs = nowMs, vibration = vibration)
+        val map = Stations.get(progress.station).map
+        var s = GameState(
+            progress = progress,
+            revealed = revealed,
+            lifts = mapOf(map.startLift to 1),
+            slopes = mapOf(map.startSlope to 1),
+            lastSeenEpochMs = nowMs,
+            vibration = vibration,
+        )
         for (perk in Balance.perks) {
             if (!progress.hasPerk(perk.id)) continue
             s = when (val e = perk.effect) {
                 is PerkEffect.StartMoney -> s.copy(money = s.money + e.amount)
                 is PerkEffect.StartGenerators -> s.copy(generators = s.generators + (e.id to s.generatorCount(e.id) + e.count))
-                is PerkEffect.StartLiftLevels -> {
-                    val id = MountainMap.START_LIFT
-                    s.copy(lifts = s.lifts + (id to s.liftLevel(id) + e.levels))
-                }
+                is PerkEffect.StartLiftLevels -> s.copy(lifts = s.lifts + (map.startLift to s.liftLevel(map.startLift) + e.levels))
                 is PerkEffect.StartZone ->
                     if (e.zone > s.zone) s.copy(zone = e.zone, revealed = s.revealed + Unlocks.zoneKey(e.zone)) else s
                 is PerkEffect.OfflineHours, is PerkEffect.UpgradeDiscount, is PerkEffect.CrystalMult -> s

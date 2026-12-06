@@ -1,7 +1,9 @@
 package com.skiapp.render
 
 import com.skiapp.data.Balance
+import com.skiapp.data.LiftTypeDef
 import com.skiapp.data.MountainMap
+import com.skiapp.data.StationDef
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameState
@@ -24,11 +26,12 @@ import kotlin.random.Random
  *   el cuello de botella, cada uno embarca solo su capacidad nominal y la cola crece sola.
  * - Todo vive en arrays de tamaño fijo (pool): no se crean objetos en cada frame.
  */
-class SkierSim(seed: Int = 7) {
+class SkierSim(private val station: StationDef, seed: Int = 7) {
 
     private val rnd = Random(seed)
-    private val lifts = Geo.lifts
-    private val slopes = Geo.slopes
+    private val map = station.map
+    private val lifts = Geo.of(map).lifts
+    private val slopes = Geo.of(map).slopes
     private val nLifts = lifts.size
     private val nSlopes = slopes.size
 
@@ -62,9 +65,10 @@ class SkierSim(seed: Int = 7) {
     /** Separación entre sillas, en fracción de recorrido (0 = sin construir). */
     val chairSpacing = FloatArray(nLifts)
     private val liftSpeed = FloatArray(nLifts)
-    private val liftSeats = IntArray(nLifts)
-    /** Tipo visual de cada remonte (0 cinta … 5 telecabina; más allá, telecabina mejorada). */
-    val liftType = IntArray(nLifts)
+    /** Plazas por silla o cabina de cada remonte. */
+    val liftSeats = IntArray(nLifts)
+    /** Aspecto de cada remonte ([VISUAL_CONVEYOR] … [VISUAL_TRAM]). */
+    val liftVisual = IntArray(nLifts)
     private val credit = FloatArray(nLifts)
 
     // ------------------------------------------------------------------ Pistas
@@ -104,12 +108,12 @@ class SkierSim(seed: Int = 7) {
         for (i in 0 until nLifts) {
             val slot = lifts[i].slot
             liftLevel[i] = s.liftLevel(slot.id)
-            liftCap[i] = Lifts.capacity(slot, liftLevel[i], mods)
+            liftCap[i] = Lifts.capacity(station, slot, liftLevel[i], mods)
         }
         for (j in 0 until nSlopes) {
             val slot = slopes[j].slot
             slopeLevel[j] = s.slopeLevel(slot.id)
-            slopeCap[j] = Slopes.capacity(slot, slopeLevel[j], mods)
+            slopeCap[j] = Slopes.capacity(station, slot, slopeLevel[j], mods)
         }
         updateScale()
         updateChairs()
@@ -136,7 +140,7 @@ class SkierSim(seed: Int = 7) {
         val minSpacing = MIN_CHAIR_SPACING_DP * lastWpd
         for (i in 0 until nLifts) {
             if (liftLevel[i] <= 0) continue
-            val type = Lifts.typeDef(Lifts.typeIndex(lifts[i].slot, liftLevel[i]))
+            val type = Lifts.typeDef(station, Lifts.typeIndex(lifts[i].slot, liftLevel[i]))
             val maxRides = type.speed / minSpacing * type.seats
             if (liftCap[i] / 60.0 / sc * LAPS_AVG * CHAIR_HEADROOM > maxRides) return false
         }
@@ -150,9 +154,8 @@ class SkierSim(seed: Int = 7) {
                 continue
             }
             val geo = lifts[i]
-            val typeIndex = Lifts.typeIndex(geo.slot, liftLevel[i])
-            val type = Lifts.typeDef(typeIndex)
-            liftType[i] = typeIndex
+            val type = Lifts.typeDef(station, Lifts.typeIndex(geo.slot, liftLevel[i]))
+            liftVisual[i] = visualOf(type)
             liftSeats[i] = type.seats
             liftSpeed[i] = type.speed
             // Viajes por segundo que debe poder dar el remonte (con un 20 % de holgura).
@@ -230,8 +233,8 @@ class SkierSim(seed: Int = 7) {
         val d = alloc()
         if (d < 0) return false
         state[d] = WALK
-        x[d] = MountainMap.spawnPoint.x + (rnd.nextFloat() - 0.5f) * 0.02f
-        y[d] = MountainMap.spawnPoint.y
+        x[d] = map.spawnPoint.x + (rnd.nextFloat() - 0.5f) * 0.02f
+        y[d] = map.spawnPoint.y
         liftOf[d] = lift
         slopeOf[d] = -1
         laps[d] = rnd.nextInt(Balance.LAPS_MIN, Balance.LAPS_MAX + 1)
@@ -340,8 +343,8 @@ class SkierSim(seed: Int = 7) {
         val tx: Float
         val ty: Float
         if (leaving[d]) {
-            tx = MountainMap.exitPoint.x
-            ty = MountainMap.exitPoint.y
+            tx = map.exitPoint.x
+            ty = map.exitPoint.y
         } else {
             val geo = lifts[liftOf[d]]
             tx = geo.bx
@@ -428,11 +431,12 @@ class SkierSim(seed: Int = 7) {
         val centered = seat[d] - (seats[d] - 1) / 2f
         val ox: Float
         val oy: Float
-        when (liftVisual(liftType[i])) {
+        when (liftVisual[i]) {
             VISUAL_CONVEYOR -> { ox = 0f; oy = 0f }
             VISUAL_TBAR -> { ox = 0f; oy = TBAR_HANG_DP }
             VISUAL_CHAIR -> { ox = centered * CHAIR_SEAT_DP; oy = CHAIR_HANG_DP - DOT_LIFT_DP }
-            else -> { ox = centered * CABIN_SEAT_DP; oy = CABIN_HANG_DP + CABIN_H_DP / 2f }
+            VISUAL_CABIN -> { ox = centered * CABIN_SEAT_DP; oy = CABIN_HANG_DP + CABIN_H_DP / 2f }
+            else -> { ox = centered * TRAM_SEAT_DP; oy = TRAM_HANG_DP + TRAM_H_DP / 2f }
         }
         x[d] = geo.x(t[d]) + ox * wpd
         y[d] = geo.y(t[d]) + oy * wpd
@@ -601,11 +605,18 @@ class SkierSim(seed: Int = 7) {
         /** Cuánto sube el centro del punto sobre el asiento para quedar «sentado». */
         const val DOT_LIFT_DP = 1.6f
 
-        /** Aspecto de cada tipo: 0 cinta, 1 telesquí, 2–4 telesillas, 5+ telecabina. */
-        fun liftVisual(typeIndex: Int): Int = when (typeIndex) {
-            0 -> VISUAL_CONVEYOR
-            1 -> VISUAL_TBAR
-            2, 3, 4 -> VISUAL_CHAIR
+        const val VISUAL_TRAM = 4
+        const val TRAM_HANG_DP = 3f
+        const val TRAM_W_DP = 17f
+        const val TRAM_H_DP = 12f
+        const val TRAM_SEAT_DP = 0.35f
+
+        /** Aspecto de cada tipo de remonte: cinta, telesquí, telesillas, telecabina o teleférico. */
+        fun visualOf(type: LiftTypeDef): Int = when {
+            type.id == "cinta" -> VISUAL_CONVEYOR
+            type.id == "telesqui" -> VISUAL_TBAR
+            type.id.startsWith("telesilla") -> VISUAL_CHAIR
+            type.id == "teleferico" -> VISUAL_TRAM
             else -> VISUAL_CABIN
         }
         const val RATE_TAU = 4f

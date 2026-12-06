@@ -1,6 +1,7 @@
 package com.skiapp.engine
 
 import com.skiapp.data.Balance
+import com.skiapp.data.Stations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -73,12 +74,12 @@ class GameEngineTest {
 
     @Test
     fun `abrir zona cuesta lo indicado y sube los precios`() {
-        val cost = Balance.zone(2).unlockCost
+        val cost = Stations.first.zone(2).unlockCost
         assertNull(GameEngine.unlockZone(fresh.copy(money = cost - 1)))
         val s = GameEngine.unlockZone(fresh.copy(money = cost))!!
         assertEquals(2, s.zone)
         assertEquals(0.0, s.money, 1e-9)
-        val price = Balance.zone(2).priceMult
+        val price = Stations.first.zone(2).priceMult
         assertEquals(Balance.BASE_TICKET_PRICE * price, Economy.of(s).ticketPrice, 1e-9)
         // El multiplicador de la zona también se aplica al gasto en servicios.
         val withCafe = s.copy(services = mapOf("cafeteria" to 2))

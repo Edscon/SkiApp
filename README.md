@@ -11,6 +11,10 @@ Con la Cumbre abierta puedes **cerrar la temporada**: la estación vuelve a empe
 **Cristales**. Cada Cristal da +2 % de ingresos para siempre, y se gastan en ventajas permanentes.
 Cada temporada va más deprisa que la anterior.
 
+Con 90 Cristales ganados se estrena **la Gran Estación**: una montaña más grande, con 4 zonas,
+teleférico, snowpark y contenido nuevo. La mudanza es para siempre, y se conservan los Cristales,
+las ventajas y los récords.
+
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
   <img src="docs/img/cuello_botella.png" width="240" alt="Cuello de botella en los remontes: cola naranja y roja">
@@ -19,6 +23,10 @@ Cada temporada va más deprisa que la anterior.
 <p>
   <img src="docs/img/cumbre.png" width="480" alt="La montaña entera con la Cumbre abierta">
   <img src="docs/img/progreso.png" width="240" alt="Hoja Progreso: Cristales, cerrar la temporada y tienda de ventajas">
+</p>
+<p>
+  <img src="docs/img/gran_llegada.png" width="240" alt="Llegada a la Gran Estación: la montaña entera antes de bajar al Valle">
+  <img src="docs/img/gran_estacion.png" width="480" alt="La Gran Estación con los Picos abiertos, el snowpark y el teleférico de pico a pico">
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
@@ -85,20 +93,23 @@ Son 70 tests JVM, rápidos y sin emulador:
 | `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), duraciones y extremos |
 | `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía |
 | `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
-| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida, temporadas incluidas, y comprueba los hitos (ver más abajo) |
-| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida, tolera campos nuevos o que faltan y JSON corrupto, y migra las partidas de la v0.1 |
+| `engine/GreatStationTest` | Cuándo se puede estrenar la Gran Estación, qué se conserva al mudarse, que allí se siguen cerrando temporadas, sus tablas propias (teleférico, contenido nuevo) y el snowpark como quinto color |
+| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo) |
+| `data/MountainMapTest` | Que cada mapa sea coherente: ids únicos, cada pista sale de un remonte y lleva a algún sitio, la cadena de requisitos, un sitio para cada servicio y todo dentro de la pantalla |
+| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1 y corrige una estación que no existe |
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
 | `render/SkierSimTest` | La cola de puntos crece con cuello de botella y se vacía al mejorar el remonte; el pool nunca se desborda |
-| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona y cierre de temporada |
+| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada y estreno de la Gran Estación |
 
 ```bash
 ./gradlew test -PuiTests
 ```
 
-Añade 25 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 35 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
-las fichas, el aviso offline, los ajustes y la hoja Progreso (cerrar la temporada y comprar
-ventajas). También guardan capturas en `app/screenshots/`. Son más
+las fichas, el aviso offline, los ajustes y la hoja Progreso (cerrar la temporada, comprar ventajas
+y estrenar la Gran Estación). También guardan capturas en `app/screenshots/`, entre ellas la
+llegada a la Gran Estación y sus zonas con estados sacados de la partida del bot. Son más
 lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan con
 `-PuiTests`.
 
@@ -123,17 +134,21 @@ resultados actuales:
 | Primera automatización | < 1 min | 2,3 s |
 | Primera mejora de remonte | < 5 min | 0,6 min |
 | Zona media | 20–40 min | 24,8 min |
-| Cumbre | 1,5–3 h | 1 h 46 min |
+| Cumbre | 1,5–3 h | 1 h 43 min |
 | Rato más largo sin nada útil que comprar (extra) | < 25 min | 16,9 min |
 
-Y cuando juega varias temporadas seguidas:
+Y cuando juega la partida entera, con temporadas y Gran Estación:
 
 | Objetivo | Bot |
 |---|---|
-| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 47 min, 25 Cristales |
-| Cada temporada llega antes a la Cumbre, sin bajar de ~30 min | 105 → 70 → 45 → 37 min |
+| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 53 min, 26 Cristales |
+| Cada temporada llega antes a la última zona, sin bajar de ~30 min | Primera estación: 103 → 68 → 44 → 35 min. Gran Estación: 139 → 102 → 80 → 67 → 56 → 49 min |
+| La Gran Estación se puede estrenar entre las 5 y las 8 h | 6 h 40 min |
+| Su primera temporada llega a los Picos en 2–4 h | 2 h 19 min |
+| Tienda y las dos estaciones completas entre las 15 y las 25 h | 18 h 53 min |
+| Ningún rato de más de 25 min sin nada útil que comprar | 21,6 min |
 
-La tabla completa de temporadas está en [docs/balance.md §4](docs/balance.md#temporadas).
+La tabla completa de temporadas está en [docs/balance.md §4](docs/balance.md#la-partida-entera).
 
 ---
 
@@ -152,13 +167,16 @@ app/src/main/java/com/skiapp/
 │   └── Fmt.kt               Números compactos en español (1,2 K · 3,4 M · 5,6 B…)
 ├── data/                    Balance y guardado
 │   ├── Balance.kt           TODOS los números de balance
-│   ├── MountainMap.kt       Mapa predefinido (0–1): ranuras de remontes y pistas, grafo y relieve
+│   ├── Station.kt           Las estaciones (`StationDef`): mapa, zonas y contenido de cada una
+│   ├── MountainMap.kt       Formato de los mapas (0–1): ranuras de remontes y pistas, grafo y relieve
+│   ├── FirstMountain.kt     Mapa de la primera estación
+│   ├── GreatMountain.kt     Mapa de la Gran Estación
 │   ├── SaveCodec.kt         JSON ↔ GameState, con versión y migraciones
 │   └── SaveRepository.kt    DataStore: carga, guardado en segundo plano, archivo corrupto
 ├── render/                  Montaña y puntos
 │   ├── MountainRenderer.kt  Dibujo plano de relieve, pistas, remontes, edificios y puntos
 │   ├── SkierSim.kt          Simulación visual de los puntos (pool fijo de 300)
-│   ├── Camera.kt            Encuadre por zona y zoom out suave al abrir zonas
+│   ├── Camera.kt            Encuadre por zona, zoom out al abrir zonas y llegada a una estación
 │   ├── Geo.kt               Geometría precalculada (curvas de las pistas, longitudes)
 │   └── Palette.kt           Paleta del juego
 └── ui/                      Pantalla y componentes Compose
@@ -170,7 +188,7 @@ app/src/main/java/com/skiapp/
     ├── ShopPanel.kt         Panel plegable con pestañas y selector ×1 / ×10 / Máx
     ├── OfferCard.kt         Tarjeta de compra con barra de progreso hasta poder pagarla
     ├── DetailSheet.kt       Ficha de remonte, pista, edificio o zona
-    ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, tienda de ventajas y récords
+    ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, Gran Estación, tienda y récords
     ├── Dialogs.kt           «Mientras no estabas…» y Ajustes
     └── …                    Textos, iconos propios y tema
 ```
@@ -187,11 +205,11 @@ cambio.
 | `version` | Versión del formato de guardado (migraciones en `SaveCodec.migrate`) |
 | `money`, `totalEarned`, `totalSkiers`, `taps`, `playSeconds` | Dinero y estadísticas de la temporada en curso |
 | `reputation` | 0–5 ★ (empieza en 2,5) |
-| `zone` | Zona más alta abierta (1 Debutantes, 2 Zona media, 3 Cumbre) |
+| `zone` | Zona más alta abierta (1–3 en la primera estación, 1–4 en la Gran Estación) |
 | `generators`, `services` | Unidades compradas de cada uno, por id |
 | `lifts`, `slopes` | Nivel de cada ranura por id (0 = sin construir o cerrada) |
 | `upgrades` | Mejoras únicas compradas |
-| `revealed` | Pestañas y tarjetas ya desveladas (no vuelven a ocultarse, ni al cerrar la temporada) |
+| `revealed` | Pestañas y tarjetas ya desveladas (no vuelven a ocultarse, ni al cerrar la temporada; al estrenar una estación solo se olvidan sus zonas) |
 | `progress` | Lo que dura toda la partida (`Progress`, abajo) |
 | `lastSeenEpochMs` | Última vez que se vio la partida, para el progreso offline |
 | `vibration` | Ajuste de vibración |
@@ -201,7 +219,7 @@ Todo lo de arriba hasta `upgrades` es de la temporada en curso: al cerrarla vuel
 
 | Campo | Qué es |
 |---|---|
-| `station` | Estación en la que se juega (de momento, siempre la 1) |
+| `station` | Estación en la que se juega (1 la primera, 2 la Gran Estación) |
 | `seasons` | Temporadas cerradas |
 | `crystals`, `crystalsEarned` | Cristales por gastar y ganados en total (el bonus va con los ganados) |
 | `perks` | Ventajas compradas en la tienda |
@@ -297,6 +315,30 @@ cambian algo visible.
 - Al abrir una zona aparece un aviso breve con el tiempo de temporada, y «¡récord!» si mejora el
   anterior. Al empezar una temporada, otro con el bonus nuevo.
 
+**La Gran Estación** (detalles en [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado))
+
+- Se estrena con **90 Cristales ganados** en total (gastarlos no cuenta en contra), desde la hoja
+  Progreso. El botón «Estrenar la Gran Estación» cierra la temporada como «Cerrar temporada» y,
+  además, se muda. Al ritmo del bot llega en la cuarta temporada, a las 6 h 40 min.
+- La mudanza es para siempre: no se vuelve a la primera estación, que queda en Progreso con sus
+  récords. Elegir estación en cada temporada habría duplicado el balance.
+- Se conservan los Cristales, las ventajas, los récords y las pestañas desveladas. Las zonas se
+  descubren de nuevo. Las ventajas de inicio también valen allí: «Remonte renovado» mejora El Valle
+  y «Accesos abiertos» abre los Lagos.
+- Cada estación es un `StationDef` (`Station.kt`): mapa, zonas, generadores, servicios, tipos de
+  remonte, mejoras y base de los Cristales. El motor, el render y la interfaz leen la de la
+  partida, así que una tercera estación sería otro `StationDef` con su mapa.
+- Tiene todo lo de la primera más contenido propio: 2 generadores, 2 servicios y 15 mejoras. Lo
+  aprendido sigue valiendo y hay cosas nuevas que descubrir.
+- **Teleférico**: el tipo que sigue a la Telecabina, con cabinas de 40 plazas. Allí los remontes
+  suben hasta «Teleférico +k», y «De pico a pico» empieza ya como teleférico. Se dibuja con doble
+  cable y cabinas rojas.
+- **Snowpark**: un quinto color de pista, morado y con saltos dibujados, que sube la variedad
+  a +75 %.
+- La llegada tiene un destello (0,8 s), la montaña entera sin velo durante 1,4 s y la bajada hasta
+  el Valle (2,6 s). Es la única animación de más de 300 ms, como permite el enunciado.
+- Récords agrupados por estación en Progreso, con el nombre de cada una encima.
+
 **Técnica**
 
 - El Kotlin integrado de AGP 9 sustituye al plugin `kotlin-android`.
@@ -315,7 +357,8 @@ cambian algo visible.
 Se hace por partes, cada una en su commit:
 
 - [x] **Temporadas y Cristales**: cerrar la temporada, tienda de ventajas, récords y hoja Progreso.
-- [ ] **La Gran Estación**: una segunda estación, más grande, que se elige al cerrar una temporada.
+- [x] **La Gran Estación**: una segunda estación más grande (4 zonas, 10 remontes, 20 pistas) con
+  teleférico, snowpark, contenido nuevo y una llegada animada.
 - [ ] **Logros.**
 - [ ] **Nevadas.**
 - [ ] **Anuncios recompensados**, siempre opcionales.
@@ -336,4 +379,6 @@ Fuera de esta fase, la arquitectura admite sin rehacer nada:
   perfilador en un gama media.
 - El ritmo se mide con un bot que juega perfecto. Un jugador real irá algo más lento; por eso el
   bot queda en la mitad baja de cada rango.
+- En la Gran Estación, con los remontes muy mejorados, casi todos acaban siendo teleféricos y los
+  puntos viajan dentro de las cabinas. Por eso las pistas se ven con menos puntos que en la primera.
 - El APK de publicación sale sin firmar.

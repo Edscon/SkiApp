@@ -20,7 +20,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.skiapp.data.Balance
+import com.skiapp.data.Difficulty
+import com.skiapp.data.Fill
+import com.skiapp.data.LiftTypeDef
 import com.skiapp.data.MountainMap
 import com.skiapp.data.P
 import com.skiapp.engine.Economy
@@ -52,7 +54,7 @@ class SceneUi {
     var lastTapTime = -10f
 }
 
-/** Iconos vectoriales de los edificios. */
+/** Iconos vectoriales de los edificios (los servicios de todas las estaciones, por id). */
 class SceneIcons(val ticket: Painter, val lock: Painter, val unlock: Painter, val services: Map<String, Painter>)
 
 /** Texto flotante «+5 €» (pool fijo, se reutiliza). */
@@ -65,8 +67,9 @@ class Floater {
 }
 
 /**
- * Dibuja la estación en un Canvas. Estilo plano: colores lisos y formas simples. Reutiliza
- * paths y trazos para no crear objetos en cada frame.
+ * Dibuja la estación activa en un Canvas. Estilo plano: colores lisos y formas simples. Reutiliza
+ * paths y trazos para no crear objetos en cada frame. Todo lo que dibuja sale del mapa de la
+ * estación, así que sirve igual para cualquiera.
  */
 class MountainRenderer(private val density: Float) {
     private fun dp(v: Float) = v * density
@@ -120,50 +123,49 @@ class MountainRenderer(private val density: Float) {
         floaters: Array<Floater>,
     ) = with(ds) {
         val s = ui.state ?: return@with
+        val st = s.station
+        val map = st.map
+        val geos = Geo.of(map)
         cam.fit(size.width, size.height)
         val time = sim.time
 
         // --- Fondo ---
         drawRect(Palette.Sky)
-        for (poly in MountainMap.backgroundMountains) {
-            polygon(path, poly, cam)
-            drawPath(path, Palette.BackMountain)
-        }
-        polygon(mountainPath, MountainMap.mainMountain, cam)
+        shapes(map.behind, cam)
+        polygon(mountainPath, map.mountain, cam)
         drawPath(mountainPath, Palette.Snow)
-        polygon(path, MountainMap.mainShadow, cam)
-        drawPath(path, Palette.Shadow)
-        // Velo sobre la parte de montaña que aún no está abierta.
-        val fogY = MountainMap.fogLimitY(s.zone)
-        if (fogY > 0f) {
+        shapes(map.onMountain, cam)
+        // Velo sobre la parte de montaña que aún no está abierta (en la llegada a una estación
+        // se levanta un momento para enseñarla entera).
+        val reveal = cam.reveal
+        val fogY = map.fogLimitY(s.zone)
+        if (fogY > 0f && reveal < 1f) {
             val bottom = cam.sy(fogY)
             val band = dp(FOG_BAND_DP)
+            val alpha = 1f - reveal
             clipPath(mountainPath) {
                 val solid = (bottom - band).coerceIn(0f, size.height)
-                if (solid > 0f) drawRect(fog, Offset.Zero, Size(size.width, solid))
+                if (solid > 0f) drawRect(fog, Offset.Zero, Size(size.width, solid), alpha = alpha)
                 if (bottom - band < size.height && bottom > 0f) {
                     if (bottom != fogBrushBottom) {
                         fogBrushBottom = bottom
                         fogBrush = Brush.verticalGradient(listOf(fog, fogClear), startY = bottom - band, endY = bottom)
                     }
-                    drawRect(fogBrush!!, Offset(0f, bottom - band), Size(size.width, band))
+                    drawRect(fogBrush!!, Offset(0f, bottom - band), Size(size.width, band), alpha = alpha)
                 }
             }
         }
-        polygon(path, MountainMap.hill, cam)
-        drawPath(path, Palette.Snow)
-        polygon(path, MountainMap.hillShadow, cam)
-        drawPath(path, Palette.Shadow)
-        val plazaTop = cam.sy(MountainMap.PLAZA_TOP)
+        shapes(map.front, cam)
+        val plazaTop = cam.sy(map.plazaTop)
         drawRect(Palette.Plaza, Offset(0f, plazaTop), Size(size.width, size.height - plazaTop))
         drawLine(Palette.PlazaEdge, Offset(0f, plazaTop), Offset(size.width, plazaTop), dp(1f))
 
         // --- Pistas ---
         val sel = ui.selection
-        for ((j, geo) in Geo.slopes.withIndex()) {
+        for ((j, geo) in geos.slopes.withIndex()) {
             val slot = geo.slot
             val level = s.slopeLevel(slot.id)
-            val visible = level > 0 || slot.zone <= s.zone + 1
+            val visible = level > 0 || slot.zone <= s.zone + 1 || reveal > 0f
             if (!visible) continue
             slopePath(geo, cam)
             when {
@@ -177,6 +179,7 @@ class MountainRenderer(private val density: Float) {
                         drawPath(path, Palette.Alert.copy(alpha = pulse), style = stroke(w + dp(7f)))
                     }
                     drawPath(path, Palette.difficulty(slot.difficulty).copy(alpha = 0.88f), style = stroke(w))
+                    if (slot.difficulty == Difficulty.PARK) kickers(geo, w, cam)
                 }
                 slot.zone <= s.zone -> {
                     if (sel is Selection.Slope && sel.id == slot.id) {
@@ -184,41 +187,44 @@ class MountainRenderer(private val density: Float) {
                     }
                     drawPath(path, Palette.Dashed, style = stroke(dp(2f), dash = 1))
                 }
-                else -> drawPath(path, Palette.DashedFaint, style = stroke(dp(1.5f), dash = 2))
+                slot.zone == s.zone + 1 -> drawPath(path, Palette.DashedFaint, style = stroke(dp(1.5f), dash = 2))
+                // Solo en la llegada: lo que habrá más arriba, apenas insinuado.
+                else -> drawPath(path, Palette.DashedFaint.copy(alpha = reveal), style = stroke(dp(1.5f), dash = 2))
             }
         }
 
         // --- Remontes ---
-        for ((i, geo) in Geo.lifts.withIndex()) {
+        for ((i, geo) in geos.lifts.withIndex()) {
             val slot = geo.slot
             val level = s.liftLevel(slot.id)
-            if (level <= 0 && slot.zone > s.zone + 1) continue
+            if (level <= 0 && slot.zone > s.zone + 1 && reveal <= 0f) continue
             val b = Offset(cam.sx(geo.bx), cam.sy(geo.by))
             val tp = Offset(cam.sx(geo.tx), cam.sy(geo.ty))
             val selected = sel is Selection.Lift && sel.id == slot.id
             if (selected) drawLine(selectHalo, b, tp, dp(9f), StrokeCap.Round)
             if (level <= 0) {
                 val faint = slot.zone > s.zone
-                drawLine(
-                    if (faint) Palette.DashedFaint else Palette.Dashed, b, tp,
-                    dp(if (faint) 1.2f else 1.6f), pathEffect = if (faint) dashedFine else dashed,
-                )
+                val color = when {
+                    !faint -> Palette.Dashed
+                    slot.zone == s.zone + 1 -> Palette.DashedFaint
+                    else -> Palette.DashedFaint.copy(alpha = reveal)
+                }
+                drawLine(color, b, tp, dp(if (faint) 1.2f else 1.6f), pathEffect = if (faint) dashedFine else dashed)
                 if (!faint) {
                     station(b, Palette.Dashed, hollow = true)
                     station(tp, Palette.Dashed, hollow = true)
                 }
                 continue
             }
-            val typeIndex = Lifts.typeIndex(slot, level)
-            drawLift(i, geo, typeIndex, b, tp, sim, cam)
+            drawLift(i, geo, Lifts.typeDef(st, Lifts.typeIndex(slot, level)), b, tp, sim, cam)
             station(b, Palette.Cable, hollow = false)
             station(tp, Palette.Cable, hollow = false)
         }
         // Las insignias «+k» van en una segunda pasada para que ninguna cabina vecina las tape.
-        for (geo in Geo.lifts) {
+        for (geo in geos.lifts) {
             val level = s.liftLevel(geo.slot.id)
             if (level <= 0) continue
-            val extra = Lifts.extra(Lifts.typeIndex(geo.slot, level))
+            val extra = Lifts.extra(st, Lifts.typeIndex(geo.slot, level))
             if (extra <= 0) continue
             val tp = Offset(cam.sx(geo.tx), cam.sy(geo.ty))
             val lay = text.measure("+$extra", badgeStyle)
@@ -232,14 +238,14 @@ class MountainRenderer(private val density: Float) {
         }
 
         // --- Edificios ---
-        for (def in Balance.services) {
+        for (def in st.services) {
             if (s.serviceCount(def.id) <= 0) continue
-            val spot = MountainMap.serviceSpots[def.id] ?: continue
+            val spot = map.serviceSpots[def.id] ?: continue
             val c = Offset(cam.sx(spot.x), cam.sy(spot.y))
             val selected = sel is Selection.Service && sel.id == def.id
             building(c, dp(18f), dp(14f), Palette.Building, icons.services[def.id], dp(11f), selected)
         }
-        val tc = ticketCenter(cam)
+        val tc = ticketCenter(cam, map)
         val sinceTap = time - ui.lastTapTime
         val bounce = if (sinceTap in 0f..0.22f) 1f + 0.18f * (1f - sinceTap / 0.22f) else 1f
         if (s.taps < 3) {
@@ -275,8 +281,8 @@ class MountainRenderer(private val density: Float) {
         // --- Rótulo de la zona siguiente ---
         zoneRectValid = false
         val label = ui.zoneLabel
-        if (label != null && s.zone < Balance.zones.size) {
-            val pos = MountainMap.zoneLabelPos(s.zone + 1)
+        if (label != null && s.zone < st.lastZone) {
+            val pos = map.zoneLabelPos(s.zone + 1)
             val lay = text.measure(label, labelStyle)
             val icon = dp(14f)
             val padH = dp(10f)
@@ -288,7 +294,7 @@ class MountainRenderer(private val density: Float) {
             val top = cy - h / 2f
             if (top + h > 0f && top < size.height) {
                 // Si ya se puede pagar, el cartel invita a tocarlo: candado abierto y borde naranja.
-                val ready = s.money >= Balance.zone(s.zone + 1).unlockCost
+                val ready = s.money >= st.zone(s.zone + 1).unlockCost
                 val fill = if (ready) Palette.AccentSoft else Palette.Snow.copy(alpha = 0.92f)
                 val edge = if (ready) Palette.Accent else Palette.Dashed
                 drawRoundRect(fill, Offset(left, top), Size(w, h), CornerRadius(h / 2f))
@@ -321,6 +327,10 @@ class MountainRenderer(private val density: Float) {
             drawText(lay, topLeft = Offset(x0 + dp(10f), y0))
         }
 
+        // --- Destello de la llegada a una estación ---
+        val flash = cam.flash
+        if (flash > 0f) drawRect(Color.White, alpha = flash)
+
         // --- Textos flotantes «+5 €» ---
         for (f in floaters) {
             if (!f.active) continue
@@ -339,10 +349,10 @@ class MountainRenderer(private val density: Float) {
         }
     }
 
-    private fun DrawScope.drawLift(i: Int, geo: Geo.LiftGeo, typeIndex: Int, b: Offset, tp: Offset, sim: SkierSim, cam: Camera) {
+    private fun DrawScope.drawLift(i: Int, geo: Geo.LiftGeo, type: LiftTypeDef, b: Offset, tp: Offset, sim: SkierSim, cam: Camera) {
         val spacing = sim.chairSpacing[i]
         val phase = sim.chairPhase[i]
-        when (SkierSim.liftVisual(typeIndex)) {
+        when (SkierSim.visualOf(type)) {
             SkierSim.VISUAL_CONVEYOR -> {
                 // Cinta: banda ancha con marcas blancas que avanzan.
                 drawLine(Palette.Conveyor, b, tp, dp(5f), StrokeCap.Round)
@@ -366,7 +376,7 @@ class MountainRenderer(private val density: Float) {
             }
             SkierSim.VISUAL_CHAIR -> {
                 // Telesillas: sillas colgadas, tan anchas como sus plazas (2, 4 o 6).
-                val seats = Lifts.typeDef(typeIndex).seats
+                val seats = type.seats
                 drawLine(Palette.Cable, b, tp, dp(1.6f + 0.1f * seats))
                 val hang = dp(SkierSim.CHAIR_HANG_DP)
                 val half = dp(seats * SkierSim.CHAIR_SEAT_DP / 2f + 0.8f)
@@ -377,7 +387,7 @@ class MountainRenderer(private val density: Float) {
                     drawLine(Palette.Cable, Offset(cx - half, cy + hang), Offset(cx + half, cy + hang), dp(1.8f), StrokeCap.Round)
                 }
             }
-            else -> {
+            SkierSim.VISUAL_CABIN -> {
                 // Telecabina: cabinas redondeadas colgadas (los pasajeros van dentro).
                 drawLine(Palette.Cable, b, tp, dp(2.4f))
                 val hang = dp(SkierSim.CABIN_HANG_DP)
@@ -393,7 +403,65 @@ class MountainRenderer(private val density: Float) {
                     drawRoundRect(Palette.Cable, tl, Size(w, h), corner, style = stroke(dp(1.3f)))
                 }
             }
+            else -> {
+                // Teleférico: doble cable y cabinas grandes, de color, con una franja de ventanas.
+                val off = Offset(geo.nx, geo.ny) * dp(1.6f)
+                drawLine(Palette.Cable, b - off, tp - off, dp(1.6f))
+                drawLine(Palette.Cable, b + off, tp + off, dp(1.6f))
+                val hang = dp(SkierSim.TRAM_HANG_DP)
+                val w = dp(SkierSim.TRAM_W_DP)
+                val h = dp(SkierSim.TRAM_H_DP)
+                val corner = CornerRadius(dp(3f))
+                forEachChair(spacing, phase) { t ->
+                    val cx = cam.sx(geo.x(t))
+                    val cy = cam.sy(geo.y(t))
+                    drawLine(Palette.Cable, Offset(cx, cy), Offset(cx, cy + hang), dp(1.4f))
+                    val tl = Offset(cx - w / 2f, cy + hang)
+                    drawRoundRect(Palette.Tram, tl, Size(w, h), corner)
+                    drawRoundRect(
+                        Palette.Snow, Offset(tl.x + dp(2f), tl.y + dp(2.5f)),
+                        Size(w - dp(4f), h * 0.36f), CornerRadius(dp(1.5f)),
+                    )
+                    drawRoundRect(Palette.Cable, tl, Size(w, h), corner, style = stroke(dp(1.3f)))
+                }
+            }
         }
+    }
+
+    /** Saltos del snowpark: tres rampas blancas atravesadas, con su sombra debajo. */
+    private fun DrawScope.kickers(geo: Geo.SlopeGeo, slopeWidth: Float, cam: Camera) {
+        val half = slopeWidth / 2f + dp(2f)
+        for (t in KICKERS) {
+            val dx = geo.dx(t) * cam.scale
+            val dy = geo.dy(t) * cam.scale
+            val len = sqrt(dx * dx + dy * dy)
+            if (len < 1e-3f) continue
+            val ux = dx / len
+            val uy = dy / len
+            val c = Offset(cam.sx(geo.x(t)), cam.sy(geo.y(t)))
+            val n = Offset(-uy, ux) * half
+            val down = Offset(ux, uy) * dp(2.2f)
+            drawLine(Palette.ParkShadow, c - n + down, c + n + down, dp(2.2f), StrokeCap.Round)
+            drawLine(Color.White, c - n, c + n, dp(2.6f), StrokeCap.Round)
+        }
+    }
+
+    /** Relieve decorativo: cada forma con su relleno (el lago, además, con su orilla). */
+    private fun DrawScope.shapes(list: List<com.skiapp.data.Shape>, cam: Camera) {
+        for (shape in list) {
+            polygon(path, shape.points, cam)
+            drawPath(path, fillColor(shape.fill))
+            if (shape.fill == Fill.LAKE) drawPath(path, Palette.LakeEdge, style = stroke(dp(1.5f)))
+            if (shape.fill == Fill.ICE) drawPath(path, Palette.LakeEdge.copy(alpha = 0.6f), style = stroke(dp(1f)))
+        }
+    }
+
+    private fun fillColor(f: Fill): Color = when (f) {
+        Fill.BACK -> Palette.BackMountain
+        Fill.SNOW -> Palette.Snow
+        Fill.SHADOW -> Palette.Shadow
+        Fill.ICE -> Palette.Ice
+        Fill.LAKE -> Palette.Lake
     }
 
     private inline fun forEachChair(spacing: Float, phase: Float, block: (Float) -> Unit) {
@@ -452,24 +520,27 @@ class MountainRenderer(private val density: Float) {
         )
     }
 
-    fun ticketCenter(cam: Camera): Offset =
-        Offset(cam.sx(MountainMap.ticketOffice.x), cam.sy(MountainMap.ticketOffice.y))
+    fun ticketCenter(cam: Camera, map: MountainMap): Offset =
+        Offset(cam.sx(map.ticketOffice.x), cam.sy(map.ticketOffice.y))
 
     /** ¿Qué hay bajo el dedo? (coordenadas de pantalla). */
     fun hitTest(px: Float, py: Float, cam: Camera, s: GameState): Selection? {
-        val tc = ticketCenter(cam)
+        val st = s.station
+        val map = st.map
+        val geos = Geo.of(map)
+        val tc = ticketCenter(cam, map)
         if (dist(px, py, tc.x, tc.y) <= dp(TICKET_TOUCH_DP)) return Selection.TicketOffice
         if (zoneRectValid && px in zoneRect[0]..zoneRect[2] && py in zoneRect[1]..zoneRect[3]) {
             return Selection.Zone(s.zone + 1)
         }
-        for (def in Balance.services) {
+        for (def in st.services) {
             if (s.serviceCount(def.id) <= 0) continue
-            val spot = MountainMap.serviceSpots[def.id] ?: continue
+            val spot = map.serviceSpots[def.id] ?: continue
             if (dist(px, py, cam.sx(spot.x), cam.sy(spot.y)) <= dp(18f)) return Selection.Service(def.id)
         }
         var best: Selection? = null
         var bestD = dp(16f)
-        for (geo in Geo.lifts) {
+        for (geo in geos.lifts) {
             val slot = geo.slot
             if (slot.zone > s.zone && s.liftLevel(slot.id) <= 0) continue
             val d = segDist(px, py, cam.sx(geo.bx), cam.sy(geo.by), cam.sx(geo.tx), cam.sy(geo.ty))
@@ -478,7 +549,7 @@ class MountainRenderer(private val density: Float) {
                 best = Selection.Lift(slot.id)
             }
         }
-        for (geo in Geo.slopes) {
+        for (geo in geos.slopes) {
             val slot = geo.slot
             if (slot.zone > s.zone && s.slopeLevel(slot.id) <= 0) continue
             var px0 = cam.sx(geo.x(0f))
@@ -519,5 +590,7 @@ class MountainRenderer(private val density: Float) {
         const val DOT_RADIUS_DP = 2.25f
         const val TICKET_TOUCH_DP = 32f
         const val FLOAT_SECONDS = 0.9f
+        /** Dónde van los saltos a lo largo de una pista de snowpark. */
+        private val KICKERS = floatArrayOf(0.3f, 0.55f, 0.8f)
     }
 }

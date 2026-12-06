@@ -1,7 +1,8 @@
 package com.skiapp.engine
 
 import com.skiapp.data.Balance
-import com.skiapp.data.MountainMap
+import com.skiapp.data.FirstMountain
+import com.skiapp.data.Stations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -30,13 +31,13 @@ class SeasonTest {
 
     @Test
     fun `los Cristales son una raiz de lo ganado, redondeada hacia abajo`() {
-        assertEquals(0.0, GameEngine.crystalsFor(0.0), 0.0)
+        assertEquals(0.0, GameEngine.crystalsFor(Stations.first, 0.0), 0.0)
         val e = 4e13
         val exact = Balance.CRYSTAL_K * (e / Balance.CRYSTAL_BASE).pow(Balance.CRYSTAL_P)
-        assertEquals(exact, GameEngine.crystalsFor(e), 1e-9)
+        assertEquals(exact, GameEngine.crystalsFor(Stations.first, e), 1e-9)
         assertEquals(floor(exact).toLong(), GameEngine.seasonCrystals(summit.copy(progress = Progress())))
         // Una raíz: ganar mil veces más da bastantes menos de mil veces más Cristales.
-        val ratio = GameEngine.crystalsFor(1e15) / GameEngine.crystalsFor(1e12)
+        val ratio = GameEngine.crystalsFor(Stations.first, 1e15) / GameEngine.crystalsFor(Stations.first, 1e12)
         assertTrue("x1000 de ganancias da x$ratio de Cristales", ratio in 1.5..4.0)
     }
 
@@ -68,8 +69,8 @@ class SeasonTest {
         assertTrue(s.generators.isEmpty())
         assertTrue(s.services.isEmpty())
         assertTrue(s.upgrades.isEmpty())
-        assertEquals(mapOf(MountainMap.START_LIFT to 1), s.lifts)
-        assertEquals(mapOf(MountainMap.START_SLOPE to 1), s.slopes)
+        assertEquals(mapOf(FirstMountain.map.startLift to 1), s.lifts)
+        assertEquals(mapOf(FirstMountain.map.startSlope to 1), s.slopes)
         assertEquals(Balance.REP_START, s.reputation, 0.0)
         // Lo permanente se conserva.
         val p = s.progress
@@ -106,7 +107,7 @@ class SeasonTest {
         val s = GameEngine.newSeason(all, setOf("gen:taquillero"), vibration = true, nowMs = 0L)
         assertEquals(50_000.0, s.money, 0.0)
         assertEquals(10, s.generatorCount("taquillero"))
-        assertEquals(3, s.liftLevel(MountainMap.START_LIFT)) // dos tipos más: Telesilla 2
+        assertEquals(3, s.liftLevel(FirstMountain.map.startLift)) // dos tipos más: Telesilla 2
         assertEquals(2, s.zone)
         assertTrue(s.isRevealed(Unlocks.zoneKey(2)))
         // Las demás son permanentes y se notan al momento.
@@ -115,7 +116,7 @@ class SeasonTest {
         assertEquals(0.5, mods.upgradeCostMult, 0.0)
         val u = Balance.upgrades.first { it.id == "tpv" }
         assertEquals(u.cost / 2, GameEngine.upgradeCost(s, u), 1e-9)
-        assertEquals(floor(GameEngine.crystalsFor(4e13) * 1.1).toLong(), GameEngine.seasonCrystals(s.copy(totalEarned = 4e13)))
+        assertEquals(floor(GameEngine.crystalsFor(Stations.first, 4e13) * 1.1).toLong(), GameEngine.seasonCrystals(s.copy(totalEarned = 4e13)))
     }
 
     @Test
@@ -135,6 +136,6 @@ class SeasonTest {
         val r = GameEngine.reset(summit, 5L)
         assertEquals(Progress(), r.progress)
         assertFalse(r.vibration)
-        assertNotNull(r.lifts[MountainMap.START_LIFT])
+        assertNotNull(r.lifts[FirstMountain.map.startLift])
     }
 }

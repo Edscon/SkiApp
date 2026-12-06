@@ -2,8 +2,9 @@
 
 Todos los números de la economía están en un único archivo:
 [`app/src/main/java/com/skiapp/data/Balance.kt`](../app/src/main/java/com/skiapp/data/Balance.kt).
-`MountainMap.kt` solo dice **dónde** está cada ranura (geometría y grafo), y `SkierSim.kt` solo tiene
-constantes visuales de los puntos: ninguno de los dos cambia cuánto se gana.
+Los mapas (`FirstMountain.kt`, `GreatMountain.kt`) solo dicen **dónde** está cada ranura (geometría y
+grafo), y `SkierSim.kt` solo tiene constantes visuales de los puntos: ninguno cambia cuánto se gana.
+`Station.kt` junta, para cada estación, su mapa con sus tablas de `Balance.kt`.
 
 Este documento recoge las fórmulas, las tablas, el ritmo medido por el test y cómo ajustarlo.
 
@@ -15,7 +16,7 @@ La economía se calcula con tasas agregadas (`Economy.of(state)`), no simulando 
 así que escala a millones y el progreso offline es exacto.
 
 ```
-precio_zona     = priceMult de la zona abierta              (×1 · ×2,5 · ×7,5)
+precio_zona     = priceMult de la zona abierta              (×1 · ×2,5 · ×7,5; los Picos, ×25)
 forfait         = 5 € × precio_zona × mejoras de forfait
 gasto           = Σ servicios (gasto × unidades × mejora del servicio) × precio_zona   (€ por esquiador)
 afluencia       = Σ generadores (tasa × unidades × hitos × mejora del generador)       (esq/min)
@@ -39,7 +40,8 @@ camino en un minuto. Multiplica la afluencia: `mult_reputación = 0,5 + rep / 5`
 ×1,5 con 5 ★).
 
 **Variedad.** Según los colores distintos de pista abiertos, la afluencia sube
-+0 % / +0 % / +10 % / +25 % / +50 % (0 / 1 / 2 / 3 / 4 colores).
++0 % / +0 % / +10 % / +25 % / +50 % / +75 % (0 / 1 / 2 / 3 / 4 / 5 colores). El quinto color, el
+snowpark, solo está en la Gran Estación.
 
 **Costes**
 
@@ -49,7 +51,7 @@ camino en un minuto. Multiplica la afluencia: `mult_reputación = 0,5 + rep / 5`
 | Servicios | `base × 1,25ⁿ` |
 | Compra ×10 / Máx | Serie geométrica `base · rⁿ · (rᵏ − 1) / (r − 1)`. Máx = el mayor k que se puede pagar |
 | Remontes | Cada nivel es el tipo siguiente: `coste del tipo × costMult de la zona`. Construir (nivel 0 → 1) incluye abrir su pista principal |
-| Telecabina +k | Más allá de la Telecabina: capacidad `950 × 1,5ᵏ`, coste `350 K € × 2,5ᵏ` (× zona) |
+| Telecabina +k | Más allá del último tipo de la estación: capacidad `950 × 1,5ᵏ`, coste `350 K € × 2,5ᵏ` (× zona). En la Gran Estación, «Teleférico +k»: `1.600 × 1,5ᵏ` y `1,1 M € × 2,5ᵏ` |
 | Pistas | Capacidad `base(dificultad) × capacityMult × 1,6^(nivel−1)`. Abrir: `coste(dificultad) × costMult`. Nivel n → n+1: `apertura × 1,5 × 2,2^(n−1)` |
 
 **Progreso offline.** Al volver se gana al ritmo del momento del cierre:
@@ -61,9 +63,12 @@ pasa de 60 s y se ganó algo. Si hay dos ausencias seguidas sin cerrar el aviso,
 vuelve a empezar y se cobran:
 
 ```
-Cristales = ⌊ 7 × (ganado en la temporada / 1 B €)^(1/8) × mult_prensa ⌋
-            (mult_prensa = ×1,1 con la ventaja Prensa especializada)
+Cristales = ⌊ 7 × (ganado en la temporada / base)^(1/8) × mult_prensa ⌋
+            (base = 1 B € en la primera estación y 1 T € en la Gran Estación;
+             mult_prensa = ×1,1 con la ventaja Prensa especializada)
 ```
+
+En la primera estación:
 
 | Ganado en la temporada | Cristales |
 |---:|---:|
@@ -76,7 +81,8 @@ Cristales = ⌊ 7 × (ganado en la temporada / 1 B €)^(1/8) × mult_prensa ⌋
 Es una raíz muy suave: ganar diez veces más solo da un 33 % más de Cristales. Alargar la temporada
 compensa cada vez menos, y lo que más rinde es cerrarla cuando los Cristales por hora dejan de subir.
 Cada Cristal ganado da +2 % de ingresos para siempre (`mult_cristales`), aunque luego se gaste en la
-tienda.
+tienda. En la Gran Estación se gana a otra escala, y con una base mil veces mayor sus temporadas dan
+unos 55 Cristales.
 
 ---
 
@@ -198,6 +204,75 @@ Se compran una vez con Cristales en la hoja Progreso y duran toda la partida.
 | Prensa especializada | 100 | +10 % de Cristales al cerrar la temporada | al momento |
 | Accesos abiertos | 150 | Empiezas cada temporada con la Zona media abierta | desde la temporada siguiente |
 
+### La Gran Estación
+
+Se estrena al cerrar una temporada con **90 Cristales ganados** en total
+(`GREAT_STATION_CRYSTALS`). Tiene todo lo de la primera estación, con estas diferencias.
+
+**Zonas** (`greatZones`)
+
+| Zona | Coste de apertura | Precios | Capacidad de sus ranuras | Coste de sus ranuras |
+|---|---:|---:|---:|---:|
+| Valle | — | ×1 | ×1 | ×1 |
+| Lagos | 1 M € | ×2,5 | ×5 | ×80 |
+| Glaciar | 300 B € | ×7,5 | ×60 | ×900 |
+| Picos | 4 Qa € | ×25 | ×800 | ×15.000 |
+
+**Teleférico.** Un tipo de remonte más, después de la Telecabina: 40 plazas, 1.600 esq/min y
+1,1 M € en la zona 1. Desde ahí, «Teleférico +k».
+
+**Ranuras del mapa** (`GreatMountain.kt`)
+
+| Remonte | Zona | Se construye como | Abre la pista | Requisito |
+|---|---|---|---|---|
+| El Valle | 1 | Cinta (ya construido al empezar) | Corzo (verde) | — |
+| La Solana | 1 | Telesquí | Solana (azul) | — |
+| Los Abedules | 1 | Telesquí | Abedul (roja) | — |
+| El Ibón | 2 | Telesquí | Ibón (azul) | — |
+| La Laguna | 2 | Telesquí | Laguna (azul) | — |
+| La Morrena | 3 | Telesilla 2 | Morrena (roja) | El Ibón |
+| Los Seracs | 3 | Telesilla 2 | Seracs (negra) | La Laguna |
+| El Hielo | 3 | Telesilla 2 | Hielo (roja) | La Solana |
+| Pico Norte | 4 | Telesilla 4 | Cara Norte (negra) | La Morrena |
+| De pico a pico | 4 | Teleférico | Vértigo (negra) | Pico Norte |
+
+Pistas (20): Corzo y Liebre (verdes), Solana y Arroyo (azules) y Abedul (roja) en el Valle. Ibón y
+Laguna (azules), Nutria y Garza (rojas) y el Parque del Lago (snowpark) en los Lagos. Morrena e Hielo
+(rojas), Grieta y Seracs (negras) y Cornisa (snowpark) en el Glaciar. Helada (roja) y Cara Norte,
+Corredor, Vértigo y Gran Bajada (negras) en los Picos.
+
+**Snowpark.** 20 esq/min a nivel 1 y 8 K € de apertura en la zona 1 (entre la roja y la negra), y
+cuenta como quinto color para la variedad.
+
+**Generadores y servicios nuevos**
+
+| Qué | Zona | Coste base | Efecto por unidad |
+|---|---|---:|---:|
+| Tren de alta velocidad (generador) | — | 3,5 B € | 1,2 M esq/min |
+| Vuelos internacionales (generador) | — | 45 B € | 6,5 M esq/min |
+| Balneario (servicio) | Glaciar | 50 B € | 360 € |
+| Helisquí (servicio) | Picos | 700 B € | 1.100 € |
+
+**Mejoras nuevas (15)**, además de las 27 de siempre:
+
+| Mejora | Coste | Efecto | Aparece con |
+|---|---:|---|---|
+| Escuela de freestyle | 10 M € | Afluencia ×1,25 | Lagos |
+| Forfait de los Lagos | 50 M € | Forfait ×1,5 | Lagos |
+| Pistas más anchas | 200 M € | Capacidad de pistas ×1,25 | Lagos y 9 pistas abiertas |
+| App con mapa en vivo | 1 B € | Toque +5 % de los ingresos/s | 5.000 toques |
+| Cabinas XL | 20 B € | Capacidad de remontes ×1,25 | Glaciar |
+| Tren exprés | 30 B € | Tren de alta velocidad ×2 | 10 × Tren de alta velocidad |
+| Pisapistas con GPS | 50 B € | Capacidad de pistas ×1,25 | Glaciar |
+| Aeropuerto propio | 400 B € | Vuelos internacionales ×2 | 10 × Vuelos internacionales |
+| Forfait del Glaciar | 500 B € | Forfait ×2 | Glaciar |
+| Colas VIP | 1 T € | Tolerancia a la cola ×1,2 | Glaciar |
+| Termas romanas | 5 T € | Balneario ×2 | 10 × Balneario |
+| Segundo helicóptero | 70 T € | Helisquí ×2 | 10 × Helisquí |
+| Campeonato del mundo | 100 T € | Afluencia ×1,5 | 100 T € ganados |
+| Innivación total | 30 Qa € | Satisfacción mínima 75 % | Picos |
+| Forfait de los Picos | 50 Qa € | Forfait ×2 | Picos |
+
 ### Otras constantes
 
 | Constante | Valor |
@@ -237,14 +312,17 @@ ingresos por segundo a la reputación de equilibrio. Solo ve lo que la interfaz 
 Remontes y pistas se complementan (la capacidad es el mínimo de los dos), y la capacidad no sirve sin
 demanda que la llene. Por eso el bot también valora parejas remonte + pista y ampliaciones
 (capacidad nueva más los generadores necesarios para llenarla), como haría un jugador que mira la
-barra de demanda/capacidad.
+barra de demanda/capacidad. Y una opción «crecer en equilibrio»: comprar a la vez lo más barato de
+remontes, pistas y afluencia hasta tener un 25 % más de esquiadores atendidos. Sin ella, cuando
+remontes, pistas y demanda van igualados ninguna compra suelta mejora nada y el bot se quedaba
+parado (en el Glaciar de la Gran Estación, más de 5 h sin comprar).
 
 | Hito | Objetivo | Resultado del bot |
 |---|---|---|
 | Primera automatización (primer generador) | < 1 min | 2,3 s |
 | Primera mejora de remonte | < 5 min | 0,6 min (construye El Prado); sube la Cinta a Telesquí a los 2,1 min |
 | Zona media | 20–40 min | 24,8 min |
-| Cumbre | 1,5–3 h | 1 h 46 min (105,8 min) |
+| Cumbre | 1,5–3 h | 1 h 43 min (103,1 min) |
 | Rato más largo sin nada que merezca la pena comprar | < 25 min (comprobación extra de fluidez) | 16,9 min (ahorrando para la Cumbre) |
 
 Partida del bot:
@@ -252,57 +330,74 @@ Partida del bot:
 | Minuto | Zona | Ingresos | Demanda | Capacidad |
 |---:|---|---:|---:|---:|
 | 10 | Debutantes | 34,4 €/s | 151 esq/min | 150 esq/min |
-| 20 | Debutantes | 145 €/s | 361 | 362 |
-| 24,8 | → abre la Zona media | 361 €/s | | |
-| 30 | Zona media | 1,2 K €/s | 676 | 675 |
-| 40 | Zona media | 27,9 K €/s | 4,2 K | 4,3 K |
-| 50 | Zona media | 244 K €/s | 13,7 K | 12,6 K |
-| 60 | Zona media | 1,4 M €/s | 39,6 K | 37,4 K |
-| 70 | Zona media | 3,9 M €/s | 92,7 K | 84,1 K |
-| 80 | Zona media | 7,0 M €/s | 130 K | 126 K |
-| 90 | Zona media | 10,5 M €/s | 197 K | 189 K |
-| 105,8 | → abre la Cumbre | 31,6 M €/s | | |
+| 20 | Debutantes | 150 €/s | 375 | 375 |
+| 24,8 | → abre la Zona media | 375 €/s | | |
+| 30 | Zona media | 1,3 K €/s | 678 | 675 |
+| 40 | Zona media | 30,8 K €/s | 4,3 K | 4,3 K |
+| 50 | Zona media | 303 K €/s | 17,5 K | 16,0 K |
+| 60 | Zona media | 2,0 M €/s | 52,9 K | 52,4 K |
+| 70 | Zona media | 4,6 M €/s | 92,7 K | 92,5 K |
+| 80 | Zona media | 7,5 M €/s | 142 K | 139 K |
+| 90 | Zona media | 10,5 M €/s | 195 K | 189 K |
+| 103,1 | → abre la Cumbre | 31,6 M €/s | | |
 
 Lo que se ve en la partida:
 
 - **Debutantes (0–25 min).** Al principio manda el toque. En segundos llega el primer Taquillero, y
   enseguida hay que alternar Taquilleros con remontes y pistas. La estación va casi siempre al
   límite de su capacidad, que es la gracia de la gestión.
-- **Zona media (25–106 min).** Abrirla multiplica los precios ×2,5 y trae ranuras de capacidad ×5.
-  Los ingresos crecen deprisa hasta el minuto 90. Los últimos ~17 min se ahorra para la Cumbre,
+- **Zona media (25–103 min).** Abrirla multiplica los precios ×2,5 y trae ranuras de capacidad ×5.
+  Los ingresos crecen deprisa hasta el minuto 86. Los últimos ~17 min se ahorra para la Cumbre,
   cuyo cartel enseña el progreso.
-- **Cumbre (desde 1 h 46 min).** Triplica los precios (×7,5) y trae ranuras ×60, el Restaurante y el
-  Après-ski. Fuera del test, si el bot sigue jugando: 0,86 B €/s a las 2 h, 12 B €/s a las 2 h 30 min
-  y ~90 B €/s a las 5 h, sin parones de más de 17 min. Desde aquí se puede cerrar la temporada a
-  cambio de Cristales (ver la sección siguiente).
+- **Cumbre (desde 1 h 43 min).** Triplica los precios (×7,5) y trae ranuras ×60, el Restaurante y el
+  Après-ski. Desde aquí se puede cerrar la temporada a cambio de Cristales (ver la sección
+  siguiente).
 
 El bot es optimista: toca sin parar y nunca se equivoca. Un jugador real irá algo más lento, así que
 conviene dejar al bot en la mitad baja de cada rango.
 
-### Temporadas
+### La partida entera
 
-El segundo test (`cada temporada va mas deprisa que la anterior`) juega varias temporadas seguidas.
-El bot cierra la temporada cuando sus Cristales por hora (`Cristales(ganado) / tiempo de temporada`)
-caen un 0,5 % por debajo del mejor valor que ha visto. Después gasta los Cristales en la ventaja más
-barata que pueda pagar, una tras otra.
+El segundo test (`la partida entera llega a todo a su tiempo`) juega hasta tener la tienda completa
+y la última zona de las dos estaciones. El bot cierra la temporada cuando sus Cristales por hora
+(`Cristales(ganado) / tiempo de temporada`) caen un 0,5 % por debajo del mejor valor que ha visto.
+Estrena la Gran Estación en cuanto puede. Después de cada cierre gasta los Cristales en la ventaja
+más barata que pueda pagar, una tras otra.
 
 | Objetivo | Resultado del bot |
 |---|---|
-| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 47 min, 25 Cristales |
-| Cada temporada llega antes a la última zona, sin bajar de ~30 min | 105 → 70 → 45 → 37 min |
-| Ningún rato de más de 25 min sin nada útil que comprar | 16,9 min |
+| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 53 min, 26 Cristales |
+| Cada temporada llega antes a la última zona de su estación, sin bajar de ~30 min (el test exige ≥ 25) | Primera estación: 103 → 68 → 44 → 35 min. Gran Estación: 139 → 102 → 80 → 67 → 56 → 49 min |
+| La Gran Estación se puede estrenar entre las 5 y las 8 h | 6 h 40 min |
+| Su primera temporada llega a la última zona (Picos) en 2–4 h | 2 h 19 min |
+| Tienda y las dos estaciones completas entre las 15 y las 25 h | 18 h 53 min (los logros llegan en la fase siguiente) |
+| Ningún rato de más de 25 min sin nada útil que comprar | 21,6 min (ahorrando para los Picos en la primera temporada allí) |
 
-| Temporada | Empieza | Zona media | Cumbre | Cierre | Cristales | Total | Bonus | Compra |
-|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 1 | 0 h | 24,9 min | 105 min | 2 h 47 min | 25 | 25 | +50 % | Capital inicial, Plantilla fija |
-| 2 | 2,8 h | 16,5 min | 70 min | 1 h 51 min | 25 | 50 | +100 % | Remonte renovado |
-| 3 | 4,6 h | 4,3 min | 45 min | 1 h 14 min | 24 | 74 | +148 % | Guardas nocturnos |
-| 4 | 5,9 h | 3,5 min | 37 min | 1 h 0 min | 24 | 98 | +196 % | (ahorra) |
+Zona 2, 3 y 4 son la Zona media y la Cumbre en la primera estación, y los Lagos, el Glaciar y los
+Picos en la Gran Estación.
+
+| Temporada | Estación | Empieza | Zona 2 | Zona 3 | Zona 4 | Cierre | Cristales | Total | Bonus | Compra |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | Primera | 0 h | 24,8 min | 103 min | — | 2 h 53 min | 26 | 26 | +52 % | Capital inicial, Plantilla fija |
+| 2 | Primera | 2,9 h | 16,3 min | 68 min | — | 1 h 54 min | 26 | 52 | +104 % | Remonte renovado |
+| 3 | Primera | 4,8 h | 4,6 min | 44 min | — | 1 h 14 min | 25 | 77 | +154 % | Guardas nocturnos |
+| 4 | Primera | 6,0 h | 3,7 min | 35 min | — | 39 min | 13 | 90 | +180 % | (estrena la Gran Estación) |
+| 5 | Gran | 6,7 h | 10,6 min | 79 min | 139 min | 3 h 25 min | 53 | 143 | +286 % | Proveedores de confianza |
+| 6 | Gran | 10,1 h | 7,2 min | 59 min | 102 min | 2 h 33 min | 54 | 197 | +394 % | (ahorra) |
+| 7 | Gran | 12,6 h | 5,7 min | 47 min | 80 min | 2 h 3 min | 54 | 251 | +502 % | Prensa especializada |
+| 8 | Gran | 14,7 h | 4,7 min | 38 min | 67 min | 1 h 37 min | 59 | 310 | +620 % | (ahorra) |
+| 9 | Gran | 16,3 h | 4,0 min | 32 min | 56 min | 1 h 22 min | 59 | 369 | +738 % | (ahorra) |
+| 10 | Gran | 17,7 h | 3,4 min | 28 min | 49 min | 1 h 14 min | 59 | 428 | +856 % | Accesos abiertos (tienda completa) |
 
 Un bonus de ingresos ×m equivale a jugar la misma temporada m veces más deprisa. El bot cierra en el
-mismo punto de la curva y gana los mismos ~25 Cristales, pero en menos tiempo. Por eso las temporadas
-se acortan solas mientras los Cristales por temporada se mantienen. En la primera estación, el suelo
-de ~30 min hasta la Cumbre llega hacia la quinta temporada (~6 h de juego).
+mismo punto de la curva y gana los mismos Cristales, pero en menos tiempo. Por eso las temporadas se
+acortan solas mientras los Cristales por temporada se mantienen (~25 en la primera estación, ~55 en
+la Gran Estación). La cuarta temporada se cierra en cuanto se abre la Cumbre: sus 13 Cristales ya
+llegan a los 90 y el bot se muda.
+
+La primera temporada en la Gran Estación solo depende de lo que se lleva al mudarse (90 Cristales,
++180 %, y las ventajas compradas), porque allí se empieza de cero. Por eso es la referencia para
+ajustar sus zonas (ver §6).
 
 ---
 
@@ -338,6 +433,9 @@ Qué tocar según lo que quieras cambiar:
 | Que alargar la temporada compense más o menos | `CRYSTAL_P`: más alto, más compensa alargar y más tarde llega el mejor cierre |
 | Que cada temporada acelere más o menos | `CRYSTAL_BONUS` (+2 % de ingresos por Cristal) |
 | Precio o efecto de las ventajas | `Balance.perks` |
+| Que la Gran Estación llegue antes o después | `GREAT_STATION_CRYSTALS` (Cristales ganados para estrenarla) |
+| El ritmo dentro de la Gran Estación | `greatZones`: el coste de cada zona marca cuánto se ahorra antes de abrirla |
+| Más o menos Cristales por temporada en la Gran Estación | `GREAT_CRYSTAL_BASE` |
 
 **Ahorro antes de cada zona.** El bot deja de comprar cuando abrir la zona siguiente se amortiza
 antes que cualquier otra cosa. A partir de ahí, el rato de ahorro es más o menos
@@ -383,3 +481,35 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   el botón no distrae durante la primera hora.
 - **Récords por estación y zona** (`"1:2"` = Zona media de la primera estación), guardados como el
   menor tiempo de temporada en abrirla.
+- **La Gran Estación se estrena con 90 Cristales ganados.** Al ritmo del bot llega en la cuarta
+  temporada (6 h 40 min), dentro de las 5–8 h pedidas. Cuentan los ganados y no los que se tienen,
+  así que comprar ventajas nunca la retrasa.
+- **La mudanza es para siempre.** Elegir estación al cerrar cada temporada obligaría a equilibrar
+  las dos a la vez durante toda la partida. La primera queda en Progreso, con sus récords.
+- **Al mudarse se olvidan las zonas desveladas** (las claves `zone:N`, que en la otra estación son
+  otras zonas) y se conservan las pestañas. Así la Gran Estación se descubre de nuevo sin volver a
+  esconder la interfaz.
+- **Base de los Cristales: 1 T € en la Gran Estación.** Allí los precios llegan a ×25 y las
+  ranuras a ×800, así que con la base de la primera estación cada temporada daría unos 125
+  Cristales y la tienda se completaría en un par de temporadas.
+- **Teleférico como tipo 6 y «Teleférico +k»**: como en la primera estación con «Telecabina +k»,
+  cada ranura sigue creciendo y nunca se acaba la capacidad.
+- **Coste de las zonas de la Gran Estación.** Su primera temporada debía llegar a los Picos en
+  2–4 h sin ratos de más de 25 min sin comprar. Se probaron con el bot (Lagos / Glaciar / Picos):
+
+  | Lagos | Glaciar | Picos | Llega a los Picos | Rato más largo | Por qué no |
+  |---:|---:|---:|---:|---:|---|
+  | 250 K € | 40 B € | 2 Qa € | 89 min | — | demasiado deprisa |
+  | 1 M € | 500 B € | 100 Qa € | 335 min | 78 min | demasiado despacio |
+  | 500 K € | 100 B € | 10 Qa € | 150 min | 27,4 min | rato largo |
+  | 500 K € | 100 B € | 5 Qa € | 126 min | 26,3 min | rato largo |
+  | 500 K € | 200 B € | 3 Qa € | 122 min | 19,0 min | justo de tiempo |
+  | 2 M € | 400 B € | 6 Qa € | 160 min | 26,5 min | rato largo |
+  | **1 M €** | **300 B €** | **4 Qa €** | **139 min** | **21,6 min** | **elegido** |
+
+  Las nevadas y los logros de las fases siguientes acelerarán esta temporada, así que se revisará
+  en el balance final.
+- **Cambios del bot para la Gran Estación.** Se muda en cuanto puede. En mapas grandes (más de 80
+  parejas remonte + pista) solo prueba parejas entre los 4 remontes y las 6 pistas que más capacidad
+  dan por euro, para no tardar. Y tiene la opción «crecer en equilibrio» (ver §4).
+

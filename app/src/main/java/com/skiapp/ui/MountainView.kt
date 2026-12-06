@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.skiapp.R
-import com.skiapp.data.Balance
+import com.skiapp.data.Stations
 import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameState
@@ -53,6 +53,7 @@ import com.skiapp.render.SkierSim
  * La montaña: Canvas redibujado en cada frame (withFrameNanos). La simulación de puntos avanza
  * en el bucle de frames; Compose solo se recompone cuando cambia el estado del juego.
  * [sim] puede crearse fuera para que otras piezas (la ficha de un remonte) lean su cola.
+ * Con [intro], la cámara hace la llegada a una estación recién estrenada.
  */
 @Composable
 fun MountainView(
@@ -63,11 +64,12 @@ fun MountainView(
     onSelect: (Selection) -> Unit,
     modifier: Modifier = Modifier,
     prewarmSeconds: Float = 150f,
-    sim: SkierSim = remember { SkierSim() },
+    sim: SkierSim = remember { SkierSim(state.station) },
+    intro: Boolean = false,
 ) {
     val density = LocalDensity.current.density
     val renderer = remember(density) { MountainRenderer(density) }
-    val camera = remember { Camera(state.zone) }
+    val camera = remember { Camera(state.station.map, state.zone, intro) }
     val ui = remember { SceneUi() }
     val floaters = remember { Array(16) { Floater() } }
     val textMeasurer = rememberTextMeasurer(cacheSize = 48)
@@ -77,12 +79,13 @@ fun MountainView(
     val currentOnTicketTap by rememberUpdatedState(onTicketTap)
     val currentOnSelect by rememberUpdatedState(onSelect)
 
+    val st = state.station
     val nextZone = state.zone + 1
-    val zoneLabel = if (nextZone <= Balance.zones.size) {
+    val zoneLabel = if (nextZone <= st.lastZone) {
         stringResource(
             R.string.zone_label,
-            stringResource(ContentNames.zone(nextZone)),
-            Fmt.money(Balance.zone(nextZone).unlockCost),
+            stringResource(ContentNames.zone(st, nextZone)),
+            Fmt.money(st.zone(nextZone).unlockCost),
         )
     } else null
     ui.state = state
@@ -118,10 +121,11 @@ fun MountainView(
         sim.spawnFromTap()
         ui.lastTapTime = sim.time
         val f = floaters.firstOrNull { !it.active } ?: floaters.minBy { it.start }
-        val at = screen ?: renderer.ticketCenter(camera)
+        val ticket = renderer.ticketCenter(camera, state.station.map)
+        val at = screen ?: ticket
         f.active = true
         f.x = at.x
-        f.y = renderer.ticketCenter(camera).y
+        f.y = ticket.y
         f.start = sim.time
         f.layout = textMeasurer.measure(resources.getString(R.string.floating_income, Fmt.money(value)), floatStyle)
     }
@@ -207,6 +211,8 @@ private fun rememberSceneIcons(): SceneIcons {
     val ticket = rememberVectorPainter(Icons.Filled.ConfirmationNumber)
     val lock = rememberVectorPainter(Icons.Filled.Lock)
     val unlock = rememberVectorPainter(Icons.Filled.LockOpen)
-    val services = Balance.services.associate { it.id to rememberVectorPainter(ContentNames.serviceIcon(it.id)) }
+    // Los iconos de todas las estaciones (los ids no se repiten entre ellas).
+    val services = Stations.all.flatMap { it.services }.distinctBy { it.id }
+        .associate { it.id to rememberVectorPainter(ContentNames.serviceIcon(it.id)) }
     return remember(ticket, lock, unlock) { SceneIcons(ticket, lock, unlock, services) }
 }

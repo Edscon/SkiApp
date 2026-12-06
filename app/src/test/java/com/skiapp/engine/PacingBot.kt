@@ -1,7 +1,8 @@
 package com.skiapp.engine
 
 import com.skiapp.data.Balance
-import com.skiapp.data.MountainMap
+import com.skiapp.data.Stations
+import kotlin.math.min
 
 /**
  * Jugador automático «codicioso» para medir el ritmo. Toca la Taquilla [tapsPerSecond] veces por
@@ -9,7 +10,8 @@ import com.skiapp.data.MountainMap
  * viendo solo lo que la interfaz enseñaría.
  *
  * Con `closeSeasons`, además juega varias temporadas: cierra cada una cuando sus Cristales por hora
- * dejan de subir y gasta los Cristales en la tienda (siempre la ventaja más barata que pueda pagar).
+ * dejan de subir, gasta los Cristales en la tienda (siempre la ventaja más barata que pueda pagar) y
+ * estrena la estación siguiente en cuanto puede.
  */
 class PacingBot(private val tapsPerSecond: Double = 2.0) {
 
@@ -31,6 +33,15 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         private set
     /** Temporadas ya cerradas. */
     val seasons = ArrayList<Season>()
+    /** Cuándo se estrenó cada estación (tiempo total, s). */
+    val stationOpenedAt = HashMap<Int, Double>()
+    /** Cuándo quedó comprada toda la tienda de ventajas (tiempo total, s). */
+    var shopCompleteAt: Double? = null
+        private set
+
+    /** Toda la tienda comprada y la última estación jugada hasta su última zona: el juego, completo. */
+    val finished: Boolean
+        get() = shopCompleteAt != null && seasons.any { it.station == Stations.all.last().id && it.lastZone != null }
 
     /** Resumen de una temporada cerrada. Los tiempos de zona son de la temporada (s). */
     class Season(
@@ -43,7 +54,7 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         val crystalsTotal: Long,
         val perks: List<String>,
     ) {
-        val lastZone: Double? get() = zoneTimes[Balance.zones.size]
+        val lastZone: Double? get() = zoneTimes[Stations.get(station).lastZone]
     }
 
     private var lastPurchase = 0.0
@@ -53,7 +64,8 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
     private var seasonStart = 0.0
     private var bestRate = 0.0
 
-    private class Option(val label: String, val cost: Double, val apply: (GameState) -> GameState?)
+    /** Una compra posible. [capacity]: esq/min que añade (solo remontes y pistas, para emparejarlos). */
+    private class Option(val label: String, val cost: Double, val capacity: Double = 0.0, val apply: (GameState) -> GameState?)
 
     /**
      * Juega hasta [maxSeconds] de tiempo total. Con [stopAtLastZone], para al abrir la última zona en
@@ -70,7 +82,7 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         var taps = 0.0
         var sinceDecision = decideEvery
         var nextCheckpoint = (time / CHECKPOINT_SECONDS).toInt() * CHECKPOINT_SECONDS + CHECKPOINT_SECONDS
-        while (time < maxSeconds && !(stopAtLastZone && Balance.zones.size in zoneReached) && !stopWhen(this)) {
+        while (time < maxSeconds && !(stopAtLastZone && Stations.first.lastZone in zoneReached) && !stopWhen(this)) {
             if (time >= nextCheckpoint && seasons.isEmpty()) {
                 nextCheckpoint += CHECKPOINT_SECONDS
                 val e = Economy.of(state)
@@ -97,19 +109,24 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
     }
 
     /**
-     * Cierra la temporada cuando sus Cristales por hora dejan de subir. La tasa usa la fórmula sin
-     * redondear, para que los saltos de un Cristal no la confundan.
+     * Cierra la temporada cuando sus Cristales por hora dejan de subir, o en cuanto pueda estrenar la
+     * estación siguiente. La tasa usa la fórmula sin redondear, para que los saltos de un Cristal no
+     * la confundan.
      */
     private fun maybeCloseSeason() {
         if (!GameEngine.canCloseSeason(state)) return
-        val rate = GameEngine.crystalsFor(state.totalEarned) / state.playSeconds.coerceAtLeast(1.0)
-        if (rate > bestRate) bestRate = rate
-        if (rate >= bestRate * (1.0 - RATE_DROP) && state.playSeconds < MAX_SEASON_SECONDS) return
+        val moveOn = GameEngine.nextStation(state) != null
+        if (!moveOn) {
+            val rate = GameEngine.crystalsFor(state.station, state.totalEarned) / state.playSeconds.coerceAtLeast(1.0)
+            if (rate > bestRate) bestRate = rate
+            if (rate >= bestRate * (1.0 - RATE_DROP) && state.playSeconds < MAX_SEASON_SECONDS) return
+        }
         val gained = GameEngine.seasonCrystals(state)
         val number = state.progress.seasons + 1
         val station = state.progress.station
         val length = state.playSeconds
-        state = GameEngine.closeSeason(state, 0L) ?: return
+        state = GameEngine.closeSeason(state, 0L, moveOn) ?: return
+        if (moveOn) stationOpenedAt[state.progress.station] = time
         val perks = ArrayList<String>()
         while (true) {
             val p = Balance.perks.filter { !state.progress.hasPerk(it.id) && it.cost <= state.progress.crystals }
@@ -117,6 +134,7 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
             state = GameEngine.buyPerk(state, p.id) ?: break
             perks += p.id
         }
+        if (shopCompleteAt == null && Balance.perks.all { state.progress.hasPerk(it.id) }) shopCompleteAt = time
         state = Unlocks.update(state, Economy.of(state))
         seasons += Season(number, station, seasonStart, seasonZones, length, gained, state.progress.crystalsEarned, perks)
         seasonZones = HashMap()
@@ -160,43 +178,53 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
     /** Lo que la interfaz ofrece ahora mismo (pestañas y tarjetas desveladas), más parejas remonte + pista. */
     private fun options(): List<Option> {
         val s = state
+        val st = s.station
         val out = ArrayList<Option>()
-        for (g in Balance.generators) {
+        for (g in st.generators) {
             if (!s.isRevealed(Unlocks.generatorKey(g.id))) continue
             out += Option("gen:${g.id}", GameEngine.quoteGenerator(s, g.id, BuyMode.ONE).cost) {
                 GameEngine.buyGenerator(it, g.id, BuyMode.ONE)
             }
         }
         if (s.isRevealed(Unlocks.TAB_SERVICES)) {
-            for (sv in Balance.services) {
+            for (sv in st.services) {
                 if (!s.isRevealed(Unlocks.serviceKey(sv.id)) || !GameEngine.serviceAvailable(s, sv.id)) continue
                 out += Option("svc:${sv.id}", GameEngine.quoteService(s, sv.id, BuyMode.ONE).cost) {
                     GameEngine.buyService(it, sv.id, BuyMode.ONE)
                 }
             }
         }
+        val mods = Modifiers.of(s)
         val lifts = ArrayList<Option>()
         if (s.isRevealed(Unlocks.TAB_LIFTS)) {
-            for (l in MountainMap.lifts) {
+            for (l in st.map.lifts) {
                 if (GameEngine.liftAvailability(s, l.id) != Availability.OK) continue
-                lifts += Option("lift:${l.id}", GameEngine.quoteLift(s, l.id).cost) { GameEngine.buyLift(it, l.id) }
+                val level = s.liftLevel(l.id)
+                val more = Lifts.capacity(st, l, level + 1, mods) - Lifts.capacity(st, l, level, mods)
+                lifts += Option("lift:${l.id}", GameEngine.quoteLift(s, l.id).cost, more) { GameEngine.buyLift(it, l.id) }
             }
         }
         val slopes = ArrayList<Option>()
         if (s.isRevealed(Unlocks.TAB_SLOPES)) {
-            for (sl in MountainMap.slopes) {
+            for (sl in st.map.slopes) {
                 if (GameEngine.slopeAvailability(s, sl.id) != Availability.OK) continue
-                slopes += Option("slope:${sl.id}", GameEngine.quoteSlope(s, sl.id, BuyMode.ONE).cost) {
+                val level = s.slopeLevel(sl.id)
+                val more = Slopes.capacity(st, sl, level + 1, mods) - Slopes.capacity(st, sl, level, mods)
+                slopes += Option("slope:${sl.id}", GameEngine.quoteSlope(s, sl.id, BuyMode.ONE).cost, more) {
                     GameEngine.buySlope(it, sl.id, BuyMode.ONE)
                 }
             }
         }
         // Remontes y pistas se complementan (capacidad = mínimo de los dos): a veces solo sirve subir ambos.
-        val capacity = ArrayList<Option>(lifts.size + slopes.size + lifts.size * slopes.size)
+        // En mapas grandes se emparejan solo los que más capacidad dan por euro, para no eternizar al bot.
+        val big = lifts.size * slopes.size > MAX_PAIRS
+        val pairLifts = if (big) lifts.sortedByDescending { it.capacity / it.cost }.take(PAIR_LIFTS) else lifts
+        val pairSlopes = if (big) slopes.sortedByDescending { it.capacity / it.cost }.take(PAIR_SLOPES) else slopes
+        val capacity = ArrayList<Option>(lifts.size + slopes.size + pairLifts.size * pairSlopes.size)
         capacity += lifts
         capacity += slopes
-        for (l in lifts) for (sl in slopes) {
-            capacity += Option("${l.label}+${sl.label}", l.cost + sl.cost) { st -> l.apply(st)?.let { sl.apply(it) } }
+        for (l in pairLifts) for (sl in pairSlopes) {
+            capacity += Option("${l.label}+${sl.label}", l.cost + sl.cost) { x -> l.apply(x)?.let { sl.apply(it) } }
         }
         out += capacity
         // Ampliar: capacidad nueva más los generadores que hacen falta para llenarla (lo que haría
@@ -220,11 +248,12 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
             }
         }
         if (s.isRevealed(Unlocks.TAB_UPGRADES)) {
-            for (u in Balance.upgrades) {
+            for (u in st.upgrades) {
                 if (!GameEngine.upgradeVisible(s, u)) continue
                 out += Option("upg:${u.id}", GameEngine.upgradeCost(s, u)) { GameEngine.buyUpgrade(it, u.id) }
             }
         }
+        growOption(s)?.let { out += it }
         // El cartel de la zona siguiente está siempre en el mapa.
         GameEngine.nextZone(s)?.let { z ->
             out += Option("zone:${z.zone}", z.unlockCost) { GameEngine.unlockZone(it) }
@@ -232,12 +261,73 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         return out
     }
 
+    /**
+     * Crecer en equilibrio. Cuando remontes, pistas y afluencia van a la par, ninguna compra suelta
+     * sirve de nada: un jugador sube lo que limita en cada momento (lo que dice el aviso de cuello de
+     * botella) hasta crecer un poco. Esta opción es eso, como un único paquete: un 25 % más de
+     * esquiadores atendidos.
+     */
+    private fun growOption(s: GameState): Option? {
+        val start = Economy.of(s.copy(reputation = Balance.REP_MAX))
+        val target = min(start.capacity, start.demand) * GROW
+        if (target <= 0.0) return null
+        val steps = ArrayList<(GameState) -> GameState?>()
+        var x = s
+        var cost = 0.0
+        repeat(GROW_MAX_STEPS) {
+            val e = Economy.of(x.copy(reputation = Balance.REP_MAX))
+            if (min(e.capacity, e.demand) >= target) {
+                val plan = steps.toList()
+                return Option("grow", cost) { y -> plan.fold<(GameState) -> GameState?, GameState?>(y) { acc, f -> acc?.let(f) } }
+            }
+            val step = when {
+                e.demand <= e.capacity -> cheapestDemand(x, e.modifiers)
+                e.liftCapacity <= e.slopeCapacity -> cheapestLift(x, e.modifiers)
+                else -> cheapestSlope(x, e.modifiers)
+            } ?: return null
+            x = step.second(x.copy(money = step.first)) ?: return null
+            cost += step.first
+            steps += step.second
+        }
+        return null
+    }
+
+    /** La compra de afluencia que más esquiadores trae por euro: (coste, compra). */
+    private fun cheapestDemand(s: GameState, mods: Modifiers): Pair<Double, (GameState) -> GameState?>? =
+        s.station.generators.filter { s.isRevealed(Unlocks.generatorKey(it.id)) }.map { g ->
+            val n = s.generatorCount(g.id)
+            val cost = GameEngine.quoteGenerator(s, g.id, BuyMode.ONE).cost
+            Triple(g.id, cost, (Generators.rate(g, n + 1, mods) - Generators.rate(g, n, mods)) / cost)
+        }.maxByOrNull { it.third }?.let { (id, cost) -> cost to { y: GameState -> GameEngine.buyGenerator(y, id, BuyMode.ONE) } }
+
+    /** El remonte que más capacidad da por euro. */
+    private fun cheapestLift(s: GameState, mods: Modifiers): Pair<Double, (GameState) -> GameState?>? {
+        if (!s.isRevealed(Unlocks.TAB_LIFTS)) return null
+        val st = s.station
+        return st.map.lifts.filter { GameEngine.liftAvailability(s, it.id) == Availability.OK }.map { l ->
+            val level = s.liftLevel(l.id)
+            val cost = GameEngine.quoteLift(s, l.id).cost
+            Triple(l.id, cost, (Lifts.capacity(st, l, level + 1, mods) - Lifts.capacity(st, l, level, mods)) / cost)
+        }.maxByOrNull { it.third }?.let { (id, cost) -> cost to { y: GameState -> GameEngine.buyLift(y, id) } }
+    }
+
+    /** La pista que más capacidad da por euro. */
+    private fun cheapestSlope(s: GameState, mods: Modifiers): Pair<Double, (GameState) -> GameState?>? {
+        if (!s.isRevealed(Unlocks.TAB_SLOPES)) return null
+        val st = s.station
+        return st.map.slopes.filter { GameEngine.slopeAvailability(s, it.id) == Availability.OK }.map { sl ->
+            val level = s.slopeLevel(sl.id)
+            val cost = GameEngine.quoteSlope(s, sl.id, BuyMode.ONE).cost
+            Triple(sl.id, cost, (Slopes.capacity(st, sl, level + 1, mods) - Slopes.capacity(st, sl, level, mods)) / cost)
+        }.maxByOrNull { it.third }?.let { (id, cost) -> cost to { y: GameState -> GameEngine.buySlope(y, id, BuyMode.ONE) } }
+    }
+
     private class FillPlan(val ids: List<String>, val cumCost: DoubleArray, val cumDemand: DoubleArray)
 
     /** Generadores a comprar, uno a uno, eligiendo siempre el que más afluencia da por euro. */
     private fun fillPlan(s: GameState, maxUnits: Int = 150): FillPlan {
         val mods = Modifiers.of(s)
-        val gens = Balance.generators.filter { s.isRevealed(Unlocks.generatorKey(it.id)) }
+        val gens = s.station.generators.filter { s.isRevealed(Unlocks.generatorKey(it.id)) }
         val owned = HashMap<String, Int>()
         gens.forEach { owned[it.id] = s.generatorCount(it.id) }
         val ids = ArrayList<String>()
@@ -350,16 +440,20 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
     }
 
     fun seasonTable(): String = buildString {
-        appendLine("Temporada | Estación | Empieza | Zona 2 | Última zona | Cierre | Cristales | Total | Bonus | Ventajas")
+        appendLine("Temporada | Estación | Empieza | Zona 2 | Zona 3 | Zona 4 | Cierre | Cristales | Total | Bonus | Ventajas")
+        fun minutes(t: Double?) = if (t == null) "        —" else "%5.1f min".format(t / 60)
         for (x in seasons) {
             appendLine(
-                "%9d | %8d | %5.2f h | %4.1f min | %7.1f min | %4.1f min | %9d | %5d | %+4.0f %% | %s".format(
-                    x.number, x.station, x.startedAt / 3600, (x.zoneTimes[2] ?: Double.NaN) / 60,
-                    (x.lastZone ?: Double.NaN) / 60, x.length / 60, x.crystals, x.crystalsTotal,
+                "%9d | %8d | %5.2f h | %s | %s | %s | %5.1f min | %9d | %5d | %+5.0f %% | %s".format(
+                    x.number, x.station, x.startedAt / 3600,
+                    minutes(x.zoneTimes[2]), minutes(x.zoneTimes[3]), minutes(x.zoneTimes[4]),
+                    x.length / 60, x.crystals, x.crystalsTotal,
                     GameEngine.crystalBonus(x.crystalsTotal) * 100, x.perks.joinToString(","),
                 ),
             )
         }
+        for ((station, t) in stationOpenedAt.toSortedMap()) appendLine("Estación $station estrenada a las %.2f h".format(t / 3600))
+        shopCompleteAt?.let { appendLine("Tienda completa a las %.2f h".format(it / 3600)) }
     }
 
     companion object {
@@ -367,5 +461,12 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         /** Se cierra cuando la tasa de Cristales/h baja un 0,5 % desde su máximo. */
         private const val RATE_DROP = 0.005
         private const val MAX_SEASON_SECONDS = 8 * 3600.0
+        /** Con más parejas remonte + pista que esto, solo se emparejan los más baratos. */
+        private const val MAX_PAIRS = 80
+        private const val PAIR_LIFTS = 4
+        private const val PAIR_SLOPES = 6
+        /** «Crecer en equilibrio»: cuánto (25 %) y en cuántas compras como mucho. */
+        private const val GROW = 1.25
+        private const val GROW_MAX_STEPS = 80
     }
 }

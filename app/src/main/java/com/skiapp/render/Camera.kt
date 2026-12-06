@@ -6,13 +6,21 @@ import kotlin.math.min
 /**
  * Cámara 2D: encuadra el rectángulo de mapa de la zona abierta dentro del lienzo (sin recortarlo,
  * pegado abajo para que el pueblo quede siempre en la base) y hace un zoom out suave al abrir zonas.
+ *
+ * Con [intro] (al estrenar una estación) la llegada es un momento: un destello blanco, la montaña
+ * entera sin velo y, tras una pausa, la bajada hasta el valle mientras el velo vuelve a cubrir lo
+ * que aún está cerrado.
  */
-class Camera(initialZone: Int) {
+class Camera(private val map: MountainMap, initialZone: Int, intro: Boolean = false) {
     private val from = FloatArray(4)
     private val to = FloatArray(4)
     private val cur = FloatArray(4)
     private var progress = 1f
     private var zone = initialZone
+    private var hold = 0f
+    private var duration = ZOOM_SECONDS
+    /** Segundos desde que empezó la llegada; < 0 si no hay llegada en curso. */
+    private var introTime = if (intro) 0f else -1f
 
     /** Píxeles por unidad de mapa. */
     var scale = 1f
@@ -23,24 +31,52 @@ class Camera(initialZone: Int) {
         private set
 
     init {
-        MountainMap.cameraRect(initialZone).copyInto(cur)
+        (if (intro) map.fullView() else map.cameraRect(initialZone)).copyInto(cur)
         cur.copyInto(from)
-        cur.copyInto(to)
+        if (intro) {
+            map.cameraRect(initialZone).copyInto(to)
+            progress = 0f
+            hold = INTRO_HOLD_SECONDS
+            duration = INTRO_SECONDS
+        } else {
+            cur.copyInto(to)
+        }
     }
 
     val animating: Boolean get() = progress < 1f
+
+    /** Destello blanco de la llegada a una estación (de 1 a 0). */
+    val flash: Float get() = if (introTime < 0f) 0f else (1f - introTime / FLASH_SECONDS).coerceIn(0f, 1f)
+
+    /** Durante la llegada, cuánto se ve la montaña sin velo (1 → 0 mientras baja la cámara). */
+    val reveal: Float get() = when {
+        introTime < 0f -> 0f
+        hold > 0f -> 1f
+        else -> 1f - easeInOut(progress)
+    }
 
     fun target(newZone: Int) {
         if (newZone == zone) return
         zone = newZone
         cur.copyInto(from)
-        MountainMap.cameraRect(newZone).copyInto(to)
+        map.cameraRect(newZone).copyInto(to)
         progress = 0f
+        hold = 0f
+        duration = ZOOM_SECONDS
+        introTime = -1f
     }
 
     fun update(dt: Float) {
-        if (progress >= 1f) return
-        progress = min(1f, progress + dt / ZOOM_SECONDS)
+        if (introTime >= 0f) introTime += dt
+        if (progress >= 1f) {
+            introTime = -1f
+            return
+        }
+        if (hold > 0f) {
+            hold -= dt
+            return
+        }
+        progress = min(1f, progress + dt / duration)
         val e = easeInOut(progress)
         for (i in 0..3) cur[i] = from[i] + (to[i] - from[i]) * e
     }
@@ -65,5 +101,9 @@ class Camera(initialZone: Int) {
 
     companion object {
         const val ZOOM_SECONDS = 1.6f
+        /** Llegada a una estación: la montaña entera durante un momento y luego la bajada al valle. */
+        const val INTRO_HOLD_SECONDS = 1.4f
+        const val INTRO_SECONDS = 2.6f
+        const val FLASH_SECONDS = 0.8f
     }
 }
