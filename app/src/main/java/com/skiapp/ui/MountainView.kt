@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import com.skiapp.render.SkierSim
 /**
  * La montaña: Canvas redibujado en cada frame (withFrameNanos). La simulación de puntos avanza
  * en el bucle de frames; Compose solo se recompone cuando cambia el estado del juego.
+ * [sim] puede crearse fuera para que otras piezas (la ficha de un remonte) lean su cola.
  */
 @Composable
 fun MountainView(
@@ -61,10 +63,10 @@ fun MountainView(
     onSelect: (Selection) -> Unit,
     modifier: Modifier = Modifier,
     prewarmSeconds: Float = 150f,
+    sim: SkierSim = remember { SkierSim() },
 ) {
     val density = LocalDensity.current.density
     val renderer = remember(density) { MountainRenderer(density) }
-    val sim = remember { SkierSim() }
     val camera = remember { Camera(state.zone) }
     val ui = remember { SceneUi() }
     val floaters = remember { Array(16) { Floater() } }
@@ -204,6 +206,7 @@ fun MountainView(
 private fun rememberSceneIcons(): SceneIcons {
     val ticket = rememberVectorPainter(Icons.Filled.ConfirmationNumber)
     val lock = rememberVectorPainter(Icons.Filled.Lock)
+    val unlock = rememberVectorPainter(Icons.Filled.LockOpen)
     val services = Balance.services.associate { it.id to rememberVectorPainter(ContentNames.serviceIcon(it.id)) }
-    return remember(ticket, lock) { SceneIcons(ticket, lock, services) }
+    return remember(ticket, lock, unlock) { SceneIcons(ticket, lock, unlock, services) }
 }

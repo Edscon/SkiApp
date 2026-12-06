@@ -23,6 +23,8 @@ object Palette {
     val Accent = Color(0xFFFF8A00)
     /** Acento oscurecido para texto sobre fondo claro (contraste suficiente). */
     val AccentText = Color(0xFFB45309)
+    /** Fondo naranja suave (lo que ya se puede pagar). */
+    val AccentSoft = Color(0xFFFFE6C7)
     val Alert = Color(0xFFE53935)
     val Cable = Color(0xFF4A5568)
     val Conveyor = Color(0xFFC9D3DF)

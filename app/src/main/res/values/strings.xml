@@ -74,6 +74,7 @@
     <string name="zone_label">%1$s · %2$s</string>
     <string name="zone_card_title">Abrir %1$s</string>
     <string name="zone_card_desc">Forfait ×%1$s y nuevas ranuras para remontes y pistas.</string>
+    <string name="zone_card_ticket">Forfait %1$s → %2$s</string>
 
     <!-- Mejoras -->
     <string name="upg_tpv">TPV rápido</string>
@@ -118,12 +119,9 @@
     <string name="upgrades_none">Sigue creciendo para desbloquear mejoras.</string>
 
     <!-- HUD -->
-    <string name="unit_per_second">€/s</string>
-    <string name="unit_skiers_min">esq/min</string>
     <string name="hud_income">+%1$s €/s</string>
     <string name="hud_skiers">%1$s esq/min</string>
     <string name="hud_demand_capacity">Demanda %1$s / capacidad %2$s esq/min</string>
-    <string name="hud_occupancy">%1$s</string>
     <string name="hud_reputation_cd">Reputación: %1$s de 5 estrellas</string>
     <string name="hud_money_cd">Dinero: %1$s</string>
     <string name="bottleneck_lifts">Cuello de botella: Remontes</string>
@@ -148,7 +146,7 @@
     <string name="effect_capacity">%1$s → %2$s esq/min</string>
     <string name="effect_capacity_new">Capacidad %1$s esq/min</string>
     <string name="effect_upgrade_to">→ %1$s</string>
-    <string name="buy_quantity">×%1$d</string>
+    <string name="buy_quantity">%1$s ×%2$d</string>
     <string name="action_build">Construir</string>
     <string name="action_upgrade">Mejorar</string>
     <string name="action_open">Abrir</string>
@@ -166,30 +164,34 @@
     <string name="hint_start">Toca la taquilla naranja de la montaña para vender forfaits. Con %1$s contratarás a tu primer taquillero.</string>
     <string name="hint_grow">Cada taquillero trae esquiadores sin que toques nada. Sigue creciendo: aparecerán nuevas formas de atraer gente.</string>
     <string name="tab_new">Nuevo</string>
-    <string name="slope_title">%1$s · %2$s</string>
     <string name="not_built">Sin construir</string>
     <string name="closed">Cerrada</string>
 
     <!-- Fichas de detalle -->
-    <string name="detail_ticket_title">Taquilla</string>
-    <string name="detail_ticket_desc">Toca la taquilla de la montaña para vender forfaits.</string>
-    <string name="detail_ticket_price">Precio del forfait</string>
-    <string name="detail_click_value">Cada toque</string>
     <string name="detail_taps">Forfaits vendidos a mano</string>
     <string name="detail_capacity">Capacidad</string>
     <string name="detail_queue">En cola</string>
-    <string name="detail_type">Tipo</string>
-    <string name="detail_difficulty">Dificultad</string>
-    <string name="detail_level">Nivel</string>
     <string name="detail_status">Estado</string>
     <string name="detail_saturated">Saturada</string>
     <string name="detail_fluid">Fluida</string>
-    <string name="detail_units">Unidades</string>
     <string name="detail_spend">Gasto por esquiador</string>
-    <string name="detail_zone_title">%1$s</string>
     <string name="detail_zone_cost">Coste</string>
     <string name="detail_zone_ticket">Precio del forfait</string>
     <string name="detail_zone_new">Remontes nuevos</string>
+    <string name="detail_next">Siguiente</string>
+    <string name="detail_change">%1$s → %2$s</string>
+    <string name="detail_button">%1$s · %2$s</string>
+    <string name="detail_lift_desc">Sube a los esquiadores. Si no da abasto, se forma cola en la base y la satisfacción baja.</string>
+    <string name="detail_slope_desc">Por aquí bajan los esquiadores. Si se satura, late en rojo y la satisfacción baja.</string>
+    <plurals name="detail_queue_value">
+        <item quantity="one">%1$s esquiador</item>
+        <item quantity="many">%1$s esquiadores</item>
+        <item quantity="other">%1$s esquiadores</item>
+    </plurals>
+    <string name="lift_status_ok">Fluido</string>
+    <string name="lift_status_busy">Saturado: hay cola</string>
+    <string name="skiers_per_min">%1$s esq/min</string>
+    <string name="per_skier">%1$s € por esquiador</string>
     <string name="action_unlock_zone">Abrir zona</string>
     <string name="close">Cerrar</string>
 

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -69,6 +70,7 @@ import com.skiapp.data.MountainMap
 import com.skiapp.data.ServiceDef
 import com.skiapp.data.SlopeSlot
 import com.skiapp.data.UpgradeDef
+import com.skiapp.data.ZoneDef
 import com.skiapp.engine.Availability
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
@@ -312,6 +314,11 @@ private fun GeneratorCard(state: GameState, eco: Economy, def: GeneratorDef, mod
 // ---------------------------------------------------------------------------------- Remontes
 
 private fun LazyListScope.liftItems(state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit) {
+    // La zona siguiente encabeza la lista de remontes en cuanto se acerca su precio.
+    val next = GameEngine.nextZone(state)
+    if (next != null && state.isRevealed(Unlocks.zoneKey(next.zone))) {
+        item(key = "zone") { ZoneCard(state, eco, next, actions, onBought) }
+    }
     val slots = MountainMap.lifts.filter { it.zone <= state.zone + 1 }
     items(slots, key = { it.id }) { slot -> LiftCard(state, eco, slot, actions, onBought) }
 }
@@ -358,6 +365,29 @@ private fun LiftCard(state: GameState, eco: Economy, slot: LiftSlot, actions: Ga
         affordable = q.affordable,
         locked = availability != Availability.OK,
         onBuy = { if (actions.buyLift(slot.id)) onBought() },
+    )
+}
+
+@Composable
+private fun ZoneCard(state: GameState, eco: Economy, next: ZoneDef, actions: GameActions, onBought: () -> Unit) {
+    val current = Balance.zone(state.zone)
+    OfferCard(
+        icon = Icons.Filled.Landscape,
+        tint = Palette.Blue,
+        title = stringResource(R.string.zone_card_title, stringResource(ContentNames.zone(next.zone))),
+        badge = null,
+        effect = stringResource(R.string.zone_card_desc, Fmt.compact(next.ticketMult / current.ticketMult)),
+        note = stringResource(
+            R.string.zone_card_ticket,
+            Fmt.money(eco.ticketPrice),
+            Fmt.money(eco.ticketPrice / current.ticketMult * next.ticketMult),
+        ),
+        action = stringResource(R.string.action_unlock_zone),
+        cost = next.unlockCost,
+        quantity = 1,
+        money = state.money,
+        affordable = state.money >= next.unlockCost,
+        onBuy = { if (actions.unlockZone()) onBought() },
     )
 }
 

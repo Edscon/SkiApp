@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -11,13 +14,18 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.skiapp.R
+import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
+import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Unlocks
+import com.skiapp.render.Selection
 import com.skiapp.ui.theme.SkiTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -71,9 +79,11 @@ class GameScreenTest {
 
     private fun revealed(s: GameState) = Unlocks.update(s, Economy.of(s))
 
-    private fun show(game: FakeGame, tab: ShopTab = ShopTab.FLOW) {
+    private fun show(game: FakeGame, tab: ShopTab = ShopTab.FLOW, selection: Selection? = null) {
         compose.setContent {
-            SkiTheme { GameScreen(game.state, Economy.of(game.state), game, initialTab = tab) }
+            SkiTheme {
+                GameScreen(game.state, Economy.of(game.state), game, initialTab = tab, initialSelection = selection)
+            }
         }
     }
 
@@ -83,6 +93,39 @@ class GameScreenTest {
         repeat(40) { compose.mainClock.advanceTimeByFrame() }
         compose.onRoot().captureRoboImage(File(dir, "$name.png").path)
     }
+
+    /** Captura de toda la pantalla, ventanas incluidas (la ficha es un diálogo aparte). */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun sheetShot(name: String, game: FakeGame, selection: Selection, tab: ShopTab = ShopTab.FLOW) {
+        compose.mainClock.autoAdvance = false
+        show(game, tab, selection)
+        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        // Un tick recompone la ficha, que relee la cola de la simulación ya precalentada.
+        game.tick(0.1)
+        repeat(20) { compose.mainClock.advanceTimeByFrame() }
+        captureScreenRoboImage(File(dir, "$name.png").path)
+    }
+
+    /** 9 taquilleros y un cartel (27 esq/min) frente a la cinta (10 esq/min): faltan remontes. */
+    private fun liftBottleneck(money: Double = 150.0) = revealed(
+        GameEngine.newGame().copy(
+            money = money, totalEarned = 900.0, taps = 120,
+            generators = mapOf("taquillero" to 9, "cartel" to 1),
+        ),
+    )
+
+    /** Final de la zona 1: la Zona media ya está a tiro. */
+    private fun zoneReady() = revealed(
+        GameEngine.newGame().copy(
+            money = 64_000.0, totalEarned = 150_000.0, taps = 700, reputation = 4.4,
+            generators = mapOf("taquillero" to 20, "cartel" to 10),
+            lifts = mapOf("debutantes" to 4, "prado" to 4),
+            slopes = mapOf("conejo" to 6, "ardilla" to 5, "prado" to 5, "mirador" to 4),
+            services = mapOf("cafeteria" to 10, "alquiler" to 2),
+        ),
+    )
+
+    private fun tabNode(tab: ShopTab) = compose.onNode(hasText(context.getString(tab.label)) and isSelectable())
 
     @OptIn(ExperimentalTestApi::class)
     @Test
@@ -109,7 +152,71 @@ class GameScreenTest {
     }
 
     @Test
+    fun `el aviso de cuello de botella lleva a la pestana que lo arregla`() {
+        val game = FakeGame(liftBottleneck())
+        assertEquals(Bottleneck.LIFTS, Economy.of(game.state).bottleneck)
+        show(game)
+
+        compose.onNodeWithText(context.getString(R.string.bottleneck_lifts)).performClick()
+        tabNode(ShopTab.LIFTS).assertIsSelected()
+
+        // Mejorar la cinta a telesquí: ahora sobra remonte y faltan pistas.
+        compose.onNodeWithText(context.getString(R.string.action_upgrade)).performClick()
+        assertEquals(2, game.state.liftLevel("debutantes"))
+        assertEquals(Bottleneck.SLOPES, Economy.of(game.state).bottleneck)
+        compose.onNodeWithText(context.getString(R.string.bottleneck_lifts)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.bottleneck_slopes)).performClick()
+        tabNode(ShopTab.SLOPES).assertIsSelected()
+    }
+
+    @Test
+    fun `la ficha de un remonte lo mejora`() {
+        val game = FakeGame(liftBottleneck())
+        val cost = GameEngine.quoteLift(game.state, "debutantes").cost
+        show(game, selection = Selection.Lift("debutantes"))
+
+        compose.onNodeWithText(context.getString(R.string.lift_status_busy)).assertExists()
+        val upgrade = context.getString(R.string.detail_button, context.getString(R.string.action_upgrade), Fmt.money(cost))
+        compose.onNodeWithText(upgrade).performClick()
+        assertEquals(2, game.state.liftLevel("debutantes"))
+        assertEquals(150.0 - cost, game.state.money, 1e-9)
+        // La ficha sigue abierta y ya enseña el remonte nuevo.
+        compose.onNodeWithText(context.getString(R.string.lift_status_ok)).assertExists()
+    }
+
+    @Test
+    fun `la tarjeta de zona abre la Zona media`() {
+        val game = FakeGame(zoneReady())
+        show(game, ShopTab.LIFTS)
+        compose.onNodeWithText(context.getString(R.string.zone_card_title, context.getString(R.string.zone_2))).assertExists()
+        compose.onNodeWithText(context.getString(R.string.action_unlock_zone)).performClick()
+        assertEquals(2, game.state.zone)
+        assertEquals(64_000.0 - 60_000.0, game.state.money, 1e-6)
+        // La tarjeta de la Cumbre no aparece hasta acercarse a su precio.
+        compose.onNodeWithText(context.getString(R.string.zone_card_title, context.getString(R.string.zone_2))).assertDoesNotExist()
+    }
+
+    @Test
     fun capturaInicio() = shot("pantalla_01_inicio", FakeGame(GameEngine.newGame()))
+
+    @Test
+    fun capturaCuelloDeBotella() = shot("pantalla_05_cuello_botella", FakeGame(liftBottleneck(money = 85.0)))
+
+    @Test
+    fun capturaFichaRemonte() = sheetShot("pantalla_06_ficha_remonte", FakeGame(liftBottleneck()), Selection.Lift("debutantes"))
+
+    @Test
+    fun capturaZona() = shot("pantalla_07_zona", FakeGame(zoneReady()), ShopTab.LIFTS)
+
+    @Test
+    fun capturaFichaZona() = sheetShot("pantalla_08_ficha_zona", FakeGame(zoneReady()), Selection.Zone(2))
+
+    @Test
+    fun capturaFichaPista() = sheetShot(
+        "pantalla_09_ficha_pista",
+        FakeGame(revealed(liftBottleneck().copy(lifts = mapOf("debutantes" to 2)))),
+        Selection.Slope("conejo"),
+    )
 
     @OptIn(ExperimentalTestApi::class)
     @Test

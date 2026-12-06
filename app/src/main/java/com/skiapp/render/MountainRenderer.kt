@@ -27,7 +27,6 @@ import com.skiapp.engine.Economy
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Lifts
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -54,7 +53,7 @@ class SceneUi {
 }
 
 /** Iconos vectoriales de los edificios. */
-class SceneIcons(val ticket: Painter, val lock: Painter, val services: Map<String, Painter>)
+class SceneIcons(val ticket: Painter, val lock: Painter, val unlock: Painter, val services: Map<String, Painter>)
 
 /** Texto flotante «+5 €» (pool fijo, se reutiliza). */
 class Floater {
@@ -288,10 +287,16 @@ class MountainRenderer(private val density: Float) {
             val left = cx - w / 2f
             val top = cy - h / 2f
             if (top + h > 0f && top < size.height) {
-                drawRoundRect(Palette.Snow.copy(alpha = 0.92f), Offset(left, top), Size(w, h), CornerRadius(h / 2f))
-                drawRoundRect(Palette.Dashed, Offset(left, top), Size(w, h), CornerRadius(h / 2f), style = stroke(dp(1f)))
+                // Si ya se puede pagar, el cartel invita a tocarlo: candado abierto y borde naranja.
+                val ready = s.money >= Balance.zone(s.zone + 1).unlockCost
+                val fill = if (ready) Palette.AccentSoft else Palette.Snow.copy(alpha = 0.92f)
+                val edge = if (ready) Palette.Accent else Palette.Dashed
+                drawRoundRect(fill, Offset(left, top), Size(w, h), CornerRadius(h / 2f))
+                drawRoundRect(edge, Offset(left, top), Size(w, h), CornerRadius(h / 2f), style = stroke(dp(if (ready) 2f else 1f)))
                 translate(left + padH, cy - icon / 2f) {
-                    with(icons.lock) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(Palette.Muted)) }
+                    val painter = if (ready) icons.unlock else icons.lock
+                    val tint = if (ready) Palette.AccentText else Palette.Muted
+                    with(painter) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(tint)) }
                 }
                 drawText(lay, topLeft = Offset(left + padH + icon + dp(6f), cy - lay.size.height / 2f))
                 zoneRect[0] = left; zoneRect[1] = top; zoneRect[2] = left + w; zoneRect[3] = top + h
