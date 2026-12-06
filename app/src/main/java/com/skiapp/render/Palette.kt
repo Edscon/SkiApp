@@ -1,0 +1,38 @@
+package com.skiapp.render
+
+import androidx.compose.ui.graphics.Color
+import com.skiapp.data.Difficulty
+
+/** Paleta plana del juego. */
+object Palette {
+    val Sky = Color(0xFFEAF2FB)
+    val Snow = Color(0xFFFFFFFF)
+    val Shadow = Color(0xFFD9E3EE)
+    val BackMountain = Color(0xFFDCE6F1)
+    val Plaza = Color(0xFFF2F5F9)
+    val PlazaEdge = Color(0xFFE1E7EF)
+    /** Puntos y texto. */
+    val Ink = Color(0xFF1F2A44)
+    val Muted = Color(0xFF66748A)
+    val Green = Color(0xFF2E9E5B)
+    val Blue = Color(0xFF2F6FDB)
+    val Red = Color(0xFFD64545)
+    val Black = Color(0xFF1F1F1F)
+    /** Botones y dinero. */
+    val Accent = Color(0xFFFF8A00)
+    /** Acento oscurecido para texto sobre fondo claro (contraste suficiente). */
+    val AccentText = Color(0xFFB45309)
+    val Alert = Color(0xFFE53935)
+    val Cable = Color(0xFF4A5568)
+    val Conveyor = Color(0xFFC9D3DF)
+    val Dashed = Color(0xFFAFBCCC)
+    val DashedFaint = Color(0xFFC9D3DF)
+    val Building = Color(0xFF5B6B82)
+
+    fun difficulty(d: Difficulty): Color = when (d) {
+        Difficulty.GREEN -> Green
+        Difficulty.BLUE -> Blue
+        Difficulty.RED -> Red
+        Difficulty.BLACK -> Black
+    }
+}

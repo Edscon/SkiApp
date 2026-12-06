@@ -42,6 +42,23 @@ object Fmt {
 
     fun money(value: Double): String = compact(value) + " €"
 
+    /**
+     * Cantidades redondas (la escala de los puntos): 1 · 1.000 · 20.000 · 500.000 · 1 M · 1,5 M.
+     * Por debajo del millón se escriben enteras con punto de millares; después, compactas y sin «,0».
+     */
+    fun whole(value: Double): String {
+        if (value.isNaN() || value.isInfinite()) return compact(value)
+        val v = abs(value)
+        if (v >= 1e6) return compact(value).replace(",0 ", " ")
+        val digits = v.roundToLong().toString()
+        val grouped = StringBuilder()
+        for ((i, c) in digits.withIndex()) {
+            if (i > 0 && (digits.length - i) % 3 == 0) grouped.append('.')
+            grouped.append(c)
+        }
+        return (if (value < 0) "-" else "") + grouped
+    }
+
     fun perSecond(value: Double): String = compact(value) + " €/s"
 
     fun skiersPerMin(value: Double): String = compact(value) + " esq/min"

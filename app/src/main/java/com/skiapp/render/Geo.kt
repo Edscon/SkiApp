@@ -1,0 +1,87 @@
+package com.skiapp.render
+
+import com.skiapp.data.LiftSlot
+import com.skiapp.data.MountainMap
+import com.skiapp.data.SlopeSlot
+import kotlin.math.sqrt
+
+/** Geometría precalculada del mapa (en unidades de mapa). */
+object Geo {
+    class LiftGeo(val slot: LiftSlot) {
+        val bx = slot.bottom.x
+        val by = slot.bottom.y
+        val tx = slot.top.x
+        val ty = slot.top.y
+        val length: Float
+        /** Dirección unitaria de abajo arriba. */
+        val dx: Float
+        val dy: Float
+        /** Normal unitaria (para colocar los asientos de una silla). */
+        val nx: Float
+        val ny: Float
+
+        init {
+            val ddx = tx - bx
+            val ddy = ty - by
+            length = sqrt(ddx * ddx + ddy * ddy)
+            dx = ddx / length
+            dy = ddy / length
+            nx = -dy
+            ny = dx
+        }
+
+        fun x(t: Float) = bx + (tx - bx) * t
+        fun y(t: Float) = by + (ty - by) * t
+    }
+
+    class SlopeGeo(val slot: SlopeSlot) {
+        private val x0 = slot.p0.x
+        private val y0 = slot.p0.y
+        private val x1 = slot.c1.x
+        private val y1 = slot.c1.y
+        private val x2 = slot.c2.x
+        private val y2 = slot.c2.y
+        private val x3 = slot.p3.x
+        private val y3 = slot.p3.y
+        val length: Float
+
+        init {
+            var len = 0f
+            var px = x0
+            var py = y0
+            for (i in 1..32) {
+                val t = i / 32f
+                val qx = x(t)
+                val qy = y(t)
+                len += sqrt((qx - px) * (qx - px) + (qy - py) * (qy - py))
+                px = qx
+                py = qy
+            }
+            length = len
+        }
+
+        fun x(t: Float): Float {
+            val u = 1f - t
+            return u * u * u * x0 + 3f * u * u * t * x1 + 3f * u * t * t * x2 + t * t * t * x3
+        }
+
+        fun y(t: Float): Float {
+            val u = 1f - t
+            return u * u * u * y0 + 3f * u * u * t * y1 + 3f * u * t * t * y2 + t * t * t * y3
+        }
+
+        /** Derivada (sin normalizar). */
+        fun dx(t: Float): Float {
+            val u = 1f - t
+            return 3f * u * u * (x1 - x0) + 6f * u * t * (x2 - x1) + 3f * t * t * (x3 - x2)
+        }
+
+        fun dy(t: Float): Float {
+            val u = 1f - t
+            return 3f * u * u * (y1 - y0) + 6f * u * t * (y2 - y1) + 3f * t * t * (y3 - y2)
+        }
+    }
+
+    val lifts: List<LiftGeo> = MountainMap.lifts.map { LiftGeo(it) }
+    val slopes: List<SlopeGeo> = MountainMap.slopes.map { SlopeGeo(it) }
+}

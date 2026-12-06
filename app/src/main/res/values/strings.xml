@@ -1,4 +1,213 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SkiApp</string>
+
+    <!-- Afluencia -->
+    <string name="gen_taquillero">Taquillero</string>
+    <string name="gen_taquillero_desc">Vende forfaits por ti.</string>
+    <string name="gen_cartel">Cartel en la carretera</string>
+    <string name="gen_cartel_desc">Los conductores se animan a probar.</string>
+    <string name="gen_web">Web de reservas</string>
+    <string name="gen_web_desc">Forfaits vendidos por internet.</string>
+    <string name="gen_autobus">Autobús desde la ciudad</string>
+    <string name="gen_autobus_desc">Una línea directa cada mañana.</string>
+    <string name="gen_agencia">Agencia de viajes</string>
+    <string name="gen_agencia_desc">Paquetes de fin de semana.</string>
+    <string name="gen_hotel">Hotel a pie de pista</string>
+    <string name="gen_hotel_desc">Huéspedes que esquían a diario.</string>
+    <string name="gen_tren">Tren de la nieve</string>
+    <string name="gen_tren_desc">Vagones llenos de esquiadores.</string>
+    <string name="gen_aeropuerto">Aeropuerto regional</string>
+    <string name="gen_aeropuerto_desc">Vuelos directos desde toda Europa.</string>
+
+    <!-- Servicios -->
+    <string name="svc_cafeteria">Cafetería</string>
+    <string name="svc_cafeteria_desc">Chocolate caliente entre bajadas.</string>
+    <string name="svc_alquiler">Alquiler de material</string>
+    <string name="svc_alquiler_desc">Esquís, botas y cascos.</string>
+    <string name="svc_escuela">Escuela de esquí</string>
+    <string name="svc_escuela_desc">Clases para todos los niveles.</string>
+    <string name="svc_tienda">Tienda</string>
+    <string name="svc_tienda_desc">Ropa técnica y recuerdos.</string>
+    <string name="svc_restaurante">Restaurante panorámico</string>
+    <string name="svc_restaurante_desc">Comer con vistas a la cumbre.</string>
+    <string name="svc_apres">Après-ski</string>
+    <string name="svc_apres_desc">Música y terraza al acabar el día.</string>
+
+    <!-- Remontes -->
+    <string name="lift_type_cinta">Cinta</string>
+    <string name="lift_type_telesqui">Telesquí</string>
+    <string name="lift_type_telesilla2">Telesilla 2</string>
+    <string name="lift_type_telesilla4">Telesilla 4</string>
+    <string name="lift_type_telesilla6">Telesilla 6 desembragable</string>
+    <string name="lift_type_telecabina">Telecabina</string>
+    <string name="lift_type_extra">Telecabina +%1$d</string>
+    <string name="lift_debutantes">Debutantes</string>
+    <string name="lift_prado">El Prado</string>
+    <string name="lift_collado">El Collado</string>
+    <string name="lift_bosque">El Bosque</string>
+    <string name="lift_cumbre">La Cumbre</string>
+    <string name="lift_glaciar">El Glaciar</string>
+
+    <!-- Pistas -->
+    <string name="slope_conejo">Conejo</string>
+    <string name="slope_ardilla">Ardilla</string>
+    <string name="slope_prado">Prado</string>
+    <string name="slope_mirador">Mirador</string>
+    <string name="slope_pinar">Pinar</string>
+    <string name="slope_collado">Collado</string>
+    <string name="slope_bosque">Bosque</string>
+    <string name="slope_rebeco">Rebeco</string>
+    <string name="slope_cumbre">Cumbre</string>
+    <string name="slope_aguila">Águila</string>
+    <string name="slope_glaciar">Glaciar</string>
+    <string name="slope_diablo">Diablo</string>
+    <string name="difficulty_green">Verde</string>
+    <string name="difficulty_blue">Azul</string>
+    <string name="difficulty_red">Roja</string>
+    <string name="difficulty_black">Negra</string>
+
+    <!-- Zonas -->
+    <string name="zone_1">Debutantes</string>
+    <string name="zone_2">Zona media</string>
+    <string name="zone_3">Cumbre</string>
+    <string name="zone_label">%1$s · %2$s</string>
+    <string name="zone_card_title">Abrir %1$s</string>
+    <string name="zone_card_desc">Forfait ×%1$s y nuevas ranuras para remontes y pistas.</string>
+
+    <!-- Mejoras -->
+    <string name="upg_tpv">TPV rápido</string>
+    <string name="upg_uniformes">Uniformes para taquilleros</string>
+    <string name="upg_engrase">Engrase de cables</string>
+    <string name="upg_pisapistas">Máquina pisapistas</string>
+    <string name="upg_luminosos">Carteles luminosos</string>
+    <string name="upg_forfait_digital">Forfait digital</string>
+    <string name="upg_menu">Menú del día</string>
+    <string name="upg_fidelidad">Tarjeta de fidelidad</string>
+    <string name="upg_web_idiomas">Web en varios idiomas</string>
+    <string name="upg_premium">Material premium</string>
+    <string name="upg_megafonia">Megafonía de colas</string>
+    <string name="upg_canones">Cañones de nieve</string>
+    <string name="upg_vigilancia">Vigilancia nocturna</string>
+    <string name="upg_autobuses_e">Autobuses eléctricos</string>
+    <string name="upg_torniquetes">Torniquetes automáticos</string>
+    <string name="upg_patrulla">Patrulla de pistas</string>
+    <string name="upg_temporada">Forfait de temporada</string>
+    <string name="upg_monitores">Monitores titulados</string>
+    <string name="upg_paquetes">Paquetes con hotel</string>
+    <string name="upg_app">App de la estación</string>
+    <string name="upg_escaparate">Escaparate en la plaza</string>
+    <string name="upg_spa">Spa del hotel</string>
+    <string name="upg_marca">Marca de lujo</string>
+    <string name="upg_tren_directo">Tren directo</string>
+    <string name="upg_terraza">Terraza al sol</string>
+    <string name="upg_vuelos">Vuelos chárter</string>
+    <string name="upg_dj">DJ en la terraza</string>
+    <string name="eff_click_mult">Cada toque vale ×%1$s</string>
+    <string name="eff_click_share">Cada toque suma un %1$s más de los ingresos/s</string>
+    <string name="eff_demand">Afluencia +%1$s</string>
+    <string name="eff_generator">%1$s: producción ×%2$s</string>
+    <string name="eff_service">%1$s: gasto ×%2$s</string>
+    <string name="eff_lift_cap">Capacidad de remontes +%1$s</string>
+    <string name="eff_slope_cap">Capacidad de pistas +%1$s</string>
+    <string name="eff_ticket">Precio del forfait ×%1$s</string>
+    <string name="eff_sat_floor">La satisfacción nunca baja del %1$s</string>
+    <string name="eff_queue">Los esquiadores toleran un %1$s más de saturación</string>
+    <string name="eff_offline">Progreso offline: +%1$s h de máximo</string>
+    <string name="upgrades_bought">Mejoras compradas: %1$d de %2$d</string>
+    <string name="upgrades_none">Sigue creciendo para desbloquear mejoras.</string>
+
+    <!-- HUD -->
+    <string name="unit_per_second">€/s</string>
+    <string name="unit_skiers_min">esq/min</string>
+    <string name="hud_income">+%1$s €/s</string>
+    <string name="hud_skiers">%1$s esq/min</string>
+    <string name="hud_demand_capacity">Demanda %1$s / capacidad %2$s esq/min</string>
+    <string name="hud_occupancy">%1$s</string>
+    <string name="hud_reputation_cd">Reputación: %1$s de 5 estrellas</string>
+    <string name="hud_money_cd">Dinero: %1$s</string>
+    <string name="bottleneck_lifts">Cuello de botella: Remontes</string>
+    <string name="bottleneck_slopes">Cuello de botella: Pistas</string>
+    <string name="settings">Ajustes</string>
+
+    <!-- Panel de compras -->
+    <string name="tab_flow">Afluencia</string>
+    <string name="tab_lifts">Remontes</string>
+    <string name="tab_slopes">Pistas</string>
+    <string name="tab_services">Servicios</string>
+    <string name="tab_upgrades">Mejoras</string>
+    <string name="buy_x1">×1</string>
+    <string name="buy_x10">×10</string>
+    <string name="buy_max">Máx</string>
+    <string name="panel_expand">Mostrar el panel de compras</string>
+    <string name="panel_collapse">Ocultar el panel de compras</string>
+    <string name="card_count">×%1$d</string>
+    <string name="card_level">Nv. %1$d</string>
+    <string name="effect_skiers">+%1$s esq/min</string>
+    <string name="effect_spend">+%1$s € por esquiador</string>
+    <string name="effect_capacity">%1$s → %2$s esq/min</string>
+    <string name="effect_capacity_new">Capacidad %1$s esq/min</string>
+    <string name="effect_upgrade_to">→ %1$s</string>
+    <string name="buy_quantity">×%1$d</string>
+    <string name="action_build">Construir</string>
+    <string name="action_upgrade">Mejorar</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_buy">Comprar</string>
+    <string name="requires_zone">Requiere abrir %1$s</string>
+    <string name="requires_lift">Requiere el remonte %1$s</string>
+    <string name="includes_slope">Incluye la pista %1$s</string>
+    <string name="lift_title">%1$s · %2$s</string>
+    <string name="slope_title">%1$s · %2$s</string>
+    <string name="not_built">Sin construir</string>
+    <string name="closed">Cerrada</string>
+
+    <!-- Fichas de detalle -->
+    <string name="detail_ticket_title">Taquilla</string>
+    <string name="detail_ticket_desc">Toca la taquilla de la montaña para vender forfaits.</string>
+    <string name="detail_ticket_price">Precio del forfait</string>
+    <string name="detail_click_value">Cada toque</string>
+    <string name="detail_taps">Forfaits vendidos a mano</string>
+    <string name="detail_capacity">Capacidad</string>
+    <string name="detail_queue">En cola</string>
+    <string name="detail_type">Tipo</string>
+    <string name="detail_difficulty">Dificultad</string>
+    <string name="detail_level">Nivel</string>
+    <string name="detail_status">Estado</string>
+    <string name="detail_saturated">Saturada</string>
+    <string name="detail_fluid">Fluida</string>
+    <string name="detail_units">Unidades</string>
+    <string name="detail_spend">Gasto por esquiador</string>
+    <string name="detail_zone_title">%1$s</string>
+    <string name="detail_zone_cost">Coste</string>
+    <string name="detail_zone_ticket">Precio del forfait</string>
+    <string name="detail_zone_new">Remontes nuevos</string>
+    <string name="action_unlock_zone">Abrir zona</string>
+    <string name="close">Cerrar</string>
+
+    <!-- Progreso offline -->
+    <string name="offline_title">Mientras no estabas…</string>
+    <string name="offline_body">Han pasado %1$s. Tu estación ha ganado %2$s y ha recibido %3$s esquiadores.</string>
+    <string name="offline_capped">Se cuentan como máximo %1$s.</string>
+    <string name="offline_ok">¡Genial!</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_vibration">Vibración al tocar</string>
+    <string name="settings_reset">Reiniciar partida</string>
+    <string name="settings_stats">Esquiadores atendidos: %1$s\nTiempo de juego: %2$s</string>
+    <string name="settings_version">Versión %1$s</string>
+    <string name="reset_title">¿Reiniciar la partida?</string>
+    <string name="reset_body">Perderás todo el progreso. No se puede deshacer.</string>
+    <string name="reset_confirm">Reiniciar</string>
+    <string name="cancel">Cancelar</string>
+
+    <!-- Montaña -->
+    <plurals name="legend_dot">
+        <item quantity="one">= %1$s esquiador</item>
+        <item quantity="many">= %1$s esquiadores</item>
+        <item quantity="other">= %1$s esquiadores</item>
+    </plurals>
+    <string name="a11y_mountain">Estación de esquí. Toca la taquilla para vender forfaits.</string>
+    <string name="a11y_sell">Vender forfait</string>
+    <string name="floating_income">+%1$s</string>
 </resources>

@@ -37,6 +37,19 @@ class FmtTest {
     }
 
     @Test
+    fun `cantidades redondas`() {
+        assertEquals("1", Fmt.whole(1.0))
+        assertEquals("500", Fmt.whole(500.0))
+        assertEquals("1.000", Fmt.whole(1_000.0))
+        assertEquals("20.000", Fmt.whole(20_000.0))
+        assertEquals("500.000", Fmt.whole(500_000.0))
+        assertEquals("1 M", Fmt.whole(1e6))
+        assertEquals("20 M", Fmt.whole(2e7))
+        assertEquals("1,5 M", Fmt.whole(1.5e6))
+        assertEquals("5 B", Fmt.whole(5e9))
+    }
+
+    @Test
     fun `unidades y duraciones`() {
         assertEquals("1,2 K €", Fmt.money(1_200.0))
         assertEquals("82 %", Fmt.percent(0.82))

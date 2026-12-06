@@ -52,12 +52,14 @@ android {
 // Android: solo se compilan y ejecutan con `./gradlew test -PuiTests`. Las capturas van a app/screenshots/.
 val uiTests = providers.gradleProperty("uiTests").isPresent
 if (uiTests) {
-    android.sourceSets.getByName("test").java.srcDir("src/uiTest/java")
+    // Con el Kotlin integrado de AGP 9, los .kt de un directorio extra se registran en `kotlin`.
+    android.sourceSets.getByName("test").kotlin.srcDir("src/uiTest/java")
 }
 
 tasks.withType<Test>().configureEach {
     systemProperty("skiapp.screenshotDir", layout.projectDirectory.dir("screenshots").asFile.absolutePath)
     systemProperty("robolectric.graphicsMode", "NATIVE")
+    systemProperty("roborazzi.test.record", "true")
     maxHeapSize = "3g"
     testLogging {
         events("failed")
