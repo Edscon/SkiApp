@@ -39,6 +39,8 @@ android {
 
     buildFeatures {
         compose = true
+        // Para enseñar la versión en Ajustes.
+        buildConfig = true
     }
 
     testOptions {
@@ -85,6 +87,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     if (uiTests) {
         testImplementation(platform(libs.androidx.compose.bom))
         testImplementation(libs.androidx.compose.ui.test.junit4)

@@ -168,7 +168,6 @@
     <string name="closed">Cerrada</string>
 
     <!-- Fichas de detalle -->
-    <string name="detail_taps">Forfaits vendidos a mano</string>
     <string name="detail_capacity">Capacidad</string>
     <string name="detail_queue">En cola</string>
     <string name="detail_status">Estado</string>
@@ -197,15 +196,23 @@
 
     <!-- Progreso offline -->
     <string name="offline_title">Mientras no estabas…</string>
-    <string name="offline_body">Han pasado %1$s. Tu estación ha ganado %2$s y ha recibido %3$s esquiadores.</string>
-    <string name="offline_capped">Se cuentan como máximo %1$s.</string>
+    <plurals name="offline_skiers">
+        <item quantity="one">En %1$s ha venido %2$s esquiador.</item>
+        <item quantity="many">En %1$s han venido %2$s esquiadores.</item>
+        <item quantity="other">En %1$s han venido %2$s esquiadores.</item>
+    </plurals>
+    <string name="offline_capped">Solo se cuentan %1$s fuera; algunas mejoras amplían el tope.</string>
     <string name="offline_ok">¡Genial!</string>
 
     <!-- Ajustes -->
     <string name="settings_title">Ajustes</string>
     <string name="settings_vibration">Vibración al tocar</string>
     <string name="settings_reset">Reiniciar partida</string>
-    <string name="settings_stats">Esquiadores atendidos: %1$s\nTiempo de juego: %2$s</string>
+    <string name="settings_stats">Estadísticas</string>
+    <string name="stats_skiers">Esquiadores atendidos</string>
+    <string name="stats_earned">Ganado en total</string>
+    <string name="stats_time">Tiempo de juego</string>
+    <string name="stats_taps">Forfaits vendidos a mano</string>
     <string name="settings_version">Versión %1$s</string>
     <string name="reset_title">¿Reiniciar la partida?</string>
     <string name="reset_body">Perderás todo el progreso. No se puede deshacer.</string>

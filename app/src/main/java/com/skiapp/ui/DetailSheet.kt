@@ -275,8 +275,9 @@ private fun Description(text: String) {
     )
 }
 
+/** Fila «etiqueta … valor» con separador; también la usan los ajustes. */
 @Composable
-private fun InfoRow(label: String, value: String, valueColor: Color = Palette.Ink) {
+internal fun InfoRow(label: String, value: String, valueColor: Color = Palette.Ink) {
     Column {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 40.dp),

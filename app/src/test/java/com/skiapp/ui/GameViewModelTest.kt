@@ -1,0 +1,148 @@
+package com.skiapp.ui
+
+import com.skiapp.data.SaveStore
+import com.skiapp.engine.BuyMode
+import com.skiapp.engine.Economy
+import com.skiapp.engine.GameEngine
+import com.skiapp.engine.GameState
+import com.skiapp.engine.Unlocks
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * Ciclo de vida de la partida en el ViewModel, con relojes y guardado de prueba: cargar, jugar,
+ * autoguardar, cerrar, volver horas después y reiniciar.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class GameViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+
+    /** Reloj de pared (ms) que el test mueve a mano. */
+    private var now = 1_700_000_000_000L
+
+    private class MemoryStore(var saved: GameState? = null) : SaveStore {
+        var writes = 0
+        override suspend fun load() = saved
+        override fun persist(state: GameState) {
+            saved = state
+            writes++
+        }
+    }
+
+    @Before
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun TestScope.newVm(store: SaveStore) =
+        GameViewModel(store, wallClock = { now }, monoClock = { testScheduler.currentTime * 1_000_000L })
+
+    /** Juega [ms] milisegundos con la app abierta: avanzan los dos relojes. */
+    private fun TestScope.play(ms: Long) {
+        now += ms
+        advanceTimeBy(ms)
+        runCurrent()
+    }
+
+    @Test
+    fun `cerrar y volver a abrir conserva la partida y suma lo ganado fuera`() = runTest(dispatcher) {
+        val store = MemoryStore()
+        val first = newVm(store)
+        first.onStart()
+        runCurrent()
+        assertTrue(first.ready.value)
+        repeat(3) { first.tapTicket() }
+        assertTrue(first.buyGenerator("taquillero", BuyMode.ONE))
+        play(20_000)
+        assertTrue("autoguardado cada 15 s", store.writes >= 1)
+        assertTrue(first.state.value.money > 0.0)
+
+        first.onStop()
+        val closed = store.saved!!
+        assertEquals(first.state.value, closed)
+        assertEquals(now, closed.lastSeenEpochMs)
+
+        // Dos horas con la app cerrada; al volver, el proceso es nuevo.
+        now += 2 * 3600_000L
+        val second = newVm(store)
+        second.onStart()
+        runCurrent()
+        val expected = GameEngine.applyOffline(closed, now)
+        val report = second.offline.value
+        assertNotNull(report)
+        assertEquals(7200.0, report!!.elapsedSeconds, 1e-9)
+        assertTrue(report.earned > 0.0)
+        assertEquals(expected.earned, report.earned, 1e-9)
+        // Todo lo demás, idéntico a como se dejó.
+        assertEquals(Unlocks.update(expected.state, Economy.of(expected.state)), second.state.value)
+        second.dismissOffline()
+        assertNull(second.offline.value)
+        second.onStop()
+    }
+
+    @Test
+    fun `una ausencia corta suma sin avisar`() = runTest(dispatcher) {
+        val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(generators = mapOf("taquillero" to 3))))
+        vm.onStart()
+        runCurrent()
+        vm.onStop()
+        val before = vm.state.value.money
+        now += 30_000
+        vm.onStart()
+        runCurrent()
+        assertNull(vm.offline.value)
+        assertTrue(vm.state.value.money > before)
+        vm.onStop()
+    }
+
+    @Test
+    fun `si se para antes de cargar no pisa la partida guardada`() = runTest(dispatcher) {
+        val store = MemoryStore(GameEngine.newGame(now).copy(money = 999.0))
+        val vm = newVm(store)
+        vm.onStart()
+        vm.onStop() // antes de que se haya leído el guardado
+        assertEquals(0, store.writes)
+        runCurrent()
+        assertTrue(vm.ready.value)
+        assertEquals(999.0, vm.state.value.money, 0.0)
+    }
+
+    @Test
+    fun `reiniciar empieza de cero y conserva la vibracion`() = runTest(dispatcher) {
+        val store = MemoryStore(
+            GameEngine.newGame(now).copy(money = 5_000.0, zone = 2, generators = mapOf("taquillero" to 12)),
+        )
+        val vm = newVm(store)
+        vm.onStart()
+        runCurrent()
+        vm.setVibration(false)
+        assertFalse(store.saved!!.vibration)
+
+        vm.resetGame()
+        val s = vm.state.value
+        assertEquals(0.0, s.money, 0.0)
+        assertEquals(1, s.zone)
+        assertTrue(s.generators.isEmpty())
+        assertFalse(s.vibration)
+        assertEquals(1, vm.generation.value)
+        assertEquals(s, store.saved)
+        vm.onStop()
+    }
+}

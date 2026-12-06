@@ -24,7 +24,29 @@ data class OfflineResult(
     val earned: Double,
     val skiers: Double,
     val capped: Boolean,
-)
+    /** Tope aplicado, en segundos. */
+    val capSeconds: Double = 0.0,
+) {
+    /** Resumen para el aviso «Mientras no estabas…», o null si la ausencia no merece aviso. */
+    fun report(): OfflineReport? =
+        if (elapsedSeconds >= Balance.OFFLINE_REPORT_MIN_SECONDS && earned > 0.0) {
+            OfflineReport(elapsedSeconds, earned, skiers, capped, capSeconds)
+        } else null
+}
+
+/** Lo ganado fuera, para enseñarlo al volver. Dos ausencias seguidas sin cerrar el aviso se suman. */
+data class OfflineReport(
+    val elapsedSeconds: Double,
+    val earned: Double,
+    val skiers: Double,
+    val capped: Boolean,
+    val capSeconds: Double,
+) {
+    operator fun plus(o: OfflineReport) = OfflineReport(
+        elapsedSeconds + o.elapsedSeconds, earned + o.earned, skiers + o.skiers,
+        capped || o.capped, maxOf(capSeconds, o.capSeconds),
+    )
+}
 
 /**
  * Motor del juego en Kotlin puro: sin dependencias de Android. Todas las funciones son puras:
@@ -64,7 +86,7 @@ object GameEngine {
         val last = s.lastSeenEpochMs
         val elapsed = if (last <= 0L) 0.0 else (nowMs - last) / 1000.0
         if (elapsed <= 0.0) {
-            return OfflineResult(s.copy(lastSeenEpochMs = nowMs), 0.0, 0.0, 0.0, 0.0, false)
+            return OfflineResult(s.copy(lastSeenEpochMs = nowMs), 0.0, 0.0, 0.0, 0.0, capped = false)
         }
         val eco = Economy.of(s)
         val cap = eco.offlineCapHours * 3600.0
@@ -77,7 +99,7 @@ object GameEngine {
             totalSkiers = s.totalSkiers + skiers,
             lastSeenEpochMs = nowMs,
         )
-        return OfflineResult(next, elapsed, counted, earned, skiers, capped = elapsed > cap)
+        return OfflineResult(next, elapsed, counted, earned, skiers, capped = elapsed > cap, capSeconds = cap)
     }
 
     // ------------------------------------------------------------------ Taquilla

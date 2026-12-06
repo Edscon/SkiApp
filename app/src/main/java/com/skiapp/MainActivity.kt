@@ -13,7 +13,7 @@ import com.skiapp.ui.theme.SkiTheme
 
 class MainActivity : ComponentActivity() {
 
-    private val vm: GameViewModel by viewModels()
+    private val vm: GameViewModel by viewModels { GameViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Fondo siempre claro: iconos oscuros en las barras del sistema.

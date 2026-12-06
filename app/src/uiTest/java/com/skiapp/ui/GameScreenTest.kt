@@ -24,10 +24,13 @@ import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
+import com.skiapp.engine.OfflineReport
 import com.skiapp.engine.Unlocks
 import com.skiapp.render.Selection
 import com.skiapp.ui.theme.SkiTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -47,11 +50,16 @@ class GameScreenTest {
     val compose = createComposeRule()
 
     private val dir = File(System.getProperty("skiapp.screenshotDir") ?: "build/screenshots").apply { mkdirs() }
+
+    private companion object {
+        fun revealedFresh(s: GameState) = Unlocks.update(s, Economy.of(s))
+    }
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
     /** Juego en memoria: aplica las acciones con el motor y desvela lo que toque, como el ViewModel. */
-    private class FakeGame(initial: GameState) : GameActions {
+    private class FakeGame(initial: GameState, report: OfflineReport? = null) : GameActions {
         var state by mutableStateOf(initial)
+        var offline by mutableStateOf(report)
 
         override fun tapTicket(): Double {
             val r = GameEngine.tap(state)
@@ -65,6 +73,17 @@ class GameScreenTest {
         override fun buySlope(id: String, mode: BuyMode) = apply(GameEngine.buySlope(state, id, mode))
         override fun buyUpgrade(id: String) = apply(GameEngine.buyUpgrade(state, id))
         override fun unlockZone() = apply(GameEngine.unlockZone(state))
+        override fun setVibration(enabled: Boolean) {
+            state = state.copy(vibration = enabled)
+        }
+
+        override fun resetGame() {
+            state = revealedFresh(GameEngine.reset(state, 0L))
+        }
+
+        override fun dismissOffline() {
+            offline = null
+        }
 
         fun tick(seconds: Double) {
             repeat((seconds / 0.1).toInt()) { state = GameEngine.tick(state, 0.1) }
@@ -77,12 +96,15 @@ class GameScreenTest {
         }
     }
 
-    private fun revealed(s: GameState) = Unlocks.update(s, Economy.of(s))
+    private fun revealed(s: GameState) = revealedFresh(s)
 
     private fun show(game: FakeGame, tab: ShopTab = ShopTab.FLOW, selection: Selection? = null) {
         compose.setContent {
             SkiTheme {
-                GameScreen(game.state, Economy.of(game.state), game, initialTab = tab, initialSelection = selection)
+                GameScreen(
+                    game.state, Economy.of(game.state), game,
+                    initialTab = tab, initialSelection = selection, offline = game.offline,
+                )
             }
         }
     }
@@ -126,6 +148,10 @@ class GameScreenTest {
     )
 
     private fun tabNode(tab: ShopTab) = compose.onNode(hasText(context.getString(tab.label)) and isSelectable())
+
+    /** Dos horas fuera con la estación de [zoneReady] funcionando. */
+    private fun offlineReport(): OfflineReport =
+        GameEngine.applyOffline(zoneReady().copy(lastSeenEpochMs = 1_000L), 1_000L + 2 * 3600_000L).report()!!
 
     @OptIn(ExperimentalTestApi::class)
     @Test
@@ -197,7 +223,57 @@ class GameScreenTest {
     }
 
     @Test
+    fun `el aviso de lo ganado fuera se cierra`() {
+        val game = FakeGame(zoneReady(), offlineReport())
+        show(game)
+        compose.onNodeWithText(context.getString(R.string.offline_title)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.offline_ok)).performClick()
+        assertNull(game.offline)
+        compose.onNodeWithText(context.getString(R.string.offline_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `ajustes cambian la vibracion y reinician solo tras confirmar`() {
+        val game = FakeGame(zoneReady())
+        show(game)
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        compose.onNodeWithText(context.getString(R.string.settings_vibration)).performClick()
+        assertFalse(game.state.vibration)
+
+        compose.onNodeWithText(context.getString(R.string.settings_reset)).performClick()
+        compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
+        assertEquals(64_000.0, game.state.money, 0.0)
+
+        compose.onNodeWithText(context.getString(R.string.settings_reset)).performClick()
+        compose.onNodeWithText(context.getString(R.string.reset_confirm)).performClick()
+        assertEquals(0.0, game.state.money, 0.0)
+        assertTrue(game.state.generators.isEmpty())
+        assertFalse("los ajustes se conservan", game.state.vibration)
+        compose.onNodeWithText(context.getString(R.string.settings_title)).assertDoesNotExist()
+    }
+
+    @Test
     fun capturaInicio() = shot("pantalla_01_inicio", FakeGame(GameEngine.newGame()))
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun capturaOffline() {
+        compose.mainClock.autoAdvance = false
+        show(FakeGame(zoneReady(), offlineReport()))
+        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        captureScreenRoboImage(File(dir, "pantalla_10_offline.png").path)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun capturaAjustes() {
+        compose.mainClock.autoAdvance = false
+        show(FakeGame(zoneReady()))
+        repeat(20) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        repeat(30) { compose.mainClock.advanceTimeByFrame() }
+        captureScreenRoboImage(File(dir, "pantalla_11_ajustes.png").path)
+    }
 
     @Test
     fun capturaCuelloDeBotella() = shot("pantalla_05_cuello_botella", FakeGame(liftBottleneck(money = 85.0)))

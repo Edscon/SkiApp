@@ -19,13 +19,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,16 +46,27 @@ import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameState
+import com.skiapp.engine.OfflineReport
 import com.skiapp.render.Palette
 import com.skiapp.render.Selection
 import com.skiapp.render.SkierSim
 
-/** Pantalla conectada al ViewModel. */
+/** Pantalla conectada al ViewModel. Hasta que se lee la partida guardada solo se ve el cielo. */
 @Composable
 fun GameRoute(vm: GameViewModel) {
+    val ready by vm.ready.collectAsStateWithLifecycle()
+    if (!ready) {
+        Box(Modifier.fillMaxSize().background(Palette.Sky))
+        return
+    }
     val state by vm.state.collectAsStateWithLifecycle()
     val eco by vm.economy.collectAsStateWithLifecycle()
-    GameScreen(state, eco, vm)
+    val offline by vm.offline.collectAsStateWithLifecycle()
+    val generation by vm.generation.collectAsStateWithLifecycle()
+    // Al reiniciar, la pantalla se crea de nuevo: simulación, cámara y pestañas desde cero.
+    key(generation) {
+        GameScreen(state, eco, vm, offline = offline)
+    }
 }
 
 /**
@@ -68,11 +82,13 @@ fun GameScreen(
     prewarmSeconds: Float = 150f,
     initialTab: ShopTab = ShopTab.FLOW,
     initialSelection: Selection? = null,
+    offline: OfflineReport? = null,
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     var expanded by rememberSaveable { mutableStateOf(true) }
     var mode by rememberSaveable { mutableStateOf(BuyMode.ONE) }
     var selection by remember { mutableStateOf(initialSelection) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     val sim = remember { SkierSim() }
     val view = LocalView.current
     val onBought = {
@@ -86,7 +102,11 @@ fun GameScreen(
         // La lista ocupa una altura fija: cambiar de pestaña no mueve la montaña.
         val contentHeight = (maxHeight * 0.38f).coerceIn(200.dp, 340.dp)
         Column(Modifier.fillMaxSize()) {
-            Hud(state, eco, Modifier.statusBarsPadding())
+            Hud(state, eco, Modifier.statusBarsPadding()) {
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings), tint = Palette.Muted)
+                }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 MountainView(
                     state = state,
@@ -128,6 +148,18 @@ fun GameScreen(
     if (shown != null && shown != Selection.TicketOffice) {
         DetailSheet(shown, state, eco, sim, actions, onBought, onDismiss = { selection = null })
     }
+    if (showSettings) {
+        SettingsDialog(
+            state = state,
+            onVibration = actions::setVibration,
+            onReset = {
+                showSettings = false
+                actions.resetGame()
+            },
+            onDismiss = { showSettings = false },
+        )
+    }
+    if (offline != null) OfflineDialog(offline, onDismiss = actions::dismissOffline)
 }
 
 /**

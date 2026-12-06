@@ -2,12 +2,18 @@ package com.skiapp.ui
 
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.skiapp.data.Balance
+import com.skiapp.data.SaveRepository
+import com.skiapp.data.SaveStore
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
+import com.skiapp.engine.OfflineReport
 import com.skiapp.engine.Unlocks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,27 +26,57 @@ import kotlinx.coroutines.launch
 /**
  * Flujo unidireccional: la interfaz llama a acciones, el motor devuelve un estado nuevo y
  * este se publica en [state]. La lógica avanza a tick fijo (10 Hz) mientras la app está visible.
+ *
+ * Ciclo de vida de la partida: se carga al crear el ViewModel; al volver a primer plano se suma
+ * el progreso offline; se guarda cada [Balance.AUTOSAVE_SECONDS] y al pasar a segundo plano.
+ *
+ * @param wallClock hora del reloj en ms (progreso offline: sobrevive a que se cierre el proceso).
+ * @param monoClock reloj monótono en ns (ticks: no salta con los cambios de hora).
  */
-class GameViewModel : ViewModel(), GameActions {
+class GameViewModel(
+    private val store: SaveStore,
+    private val wallClock: () -> Long = System::currentTimeMillis,
+    private val monoClock: () -> Long = SystemClock::elapsedRealtimeNanos,
+) : ViewModel(), GameActions {
 
-    private val _state = MutableStateFlow(GameEngine.newGame(System.currentTimeMillis()))
+    private val _state = MutableStateFlow(GameEngine.newGame(wallClock()))
     val state: StateFlow<GameState> = _state.asStateFlow()
 
     private val _economy = MutableStateFlow(Economy.of(_state.value))
     /** Tasas derivadas del estado actual (se recalculan en cada cambio). */
     val economy: StateFlow<Economy> = _economy.asStateFlow()
 
+    private val _ready = MutableStateFlow(false)
+    /** La partida guardada ya se ha leído (hasta entonces no se dibuja ni se guarda nada). */
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
+
+    private val _offline = MutableStateFlow<OfflineReport?>(null)
+    /** Lo ganado mientras la app estaba cerrada, hasta que se cierra el aviso. */
+    val offline: StateFlow<OfflineReport?> = _offline.asStateFlow()
+
+    private val _generation = MutableStateFlow(0)
+    /** Sube con cada reinicio: la pantalla se recrea entera (simulación y cámara incluidas). */
+    val generation: StateFlow<Int> = _generation.asStateFlow()
+
+    private val loading: Job = viewModelScope.launch {
+        store.load()?.let { publish(Unlocks.update(it, Economy.of(it))) }
+        _ready.value = true
+    }
+
     private var loop: Job? = null
 
-    /** La app pasa a primer plano: arranca el bucle de ticks. */
+    /** La app pasa a primer plano: suma lo ganado fuera y arranca el bucle de ticks. */
     fun onStart() {
         if (loop?.isActive == true) return
         loop = viewModelScope.launch {
-            var last = SystemClock.elapsedRealtimeNanos()
+            loading.join()
+            applyOffline()
+            var last = monoClock()
             var acc = 0.0
+            var sinceSave = 0.0
             while (isActive) {
                 delay(TICK_MS)
-                val now = SystemClock.elapsedRealtimeNanos()
+                val now = monoClock()
                 // Si el hilo principal se atasca, no se recupera más de un segundo de golpe.
                 acc = (acc + (now - last) / 1e9).coerceAtMost(MAX_CATCH_UP_SECONDS)
                 last = now
@@ -49,16 +85,38 @@ class GameViewModel : ViewModel(), GameActions {
                 while (acc >= Balance.TICK_SECONDS) {
                     s = GameEngine.tick(s, Balance.TICK_SECONDS)
                     acc -= Balance.TICK_SECONDS
+                    sinceSave += Balance.TICK_SECONDS
+                }
+                if (sinceSave >= Balance.AUTOSAVE_SECONDS) {
+                    sinceSave = 0.0
+                    s = s.copy(lastSeenEpochMs = wallClock())
+                    store.persist(s)
                 }
                 publish(s)
             }
         }
     }
 
-    /** La app pasa a segundo plano: se detiene el bucle (el tiempo fuera cuenta como offline). */
+    /** La app pasa a segundo plano: se detiene el bucle y se guarda (el tiempo fuera cuenta como offline). */
     fun onStop() {
         loop?.cancel()
         loop = null
+        // Sin la partida cargada no se guarda nada: se machacaría la buena con una nueva.
+        if (!_ready.value) return
+        val s = _state.value.copy(lastSeenEpochMs = wallClock())
+        _state.value = s
+        store.persist(s)
+    }
+
+    private fun applyOffline() {
+        val r = GameEngine.applyOffline(_state.value, wallClock())
+        publish(Unlocks.update(r.state, Economy.of(r.state)))
+        val report = r.report() ?: return
+        _offline.value = _offline.value?.plus(report) ?: report
+    }
+
+    override fun dismissOffline() {
+        _offline.value = null
     }
 
     override fun tapTicket(): Double {
@@ -74,6 +132,20 @@ class GameViewModel : ViewModel(), GameActions {
     override fun buyUpgrade(id: String) = act { GameEngine.buyUpgrade(it, id) }
     override fun unlockZone() = act { GameEngine.unlockZone(it) }
 
+    override fun setVibration(enabled: Boolean) {
+        val s = _state.value.copy(vibration = enabled)
+        publish(s)
+        if (_ready.value) store.persist(s)
+    }
+
+    override fun resetGame() {
+        val fresh = GameEngine.reset(_state.value, wallClock())
+        publish(Unlocks.update(fresh, Economy.of(fresh)))
+        _offline.value = null
+        _generation.value++
+        store.persist(_state.value)
+    }
+
     /** Aplica una acción del motor; si es válida, publica el estado y desvela lo que toque al momento. */
     private inline fun act(action: (GameState) -> GameState?): Boolean {
         val next = action(_state.value) ?: return false
@@ -87,8 +159,15 @@ class GameViewModel : ViewModel(), GameActions {
         _economy.value = eco
     }
 
-    private companion object {
-        const val TICK_MS = 100L
-        const val MAX_CATCH_UP_SECONDS = 1.0
+    companion object {
+        private const val TICK_MS = 100L
+        private const val MAX_CATCH_UP_SECONDS = 1.0
+
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
+                GameViewModel(SaveRepository.get(app))
+            }
+        }
     }
 }

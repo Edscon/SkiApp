@@ -2,6 +2,8 @@ package com.skiapp.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +42,28 @@ class OfflineTest {
         assertEquals(0.0, r.earned, 0.0)
         assertEquals(running.money, r.state.money, 0.0)
         assertEquals(start - 3600_000, r.state.lastSeenEpochMs)
+    }
+
+    @Test
+    fun `solo avisa de ausencias largas en las que se ha ganado algo`() {
+        assertNull(GameEngine.applyOffline(running, start + 30_000).report())
+        val r = GameEngine.applyOffline(running, start + 3_600_000).report()
+        assertNotNull(r)
+        assertEquals(3600.0, r!!.elapsedSeconds, 1e-9)
+        assertEquals(income * 3600.0, r.earned, 1e-9)
+        // Sin afluencia no se gana nada: no hay nada que contar.
+        assertNull(GameEngine.applyOffline(GameEngine.newGame(start), start + 3_600_000).report())
+    }
+
+    @Test
+    fun `dos ausencias sin cerrar el aviso se suman`() {
+        val a = GameEngine.applyOffline(running, start + 600_000).report()!!
+        val b = GameEngine.applyOffline(running, start + 10L * 3600_000).report()!!
+        val sum = a + b
+        assertEquals(a.earned + b.earned, sum.earned, 1e-9)
+        assertEquals(a.elapsedSeconds + b.elapsedSeconds, sum.elapsedSeconds, 1e-9)
+        assertTrue(sum.capped)
+        assertEquals(4 * 3600.0, sum.capSeconds, 1e-9)
     }
 
     @Test

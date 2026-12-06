@@ -1,0 +1,186 @@
+package com.skiapp.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.skiapp.BuildConfig
+import com.skiapp.R
+import com.skiapp.engine.Fmt
+import com.skiapp.engine.GameState
+import com.skiapp.engine.OfflineReport
+import com.skiapp.render.Palette
+import com.skiapp.ui.theme.Tabular
+
+/** «Mientras no estabas…»: lo ganado con la app cerrada, en grande. */
+@Composable
+fun OfflineDialog(report: OfflineReport, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        icon = { Icon(Icons.Filled.NightsStay, contentDescription = null, tint = Palette.Blue) },
+        title = { Text(stringResource(R.string.offline_title), color = Palette.Ink) },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.floating_income, Fmt.money(report.earned)),
+                    style = MaterialTheme.typography.displaySmall.merge(Tabular),
+                    fontWeight = FontWeight.Bold,
+                    color = Palette.AccentText,
+                )
+                Spacer(Modifier.height(12.dp))
+                val skiers = report.skiers
+                Text(
+                    pluralStringResource(
+                        R.plurals.offline_skiers,
+                        skiers.toInt().coerceAtLeast(0),
+                        Fmt.duration(report.elapsedSeconds),
+                        Fmt.whole(skiers),
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Palette.Ink,
+                )
+                if (report.capped) {
+                    Text(
+                        stringResource(R.string.offline_capped, Fmt.duration(report.capSeconds)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Palette.Muted,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent, contentColor = Palette.Ink),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(stringResource(R.string.offline_ok), fontWeight = FontWeight.Bold)
+            }
+        },
+    )
+}
+
+/** Ajustes: vibración, estadísticas, versión y reinicio (con confirmación). */
+@Composable
+fun SettingsDialog(state: GameState, onVibration: (Boolean) -> Unit, onReset: () -> Unit, onDismiss: () -> Unit) {
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        icon = { Icon(Icons.Filled.Settings, contentDescription = null, tint = Palette.Muted) },
+        title = { Text(stringResource(R.string.settings_title), color = Palette.Ink) },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .toggleable(value = state.vibration, role = Role.Switch, onValueChange = onVibration),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        stringResource(R.string.settings_vibration),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Palette.Ink,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = state.vibration,
+                        onCheckedChange = null,
+                        colors = SwitchDefaults.colors(checkedTrackColor = Palette.Blue),
+                    )
+                }
+                Text(
+                    stringResource(R.string.settings_stats),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.Muted,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
+                )
+                InfoRow(stringResource(R.string.stats_skiers), Fmt.whole(state.totalSkiers))
+                InfoRow(stringResource(R.string.stats_earned), Fmt.money(state.totalEarned))
+                InfoRow(stringResource(R.string.stats_time), Fmt.duration(state.playSeconds))
+                InfoRow(stringResource(R.string.stats_taps), Fmt.whole(state.taps.toDouble()))
+                OutlinedButton(
+                    onClick = { confirmReset = true },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Alert),
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Filled.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.settings_reset))
+                }
+                Text(
+                    stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Palette.Muted,
+                    modifier = Modifier.padding(top = 12.dp).align(Alignment.CenterHorizontally),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.close), color = Palette.Blue)
+            }
+        },
+    )
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            containerColor = Color.White,
+            title = { Text(stringResource(R.string.reset_title), color = Palette.Ink) },
+            text = { Text(stringResource(R.string.reset_body), color = Palette.Ink) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmReset = false
+                        onReset()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.reset_confirm), color = Palette.Alert, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.cancel), color = Palette.Blue)
+                }
+            },
+        )
+    }
+}

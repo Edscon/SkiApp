@@ -66,6 +66,8 @@ object Balance {
 
     // --- Progreso offline ---
     const val OFFLINE_CAP_HOURS = 4.0
+    /** Ausencias más cortas se suman en silencio, sin el aviso «Mientras no estabas…». */
+    const val OFFLINE_REPORT_MIN_SECONDS = 60.0
 
     // --- Afluencia (generadores) ---
     const val GENERATOR_GROWTH = 1.15

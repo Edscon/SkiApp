@@ -16,14 +16,10 @@ interface GameActions {
     fun buyUpgrade(id: String): Boolean
     fun unlockZone(): Boolean
 
-    /** Acciones que no hacen nada (vistas previas y capturas). */
-    object None : GameActions {
-        override fun tapTicket() = 0.0
-        override fun buyGenerator(id: String, mode: BuyMode) = false
-        override fun buyService(id: String, mode: BuyMode) = false
-        override fun buyLift(id: String) = false
-        override fun buySlope(id: String, mode: BuyMode) = false
-        override fun buyUpgrade(id: String) = false
-        override fun unlockZone() = false
-    }
+    /** Ajuste: vibrar al tocar y al comprar. */
+    fun setVibration(enabled: Boolean)
+    /** Borra la partida (conserva los ajustes). */
+    fun resetGame()
+    /** Cierra el aviso «Mientras no estabas…». */
+    fun dismissOffline()
 }
