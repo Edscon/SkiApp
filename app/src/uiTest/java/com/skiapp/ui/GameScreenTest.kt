@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -25,6 +28,7 @@ import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
+import com.skiapp.engine.Progress
 import com.skiapp.engine.Unlocks
 import com.skiapp.render.Selection
 import com.skiapp.ui.theme.SkiTheme
@@ -73,6 +77,14 @@ class GameScreenTest {
         override fun buySlope(id: String, mode: BuyMode) = apply(GameEngine.buySlope(state, id, mode))
         override fun buyUpgrade(id: String) = apply(GameEngine.buyUpgrade(state, id))
         override fun unlockZone() = apply(GameEngine.unlockZone(state))
+        override fun closeSeason(): Boolean {
+            val next = GameEngine.closeSeason(state, 0L) ?: return false
+            state = revealedFresh(next)
+            return true
+        }
+
+        override fun buyPerk(id: String) = apply(GameEngine.buyPerk(state, id))
+        override fun dismissNotice() = Unit
         override fun setVibration(enabled: Boolean) {
             state = state.copy(vibration = enabled)
         }
@@ -144,6 +156,24 @@ class GameScreenTest {
             lifts = mapOf("debutantes" to 4, "prado" to 4),
             slopes = mapOf("conejo" to 6, "ardilla" to 5, "prado" to 5, "mirador" to 4),
             services = mapOf("cafeteria" to 10, "alquiler" to 2),
+        ),
+    )
+
+    /** Cumbre abierta en la segunda temporada: ya se puede cerrar y hay Cristales para la tienda. */
+    private fun summit() = revealed(
+        GameEngine.newGame().copy(
+            zone = 3, money = 2.1e9, totalEarned = 3.2e12, taps = 2_400, reputation = 4.5, playSeconds = 5_400.0,
+            generators = mapOf("taquillero" to 100, "cartel" to 100, "web" to 25, "autobus" to 10),
+            lifts = mapOf("debutantes" to 6, "prado" to 5, "collado" to 5, "bosque" to 6, "cumbre" to 4, "glaciar" to 5),
+            slopes = mapOf(
+                "conejo" to 8, "ardilla" to 7, "prado" to 8, "mirador" to 7, "pinar" to 7, "collado" to 6,
+                "bosque" to 7, "rebeco" to 6, "cumbre" to 6, "aguila" to 5, "glaciar" to 6, "diablo" to 5,
+            ),
+            services = mapOf("cafeteria" to 50, "alquiler" to 40, "escuela" to 30, "tienda" to 20, "restaurante" to 10),
+            progress = Progress(
+                seasons = 1, crystals = 13, crystalsEarned = 25, perks = setOf("capital", "plantilla"),
+                records = mapOf("1:2" to 1_494.0, "1:3" to 6_306.0),
+            ),
         ),
     )
 
@@ -273,6 +303,49 @@ class GameScreenTest {
         compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
         repeat(30) { compose.mainClock.advanceTimeByFrame() }
         captureScreenRoboImage(File(dir, "pantalla_11_ajustes.png").path)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun capturaProgreso() {
+        show(FakeGame(summit()))
+        // La hoja necesita que el reloj corra para colocarse y animar su entrada.
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage(File(dir, "pantalla_12_progreso.png").path)
+    }
+
+    @Test
+    fun `cerrar la temporada desde Progreso da Cristales y empieza otra`() {
+        val game = FakeGame(summit())
+        val gained = GameEngine.seasonCrystals(game.state)
+        show(game)
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        compose.onNodeWithText(context.getString(R.string.season_close)).performScrollTo().performClick()
+        val confirm = context.resources.getQuantityString(R.plurals.season_close_confirm, gained.toInt(), Fmt.whole(gained.toDouble()))
+        compose.onNodeWithText(confirm).performClick()
+        compose.waitForIdle()
+        assertEquals(2, game.state.progress.seasons)
+        assertEquals(25 + gained, game.state.progress.crystalsEarned)
+        assertEquals(1, game.state.zone)
+        // «Capital inicial»: la nueva temporada empieza con dinero y la plantilla fija.
+        assertEquals(50_000.0, game.state.money, 0.0)
+        assertEquals(10, game.state.generatorCount("taquillero"))
+    }
+
+    @Test
+    fun `una ventaja se compra con Cristales y queda comprada`() {
+        val game = FakeGame(summit())
+        show(game)
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        // «Remonte renovado» cuesta 20 y solo hay 13: el botón está gris.
+        val price = context.getString(R.string.crystals_cd, "20")
+        compose.onNodeWithContentDescription(price).performScrollTo().assertIsNotEnabled()
+        game.state = game.state.copy(progress = game.state.progress.copy(crystals = 20))
+        compose.onNodeWithContentDescription(price).assertIsEnabled().performClick()
+        assertTrue(game.state.progress.hasPerk("telesilla"))
+        assertEquals(0L, game.state.progress.crystals)
+        compose.onNodeWithContentDescription(price).assertDoesNotExist()
     }
 
     @Test

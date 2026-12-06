@@ -8,13 +8,18 @@ import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.DownhillSkiing
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Luggage
+import androidx.compose.material.icons.filled.Newspaper
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Nightlife
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.filled.Signpost
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Train
@@ -170,6 +175,27 @@ object ContentNames {
         "terraza" -> R.string.upg_terraza
         "vuelos" -> R.string.upg_vuelos
         else -> R.string.upg_dj
+    }
+
+    @StringRes
+    fun perk(id: String): Int = when (id) {
+        "capital" -> R.string.perk_capital
+        "plantilla" -> R.string.perk_plantilla
+        "telesilla" -> R.string.perk_telesilla
+        "vigilantes" -> R.string.perk_vigilantes
+        "ofertas" -> R.string.perk_ofertas
+        "prensa" -> R.string.perk_prensa
+        else -> R.string.perk_zona2
+    }
+
+    fun perkIcon(id: String): ImageVector = when (id) {
+        "capital" -> Icons.Filled.Payments
+        "plantilla" -> Icons.Filled.Person
+        "telesilla" -> SkiIcons.Lift
+        "vigilantes" -> Icons.Filled.NightsStay
+        "ofertas" -> Icons.Filled.Sell
+        "prensa" -> Icons.Filled.Newspaper
+        else -> Icons.Filled.Landscape
     }
 
     val upgradeIcon: ImageVector get() = Icons.Filled.AutoAwesome

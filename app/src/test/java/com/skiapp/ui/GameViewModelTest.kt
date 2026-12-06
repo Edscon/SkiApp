@@ -145,4 +145,43 @@ class GameViewModelTest {
         assertEquals(s, store.saved)
         vm.onStop()
     }
+
+    @Test
+    fun `abrir una zona avisa y apunta el record`() = runTest(dispatcher) {
+        val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(money = 70_000.0, playSeconds = 1_500.0)))
+        vm.onStart()
+        runCurrent()
+        assertTrue(vm.unlockZone())
+        val n = vm.notices.value.single() as Notice.ZoneOpened
+        assertEquals(2, n.zone)
+        assertFalse("la primera vez no hay récord que batir", n.record)
+        assertEquals(1_500.0, vm.state.value.progress.records["1:2"]!!, 1.0)
+        vm.dismissNotice()
+        assertTrue(vm.notices.value.isEmpty())
+        vm.onStop()
+    }
+
+    @Test
+    fun `cerrar la temporada guarda, recrea la pantalla y avisa del bonus`() = runTest(dispatcher) {
+        val summit = GameEngine.newGame(now).copy(zone = 3, totalEarned = 4e13, playSeconds = 9_000.0, money = 1e9)
+        val store = MemoryStore(summit)
+        val vm = newVm(store)
+        vm.onStart()
+        runCurrent()
+        val gained = GameEngine.seasonCrystals(summit)
+        assertTrue(gained > 0)
+        assertTrue(vm.closeSeason())
+        val s = vm.state.value
+        assertEquals(1, s.zone)
+        assertEquals(0.0, s.money, 0.0)
+        assertEquals(gained, s.progress.crystals)
+        assertEquals(1, vm.generation.value)
+        assertEquals(s, store.saved)
+        val n = vm.notices.value.single() as Notice.SeasonStarted
+        assertEquals(2, n.season)
+        assertEquals(GameEngine.crystalBonus(gained), n.bonus, 1e-12)
+        // Sin la última zona no se puede volver a cerrar.
+        assertFalse(vm.closeSeason())
+        vm.onStop()
+    }
 }

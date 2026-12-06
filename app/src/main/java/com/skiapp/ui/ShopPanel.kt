@@ -493,6 +493,7 @@ private fun LazyListScope.upgradeItems(state: GameState, actions: GameActions, o
 
 @Composable
 private fun UpgradeCard(state: GameState, def: UpgradeDef, actions: GameActions, onBought: () -> Unit) {
+    val cost = GameEngine.upgradeCost(state, def)
     OfferCard(
         icon = upgradeIcon(def),
         tint = Palette.AccentText,
@@ -501,10 +502,10 @@ private fun UpgradeCard(state: GameState, def: UpgradeDef, actions: GameActions,
         effect = upgradeEffect(def),
         note = null,
         action = stringResource(R.string.action_buy),
-        cost = def.cost,
+        cost = cost,
         quantity = 1,
         money = state.money,
-        affordable = state.money >= def.cost,
+        affordable = state.money >= cost,
         onBuy = { if (actions.buyUpgrade(def.id)) onBought() },
     )
 }

@@ -16,10 +16,25 @@ interface GameActions {
     fun buyUpgrade(id: String): Boolean
     fun unlockZone(): Boolean
 
+    /** Cierra la temporada a cambio de Cristales (solo con la última zona abierta). */
+    fun closeSeason(): Boolean
+    /** Compra una ventaja de la tienda con Cristales. */
+    fun buyPerk(id: String): Boolean
+
     /** Ajuste: vibrar al tocar y al comprar. */
     fun setVibration(enabled: Boolean)
     /** Borra la partida (conserva los ajustes). */
     fun resetGame()
     /** Cierra el aviso «Mientras no estabas…». */
     fun dismissOffline()
+    /** Quita el aviso breve que se está enseñando sobre la montaña. */
+    fun dismissNotice()
+}
+
+/** Aviso breve que aparece unos segundos sobre la montaña. */
+sealed interface Notice {
+    /** Se ha abierto una zona: en cuánto tiempo de temporada y si mejora el récord anterior. */
+    data class ZoneOpened(val zone: Int, val seconds: Double, val record: Boolean) : Notice
+    /** Empieza la temporada [season] con este bonus de ingresos (0,5 = +50 %). */
+    data class SeasonStarted(val season: Int, val bonus: Double) : Notice
 }

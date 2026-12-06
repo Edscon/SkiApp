@@ -1,0 +1,301 @@
+package com.skiapp.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.skiapp.R
+import com.skiapp.data.Balance
+import com.skiapp.data.PerkDef
+import com.skiapp.engine.Fmt
+import com.skiapp.engine.GameEngine
+import com.skiapp.engine.GameState
+import com.skiapp.engine.Progress
+import com.skiapp.render.Palette
+import com.skiapp.ui.theme.Tabular
+
+/** ¿Hay algo que hacer en la hoja Progreso? (cerrar la temporada o comprar una ventaja). */
+fun progressHasNews(s: GameState): Boolean =
+    GameEngine.canCloseSeason(s) || Balance.perks.any { !s.progress.hasPerk(it.id) && it.cost <= s.progress.crystals }
+
+/**
+ * Hoja «Progreso»: los Cristales y su bonus, cerrar la temporada, la tienda de ventajas y los
+ * récords. Todo lo que se conserva entre temporadas vive aquí.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProgressSheet(state: GameState, actions: GameActions, onBought: () -> Unit, onDismiss: () -> Unit) {
+    var confirmClose by rememberSaveable { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color.White) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+        ) {
+            CrystalHeader(state.progress)
+            SectionTitle(stringResource(R.string.season_title, state.progress.seasons + 1))
+            SeasonSection(state, onClose = { confirmClose = true })
+            SectionTitle(stringResource(R.string.shop_title))
+            Text(stringResource(R.string.shop_desc), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            for (def in Balance.perks) PerkRow(def, state, onBuy = { if (actions.buyPerk(def.id)) onBought() })
+            SectionTitle(stringResource(R.string.records_title))
+            Records(state.progress)
+        }
+    }
+    if (confirmClose) {
+        CloseSeasonDialog(
+            crystals = GameEngine.seasonCrystals(state),
+            onConfirm = {
+                confirmClose = false
+                if (actions.closeSeason()) onBought()
+            },
+            onDismiss = { confirmClose = false },
+        )
+    }
+}
+
+@Composable
+private fun CrystalHeader(p: Progress) {
+    val count = pluralStringResource(R.plurals.crystals, p.crystals.toQuantity(), Fmt.whole(p.crystals.toDouble()))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Palette.Blue.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(SkiIcons.Crystal, contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(30.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Text(count, style = MaterialTheme.typography.headlineSmall.merge(Tabular), fontWeight = FontWeight.Bold, color = Palette.Ink)
+            Text(
+                stringResource(R.string.crystal_bonus, Fmt.percent(GameEngine.crystalBonus(p.crystalsEarned))),
+                style = MaterialTheme.typography.bodyMedium.merge(Tabular),
+                color = Palette.Ink,
+            )
+        }
+    }
+    Text(
+        stringResource(R.string.crystal_bonus_desc, Fmt.percent(Balance.CRYSTAL_BONUS)),
+        style = MaterialTheme.typography.bodySmall,
+        color = Palette.Muted,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Column(Modifier.padding(top = 18.dp, bottom = 6.dp)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Text(
+            text,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = Palette.Ink,
+            modifier = Modifier.padding(top = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun SeasonSection(state: GameState, onClose: () -> Unit) {
+    if (!GameEngine.canCloseSeason(state)) {
+        val last = Balance.zones.size
+        Text(
+            stringResource(R.string.season_locked, stringResource(ContentNames.zone(last))),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Palette.Muted,
+        )
+        return
+    }
+    val crystals = GameEngine.seasonCrystals(state)
+    Text(
+        pluralStringResource(
+            R.plurals.season_close_preview, crystals.toQuantity(),
+            Fmt.whole(crystals.toDouble()), Fmt.percent(GameEngine.crystalBonus(crystals)),
+        ),
+        style = MaterialTheme.typography.bodyLarge.merge(Tabular),
+        fontWeight = FontWeight.SemiBold,
+        color = Palette.Ink,
+    )
+    Text(
+        stringResource(R.string.season_close_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = Palette.Muted,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    Button(
+        onClick = onClose,
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent, contentColor = Palette.Ink),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 52.dp),
+    ) {
+        Icon(Icons.Filled.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.season_close), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Ventaja de la tienda: qué hace y el botón con su precio en Cristales. */
+@Composable
+private fun PerkRow(def: PerkDef, state: GameState, onBuy: () -> Unit) {
+    val p = state.progress
+    val owned = p.hasPerk(def.id)
+    val affordable = !owned && p.crystals >= def.cost
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Blue.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(ContentNames.perkIcon(def.id), contentDescription = null, tint = Palette.Blue, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+            Text(
+                stringResource(ContentNames.perk(def.id)),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = Palette.Ink,
+            )
+            Text(perkEffect(def), style = MaterialTheme.typography.bodySmall, color = Palette.Ink)
+            if (!owned && GameEngine.perkStartsNextSeason(def)) {
+                Text(stringResource(R.string.perk_next_season), style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        if (owned) {
+            Row(Modifier.widthIn(min = 96.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Check, contentDescription = null, tint = Palette.Green, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.perk_owned), style = MaterialTheme.typography.labelLarge, color = Palette.Green)
+            }
+        } else {
+            CrystalButton(def.cost, enabled = affordable, onClick = onBuy)
+        }
+    }
+}
+
+/** Botón naranja «Comprar» con el precio en Cristales debajo; gris si no llega. */
+@Composable
+private fun CrystalButton(cost: Long, enabled: Boolean, onClick: () -> Unit) {
+    val price = Fmt.whole(cost.toDouble())
+    val cd = stringResource(R.string.crystals_cd, price)
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Palette.Accent,
+            contentColor = Palette.Ink,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            disabledContentColor = Palette.Muted,
+        ),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        modifier = Modifier.widthIn(min = 96.dp).heightIn(min = 48.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.action_buy), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            // Se funde con el botón: el lector lee «Comprar, 20 Cristales» en una sola parada.
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clearAndSetSemantics { contentDescription = cd }) {
+                Icon(SkiIcons.Crystal, contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(3.dp))
+                Text(price, style = MaterialTheme.typography.labelLarge.merge(Tabular), fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Records(p: Progress) {
+    val rows = (2..Balance.zones.size).mapNotNull { z ->
+        p.records[Progress.recordKey(p.station, z)]?.let { z to it }
+    }
+    if (rows.isEmpty()) {
+        Text(stringResource(R.string.records_none), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+        return
+    }
+    for ((zone, seconds) in rows) {
+        InfoRow(stringResource(ContentNames.zone(zone)), Fmt.duration(seconds))
+    }
+    Spacer(Modifier.height(4.dp))
+}
+
+@Composable
+private fun CloseSeasonDialog(crystals: Long, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        icon = { Icon(SkiIcons.Crystal, contentDescription = null, tint = Color.Unspecified) },
+        title = { Text(stringResource(R.string.season_close_title), color = Palette.Ink) },
+        text = { Text(stringResource(R.string.season_close_body), color = Palette.Ink) },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent, contentColor = Palette.Ink),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text(
+                    pluralStringResource(R.plurals.season_close_confirm, crystals.toQuantity(), Fmt.whole(crystals.toDouble())),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.season_keep_playing), color = Palette.Blue)
+            }
+        },
+    )
+}
+
+/** Cantidad para elegir el plural (los plurales de Android van con Int). */
+private fun Long.toQuantity(): Int = coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()

@@ -7,26 +7,36 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -35,9 +45,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,11 +59,14 @@ import com.skiapp.R
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
+import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
 import com.skiapp.render.Palette
 import com.skiapp.render.Selection
 import com.skiapp.render.SkierSim
+import com.skiapp.ui.theme.Tabular
+import kotlinx.coroutines.delay
 
 /** Pantalla conectada al ViewModel. Hasta que se lee la partida guardada solo se ve el cielo. */
 @Composable
@@ -62,10 +79,12 @@ fun GameRoute(vm: GameViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
     val eco by vm.economy.collectAsStateWithLifecycle()
     val offline by vm.offline.collectAsStateWithLifecycle()
+    val notices by vm.notices.collectAsStateWithLifecycle()
     val generation by vm.generation.collectAsStateWithLifecycle()
-    // Al reiniciar, la pantalla se crea de nuevo: simulación, cámara y pestañas desde cero.
+    // Al reiniciar o cerrar la temporada, la pantalla se crea de nuevo: simulación, cámara y
+    // pestañas desde cero.
     key(generation) {
-        GameScreen(state, eco, vm, offline = offline)
+        GameScreen(state, eco, vm, offline = offline, notice = notices.firstOrNull())
     }
 }
 
@@ -83,12 +102,14 @@ fun GameScreen(
     initialTab: ShopTab = ShopTab.FLOW,
     initialSelection: Selection? = null,
     offline: OfflineReport? = null,
+    notice: Notice? = null,
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     var expanded by rememberSaveable { mutableStateOf(true) }
     var mode by rememberSaveable { mutableStateOf(BuyMode.ONE) }
     var selection by remember { mutableStateOf(initialSelection) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showProgress by rememberSaveable { mutableStateOf(false) }
     val sim = remember { SkierSim() }
     val view = LocalView.current
     val onBought = {
@@ -103,6 +124,7 @@ fun GameScreen(
         val contentHeight = (maxHeight * 0.38f).coerceIn(200.dp, 340.dp)
         Column(Modifier.fillMaxSize()) {
             Hud(state, eco, Modifier.statusBarsPadding()) {
+                ProgressButton(news = progressHasNews(state), onClick = { showProgress = true })
                 IconButton(onClick = { showSettings = true }) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings), tint = Palette.Muted)
                 }
@@ -125,6 +147,11 @@ fun GameScreen(
                         expanded = true
                     },
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 8.dp),
+                )
+                NoticeBanner(
+                    notice = notice,
+                    onDone = actions::dismissNotice,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp, start = 16.dp, end = 16.dp),
                 )
             }
             ShopPanel(
@@ -159,8 +186,85 @@ fun GameScreen(
             onDismiss = { showSettings = false },
         )
     }
+    if (showProgress) {
+        ProgressSheet(state, actions, onBought, onDismiss = { showProgress = false })
+    }
     if (offline != null) OfflineDialog(offline, onDismiss = actions::dismissOffline)
 }
+
+/** Botón «Progreso» del HUD: el Cristal, con un punto naranja cuando hay algo que hacer. */
+@Composable
+private fun ProgressButton(news: Boolean, onClick: () -> Unit) {
+    val label = stringResource(R.string.progress)
+    val newLabel = stringResource(R.string.progress_new)
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.semantics {
+            contentDescription = label
+            if (news) stateDescription = newLabel
+        },
+    ) {
+        Box {
+            Icon(SkiIcons.Crystal, contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(24.dp))
+            if (news) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-3).dp)
+                        .size(9.dp).clip(CircleShape).background(Palette.Accent),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Aviso breve sobre la montaña (récord de zona, temporada nueva…). Se va solo a los pocos
+ * segundos; mientras se desvanece conserva el texto.
+ */
+@Composable
+private fun NoticeBanner(notice: Notice?, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val last = remember { arrayOf(notice) }
+    if (notice != null) last[0] = notice
+    LaunchedEffect(notice) {
+        if (notice != null) {
+            delay(NOTICE_MILLIS)
+            onDone()
+        }
+    }
+    AnimatedVisibility(
+        visible = notice != null,
+        enter = fadeIn(tween(250)) + slideInVertically(tween(250)) { -it / 2 },
+        exit = fadeOut(tween(250)),
+        modifier = modifier,
+    ) {
+        val n = last[0] ?: return@AnimatedVisibility
+        val (icon, text) = when (n) {
+            is Notice.ZoneOpened -> {
+                val zone = stringResource(ContentNames.zone(n.zone))
+                val time = Fmt.duration(n.seconds)
+                Icons.Filled.Flag to stringResource(if (n.record) R.string.notice_zone_record else R.string.notice_zone, zone, time)
+            }
+            is Notice.SeasonStarted ->
+                SkiIcons.Crystal to stringResource(R.string.notice_season, n.season, Fmt.percent(n.bonus))
+        }
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White,
+            shadowElevation = 3.dp,
+            border = BorderStroke(1.dp, Palette.Blue.copy(alpha = 0.35f)),
+        ) {
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    icon, contentDescription = null, modifier = Modifier.size(20.dp),
+                    tint = if (icon == SkiIcons.Crystal) Color.Unspecified else Palette.Blue,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(text, style = MaterialTheme.typography.bodyMedium.merge(Tabular), fontWeight = FontWeight.SemiBold, color = Palette.Ink)
+            }
+        }
+    }
+}
+
+private const val NOTICE_MILLIS = 3_500L
 
 /**
  * Aviso «Cuello de botella: Remontes / Pistas» sobre la montaña, con icono y texto (no solo

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="app_name">SkiApp</string>
 
     <!-- Afluencia -->
@@ -213,11 +213,74 @@
     <string name="stats_earned">Ganado en total</string>
     <string name="stats_time">Tiempo de juego</string>
     <string name="stats_taps">Forfaits vendidos a mano</string>
+    <string name="stats_seasons">Temporadas cerradas</string>
     <string name="settings_version">Versión %1$s</string>
     <string name="reset_title">¿Reiniciar la partida?</string>
-    <string name="reset_body">Perderás todo el progreso. No se puede deshacer.</string>
+    <string name="reset_body">Perderás todo el progreso, también los Cristales y las ventajas. No se puede deshacer.</string>
     <string name="reset_confirm">Reiniciar</string>
     <string name="cancel">Cancelar</string>
+
+    <!-- Temporadas y Cristales -->
+    <string name="progress">Progreso</string>
+    <string name="progress_new">Hay novedades</string>
+    <plurals name="crystals">
+        <item quantity="one">%1$s Cristal</item>
+        <item quantity="many">%1$s Cristales</item>
+        <item quantity="other">%1$s Cristales</item>
+    </plurals>
+    <string name="crystal_bonus">Bonus de ingresos: +%1$s</string>
+    <string name="crystal_bonus_desc">Cada Cristal ganado da +%1$s de ingresos para siempre, aunque lo gastes.</string>
+    <string name="season_title">Temporada %1$d</string>
+    <plurals name="season_close_preview">
+        <item quantity="one">Cerrar ahora: +%1$s Cristal (+%2$s de ingresos)</item>
+        <item quantity="many">Cerrar ahora: +%1$s Cristales (+%2$s de ingresos)</item>
+        <item quantity="other">Cerrar ahora: +%1$s Cristales (+%2$s de ingresos)</item>
+    </plurals>
+    <string name="season_close_hint">Cuanto más ganes en la temporada, más Cristales, aunque cada vez cuesta más subir.</string>
+    <string name="season_locked">Abre la %1$s para poder cerrar la temporada y ganar Cristales.</string>
+    <string name="season_close">Cerrar temporada</string>
+    <string name="season_close_title">¿Cerrar la temporada?</string>
+    <string name="season_close_body">Empiezas de cero: dinero, generadores, remontes, pistas, servicios, mejoras y zonas. Conservas los Cristales, las ventajas, los récords y las estadísticas.</string>
+    <plurals name="season_close_confirm">
+        <item quantity="one">Cerrar: +%1$s Cristal</item>
+        <item quantity="many">Cerrar: +%1$s Cristales</item>
+        <item quantity="other">Cerrar: +%1$s Cristales</item>
+    </plurals>
+    <string name="season_keep_playing">Seguir jugando</string>
+    <string name="records_title">Récords</string>
+    <string name="records_none">Abre zonas para marcar tus primeros récords.</string>
+    <string name="shop_title">Tienda de ventajas</string>
+    <string name="shop_desc">Gastar Cristales no quita su bonus.</string>
+    <string name="perk_capital">Capital inicial</string>
+    <string name="perk_capital_desc">Empiezas cada temporada con %1$s.</string>
+    <string name="perk_plantilla">Plantilla fija</string>
+    <plurals name="perk_plantilla_desc">
+        <item quantity="one">Empiezas cada temporada con %1$d Taquillero.</item>
+        <item quantity="many">Empiezas cada temporada con %1$d Taquilleros.</item>
+        <item quantity="other">Empiezas cada temporada con %1$d Taquilleros.</item>
+    </plurals>
+    <string name="perk_telesilla">Remonte renovado</string>
+    <plurals name="perk_telesilla_desc">
+        <item quantity="one">El primer remonte empieza %1$d tipo más arriba.</item>
+        <item quantity="many">El primer remonte empieza %1$d tipos más arriba.</item>
+        <item quantity="other">El primer remonte empieza %1$d tipos más arriba.</item>
+    </plurals>
+    <string name="perk_vigilantes">Guardas nocturnos</string>
+    <string name="perk_vigilantes_desc">Progreso offline: +%1$s h de máximo.</string>
+    <string name="perk_ofertas">Proveedores de confianza</string>
+    <string name="perk_ofertas_desc">Las mejoras cuestan un %1$s menos.</string>
+    <string name="perk_prensa">Prensa especializada</string>
+    <string name="perk_prensa_desc">Cada cierre de temporada da un %1$s más de Cristales.</string>
+    <string name="perk_zona2">Accesos abiertos</string>
+    <string name="perk_zona2_desc">Empiezas cada temporada con la %1$s abierta.</string>
+    <string name="perk_next_season">Desde la próxima temporada</string>
+    <string name="perk_owned">Comprada</string>
+    <string name="crystals_cd">%1$s Cristales</string>
+
+    <!-- Avisos -->
+    <string name="notice_zone">%1$s en %2$s</string>
+    <string name="notice_zone_record">%1$s en %2$s: ¡récord!</string>
+    <string name="notice_season">Temporada %1$d · bonus de ingresos +%2$s</string>
 
     <!-- Montaña -->
     <plurals name="legend_dot">

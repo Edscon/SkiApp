@@ -11,9 +11,12 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.skiapp.R
 import com.skiapp.data.Effect
+import com.skiapp.data.PerkDef
+import com.skiapp.data.PerkEffect
 import com.skiapp.data.UpgradeDef
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.Lifts
@@ -41,6 +44,18 @@ fun upgradeEffect(def: UpgradeDef): String = when (val e = def.effect) {
     is Effect.SatisfactionFloor -> stringResource(R.string.eff_sat_floor, Fmt.percent(e.min))
     is Effect.QueueTolerance -> stringResource(R.string.eff_queue, Fmt.percent(e.mult - 1.0))
     is Effect.OfflineHours -> stringResource(R.string.eff_offline, Fmt.compact(e.add))
+}
+
+/** Frase con el efecto de una ventaja de la tienda de Cristales. */
+@Composable
+fun perkEffect(def: PerkDef): String = when (val e = def.effect) {
+    is PerkEffect.StartMoney -> stringResource(R.string.perk_capital_desc, Fmt.money(e.amount))
+    is PerkEffect.StartGenerators -> pluralStringResource(R.plurals.perk_plantilla_desc, e.count, e.count)
+    is PerkEffect.StartLiftLevels -> pluralStringResource(R.plurals.perk_telesilla_desc, e.levels, e.levels)
+    is PerkEffect.OfflineHours -> stringResource(R.string.perk_vigilantes_desc, Fmt.compact(e.add))
+    is PerkEffect.UpgradeDiscount -> stringResource(R.string.perk_ofertas_desc, Fmt.percent(1.0 - e.mult))
+    is PerkEffect.CrystalMult -> stringResource(R.string.perk_prensa_desc, Fmt.percent(e.mult - 1.0))
+    is PerkEffect.StartZone -> stringResource(R.string.perk_zona2_desc, stringResource(ContentNames.zone(e.zone)))
 }
 
 /** Icono de una mejora según lo que mejora. */

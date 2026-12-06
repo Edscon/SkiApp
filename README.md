@@ -7,12 +7,19 @@ inviertes lo que ganas y la conviertes en un gran dominio esquiable.
 La estética es plana y clara: los esquiadores son puntos que hacen cola, suben en los remontes y
 bajan por las pistas en tiempo real. La longitud de la cola **es** el indicador de saturación.
 
+Con la Cumbre abierta puedes **cerrar la temporada**: la estación vuelve a empezar y ganas
+**Cristales**. Cada Cristal da +2 % de ingresos para siempre, y se gastan en ventajas permanentes.
+Cada temporada va más deprisa que la anterior.
+
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
   <img src="docs/img/cuello_botella.png" width="240" alt="Cuello de botella en los remontes: cola naranja y roja">
   <img src="docs/img/zona_media.png" width="240" alt="Tarjeta para abrir la Zona media">
 </p>
-<p><img src="docs/img/cumbre.png" width="480" alt="La montaña entera con la Cumbre abierta"></p>
+<p>
+  <img src="docs/img/cumbre.png" width="480" alt="La montaña entera con la Cumbre abierta">
+  <img src="docs/img/progreso.png" width="240" alt="Hoja Progreso: Cristales, cerrar la temporada y tienda de ventajas">
+</p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
 tras ejecutar `./gradlew test -PuiTests`.)*
@@ -67,7 +74,7 @@ clave (`apksigner`) o añade un `signingConfig` en `app/build.gradle.kts`.
 ./gradlew test
 ```
 
-Son 57 tests JVM, rápidos y sin emulador:
+Son 70 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -77,19 +84,21 @@ Son 57 tests JVM, rápidos y sin emulador:
 | `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos y cuándo se avisa |
 | `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), duraciones y extremos |
 | `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía |
-| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida y comprueba los hitos (ver más abajo) |
-| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida, tolera campos nuevos o que faltan y JSON corrupto |
+| `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
+| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida, temporadas incluidas, y comprueba los hitos (ver más abajo) |
+| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida, tolera campos nuevos o que faltan y JSON corrupto, y migra las partidas de la v0.1 |
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
 | `render/SkierSimTest` | La cola de puntos crece con cuello de botella y se vacía al mejorar el remonte; el pool nunca se desborda |
-| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla y reiniciar |
+| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona y cierre de temporada |
 
 ```bash
 ./gradlew test -PuiTests
 ```
 
-Añade 22 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 25 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
-las fichas, el aviso offline y los ajustes. También guardan capturas en `app/screenshots/`. Son más
+las fichas, el aviso offline, los ajustes y la hoja Progreso (cerrar la temporada y comprar
+ventajas). También guardan capturas en `app/screenshots/`. Son más
 lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan con
 `-PuiTests`.
 
@@ -116,6 +125,15 @@ resultados actuales:
 | Zona media | 20–40 min | 24,8 min |
 | Cumbre | 1,5–3 h | 1 h 46 min |
 | Rato más largo sin nada útil que comprar (extra) | < 25 min | 16,9 min |
+
+Y cuando juega varias temporadas seguidas:
+
+| Objetivo | Bot |
+|---|---|
+| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 47 min, 25 Cristales |
+| Cada temporada llega antes a la Cumbre, sin bajar de ~30 min | 105 → 70 → 45 → 37 min |
+
+La tabla completa de temporadas está en [docs/balance.md §4](docs/balance.md#temporadas).
 
 ---
 
@@ -152,6 +170,7 @@ app/src/main/java/com/skiapp/
     ├── ShopPanel.kt         Panel plegable con pestañas y selector ×1 / ×10 / Máx
     ├── OfferCard.kt         Tarjeta de compra con barra de progreso hasta poder pagarla
     ├── DetailSheet.kt       Ficha de remonte, pista, edificio o zona
+    ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, tienda de ventajas y récords
     ├── Dialogs.kt           «Mientras no estabas…» y Ajustes
     └── …                    Textos, iconos propios y tema
 ```
@@ -166,15 +185,28 @@ cambio.
 | Campo | Qué es |
 |---|---|
 | `version` | Versión del formato de guardado (migraciones en `SaveCodec.migrate`) |
-| `money`, `totalEarned`, `totalSkiers`, `taps`, `playSeconds` | Dinero y estadísticas |
+| `money`, `totalEarned`, `totalSkiers`, `taps`, `playSeconds` | Dinero y estadísticas de la temporada en curso |
 | `reputation` | 0–5 ★ (empieza en 2,5) |
 | `zone` | Zona más alta abierta (1 Debutantes, 2 Zona media, 3 Cumbre) |
 | `generators`, `services` | Unidades compradas de cada uno, por id |
 | `lifts`, `slopes` | Nivel de cada ranura por id (0 = sin construir o cerrada) |
 | `upgrades` | Mejoras únicas compradas |
-| `revealed` | Pestañas y tarjetas ya desveladas (no vuelven a ocultarse) |
+| `revealed` | Pestañas y tarjetas ya desveladas (no vuelven a ocultarse, ni al cerrar la temporada) |
+| `progress` | Lo que dura toda la partida (`Progress`, abajo) |
 | `lastSeenEpochMs` | Última vez que se vio la partida, para el progreso offline |
 | `vibration` | Ajuste de vibración |
+
+Todo lo de arriba hasta `upgrades` es de la temporada en curso: al cerrarla vuelve a empezar.
+**`Progress`** se conserva:
+
+| Campo | Qué es |
+|---|---|
+| `station` | Estación en la que se juega (de momento, siempre la 1) |
+| `seasons` | Temporadas cerradas |
+| `crystals`, `crystalsEarned` | Cristales por gastar y ganados en total (el bonus va con los ganados) |
+| `perks` | Ventajas compradas en la tienda |
+| `records` | Mejor tiempo de temporada en abrir cada zona, con clave `"estación:zona"` |
+| `pastEarned`, `pastSkiers`, `pastTaps`, `pastSeconds` | Lo acumulado en temporadas cerradas, para las estadísticas de toda la partida |
 
 Los mapas usan **ids de texto**, no posiciones, así que añadir contenido no rompe las partidas
 guardadas.
@@ -189,6 +221,9 @@ ingresos, valor del toque y cuello de botella. Nunca se guarda; se recalcula con
 (archivo `skiapp`, clave `save_json`). Al cargar se ignoran los campos desconocidos y los que faltan
 toman su valor por defecto. Todo pasa por `migrate`, que también sanea valores imposibles. Si el
 archivo está corrupto se empieza una partida nueva en vez de cerrar la app.
+
+Las partidas de la v0.1 (formato 1) se cargan tal cual: lo que tenían pasa a ser la temporada en
+curso de la primera estación, sin Cristales. Al guardarlas ya quedan en el formato 2.
 
 ## Cómo funciona por dentro
 
@@ -247,6 +282,21 @@ cambian algo visible.
   ~300 puntos. La leyenda «● = 10 esquiadores» aparece al pasar de 1.
 - La vibración usa el *haptic feedback* de la vista, así que no hace falta el permiso `VIBRATE`.
 
+**Temporadas y Cristales** (detalles en [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado))
+
+- Solo se puede cerrar la temporada con la última zona abierta. La hoja Progreso (botón del Cristal
+  en el HUD) enseña cuántos Cristales darías y un punto naranja avisa cuando hay algo que hacer:
+  cerrar la temporada o comprar una ventaja.
+- Cristales = `⌊7 × (ganado / 1 B €)^(1/8)⌋`. Con una raíz tan suave, el mejor momento para cerrar
+  la primera temporada cae entre las 2 y las 3 h.
+- La tienda tiene 7 ventajas (375 Cristales). No hay «empezar con todo desvelado», porque lo
+  desvelado ya se conserva entre temporadas.
+- Las ventajas de inicio (dinero, Taquilleros, remonte, Zona media) se notan desde la temporada
+  siguiente, y la tienda lo indica. Las demás actúan al momento.
+- «Reiniciar partida» en Ajustes lo borra todo, Cristales y ventajas incluidos; el diálogo lo avisa.
+- Al abrir una zona aparece un aviso breve con el tiempo de temporada, y «¡récord!» si mejora el
+  anterior. Al empezar una temporada, otro con el bonus nuevo.
+
 **Técnica**
 
 - El Kotlin integrado de AGP 9 sustituye al plugin `kotlin-android`.
@@ -260,20 +310,18 @@ cambian algo visible.
   - `ObsoleteSdkInt`, por la carpeta `mipmap-anydpi-v26`: renombrarla a `mipmap-anydpi` rompe el
     enlazado de recursos con esta versión de AGP.
 
-## Preparado para la fase 2
+## Segunda fase
 
-La fase 2 no está implementada, pero la arquitectura la admite sin rehacer nada:
+Se hace por partes, cada una en su commit:
 
-- **Temporadas con prestigio («Cerrar temporada» → Copos de oro).** Se añade un campo a `GameState`
-  con valor por defecto, y las partidas antiguas lo cargan sin migrar. El bonus permanente entra en
-  `Modifiers.of(state)`, el único sitio que suma multiplicadores. «Cerrar temporada» sería un
-  `GameEngine.reset` que conserva los Copos, como ya conserva la vibración.
-- **Logros.** Un `Set<String>` como `upgrades` o `revealed`, revisado en una pasada como la de
-  `Unlocks.update` tras cada tick y compra.
-- **Eventos de nevada.** Un evento activo con hora de fin en el estado, aplicado como un
-  multiplicador temporal más en `Modifiers`. El progreso offline es una sola multiplicación
-  (ingresos/s × tiempo con tope), así que bastaría partir la ausencia en dos tramos: antes y
-  después de que acabe el evento.
+- [x] **Temporadas y Cristales**: cerrar la temporada, tienda de ventajas, récords y hoja Progreso.
+- [ ] **La Gran Estación**: una segunda estación, más grande, que se elige al cerrar una temporada.
+- [ ] **Logros.**
+- [ ] **Nevadas.**
+- [ ] **Anuncios recompensados**, siempre opcionales.
+
+Fuera de esta fase, la arquitectura admite sin rehacer nada:
+
 - **Precio del forfait ajustable.** El forfait se calcula en un único sitio (`Economy.of`). Bastaría
   un factor de precio en el estado y una curva de elasticidad sobre la demanda.
 - **Esquí nocturno.** Una mejora (`Effect`) que amplía las horas de apertura: un multiplicador de

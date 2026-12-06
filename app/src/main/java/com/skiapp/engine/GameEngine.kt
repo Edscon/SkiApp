@@ -2,10 +2,14 @@ package com.skiapp.engine
 
 import com.skiapp.data.Balance
 import com.skiapp.data.MountainMap
+import com.skiapp.data.PerkDef
+import com.skiapp.data.PerkEffect
 import com.skiapp.data.Req
 import com.skiapp.data.UpgradeDef
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.pow
 
 /** Precio de una compra: cuántas unidades/niveles y cuánto cuestan en total. */
 data class Quote(val quantity: Int, val cost: Double, val affordable: Boolean)
@@ -57,7 +61,7 @@ object GameEngine {
     fun newGame(nowMs: Long = 0L, vibration: Boolean = true): GameState =
         GameState(lastSeenEpochMs = nowMs, vibration = vibration)
 
-    /** Reinicia la partida conservando los ajustes. */
+    /** Borra la partida entera (Cristales y ventajas incluidos) conservando los ajustes. */
     fun reset(s: GameState, nowMs: Long): GameState = newGame(nowMs, s.vibration)
 
     // ------------------------------------------------------------------ Tiempo
@@ -234,15 +238,101 @@ object GameEngine {
         return s.copy(money = s.money - q.cost, slopes = s.slopes + (id to s.slopeLevel(id) + q.quantity))
     }
 
+    /** Precio de una mejora única (la ventaja «Ofertas» lo rebaja). */
+    fun upgradeCost(s: GameState, u: UpgradeDef): Double = u.cost * Modifiers.of(s).upgradeCostMult
+
     fun buyUpgrade(s: GameState, id: String): GameState? {
         val u = Balance.upgrades.firstOrNull { it.id == id } ?: return null
-        if (!upgradeVisible(s, u) || s.money < u.cost) return null
-        return s.copy(money = s.money - u.cost, upgrades = s.upgrades + id)
+        val cost = upgradeCost(s, u)
+        if (!upgradeVisible(s, u) || s.money < cost) return null
+        return s.copy(money = s.money - cost, upgrades = s.upgrades + id)
     }
 
+    /** Abre la zona siguiente y apunta el récord si se ha llegado antes que nunca. */
     fun unlockZone(s: GameState): GameState? {
         val z = nextZone(s) ?: return null
         if (s.money < z.unlockCost) return null
-        return s.copy(money = s.money - z.unlockCost, zone = z.zone, revealed = s.revealed + "zone:${z.zone}")
+        val p = s.progress
+        val key = Progress.recordKey(p.station, z.zone)
+        val best = p.records[key]
+        val records = if (best == null || s.playSeconds < best) p.records + (key to s.playSeconds) else p.records
+        return s.copy(
+            money = s.money - z.unlockCost,
+            zone = z.zone,
+            revealed = s.revealed + Unlocks.zoneKey(z.zone),
+            progress = p.copy(records = records),
+        )
     }
+
+    // ------------------------------------------------------------------ Temporadas y Cristales
+
+    /** Cristales (sin redondear) que da haber ganado [earned] en una temporada. */
+    fun crystalsFor(earned: Double): Double =
+        if (earned <= 0.0) 0.0 else Balance.CRYSTAL_K * (earned / Balance.CRYSTAL_BASE).pow(Balance.CRYSTAL_P)
+
+    /** Cristales que daría cerrar la temporada ahora mismo. */
+    fun seasonCrystals(s: GameState): Long = floor(crystalsFor(s.totalEarned) * Modifiers.of(s).crystalMult).toLong()
+
+    /** «Cerrar temporada» aparece al abrir la última zona de la estación. */
+    fun canCloseSeason(s: GameState): Boolean = s.zone >= Balance.zones.size
+
+    /**
+     * Cierra la temporada: cobra sus Cristales y empieza otra desde cero (dinero, generadores,
+     * remontes, pistas, servicios, mejoras y zonas). Se conservan los Cristales, las ventajas,
+     * los récords, las estadísticas, lo desvelado y los ajustes.
+     */
+    fun closeSeason(s: GameState, nowMs: Long): GameState? {
+        if (!canCloseSeason(s)) return null
+        val gained = seasonCrystals(s)
+        val p = s.progress
+        val progress = p.copy(
+            seasons = p.seasons + 1,
+            crystals = p.crystals + gained,
+            crystalsEarned = p.crystalsEarned + gained,
+            pastEarned = p.pastEarned + s.totalEarned,
+            pastSkiers = p.pastSkiers + s.totalSkiers,
+            pastTaps = p.pastTaps + s.taps,
+            pastSeconds = p.pastSeconds + s.playSeconds,
+        )
+        return newSeason(progress, s.revealed, s.vibration, nowMs)
+    }
+
+    /** Una temporada recién empezada, con lo que dan las ventajas de la tienda. */
+    fun newSeason(progress: Progress, revealed: Set<String>, vibration: Boolean, nowMs: Long): GameState {
+        var s = GameState(progress = progress, revealed = revealed, lastSeenEpochMs = nowMs, vibration = vibration)
+        for (perk in Balance.perks) {
+            if (!progress.hasPerk(perk.id)) continue
+            s = when (val e = perk.effect) {
+                is PerkEffect.StartMoney -> s.copy(money = s.money + e.amount)
+                is PerkEffect.StartGenerators -> s.copy(generators = s.generators + (e.id to s.generatorCount(e.id) + e.count))
+                is PerkEffect.StartLiftLevels -> {
+                    val id = MountainMap.START_LIFT
+                    s.copy(lifts = s.lifts + (id to s.liftLevel(id) + e.levels))
+                }
+                is PerkEffect.StartZone ->
+                    if (e.zone > s.zone) s.copy(zone = e.zone, revealed = s.revealed + Unlocks.zoneKey(e.zone)) else s
+                is PerkEffect.OfflineHours, is PerkEffect.UpgradeDiscount, is PerkEffect.CrystalMult -> s
+            }
+        }
+        return s
+    }
+
+    fun perk(id: String): PerkDef? = Balance.perks.firstOrNull { it.id == id }
+
+    /** Las ventajas que actúan al empezar cada temporada se notan a partir de la siguiente. */
+    fun perkStartsNextSeason(def: PerkDef): Boolean = when (def.effect) {
+        is PerkEffect.StartMoney, is PerkEffect.StartGenerators, is PerkEffect.StartLiftLevels, is PerkEffect.StartZone -> true
+        is PerkEffect.OfflineHours, is PerkEffect.UpgradeDiscount, is PerkEffect.CrystalMult -> false
+    }
+
+    /** Compra una ventaja con Cristales. Gastarlos no quita su bonus de ingresos. */
+    fun buyPerk(s: GameState, id: String): GameState? {
+        val def = perk(id) ?: return null
+        val p = s.progress
+        if (p.hasPerk(id) || p.crystals < def.cost) return null
+        return s.copy(progress = p.copy(crystals = p.crystals - def.cost, perks = p.perks + id))
+    }
+
+    /** Bonus de ingresos de los Cristales ganados (0,74 = +74 %). */
+    fun crystalBonus(crystals: Long): Double = Balance.CRYSTAL_BONUS * crystals
 }

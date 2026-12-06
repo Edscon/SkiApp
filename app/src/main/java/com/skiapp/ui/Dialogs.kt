@@ -132,10 +132,11 @@ fun SettingsDialog(state: GameState, onVibration: (Boolean) -> Unit, onReset: ()
                     color = Palette.Muted,
                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
                 )
-                InfoRow(stringResource(R.string.stats_skiers), Fmt.whole(state.totalSkiers))
-                InfoRow(stringResource(R.string.stats_earned), Fmt.money(state.totalEarned))
-                InfoRow(stringResource(R.string.stats_time), Fmt.duration(state.playSeconds))
-                InfoRow(stringResource(R.string.stats_taps), Fmt.whole(state.taps.toDouble()))
+                InfoRow(stringResource(R.string.stats_skiers), Fmt.whole(state.lifetimeSkiers))
+                InfoRow(stringResource(R.string.stats_earned), Fmt.money(state.lifetimeEarned))
+                InfoRow(stringResource(R.string.stats_time), Fmt.duration(state.lifetimeSeconds))
+                InfoRow(stringResource(R.string.stats_taps), Fmt.whole(state.lifetimeTaps.toDouble()))
+                InfoRow(stringResource(R.string.stats_seasons), state.progress.seasons.toString())
                 OutlinedButton(
                     onClick = { confirmReset = true },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Alert),

@@ -26,8 +26,10 @@ ocupación       = demanda / capacidad
 satisfacción    = 1                si ocupación' ≤ 1
                   1 / ocupación'²  si no               (ocupación' = ocupación / tolerancia a la cola)
                   y nunca menos que el suelo de las mejoras (Cañones de nieve: 60 %)
-ingresos (€/s)  = atendidos / 60 × (forfait + gasto × satisfacción)
-toque (€)       = forfait × mult_toque + parte_toque × ingresos/s      (parte_toque = 1 % + mejoras)
+mult_cristales  = 1 + 2 % × Cristales ganados en total               (gastarlos no lo baja)
+ingresos (€/s)  = atendidos / 60 × (forfait + gasto × satisfacción) × mult_cristales
+toque (€)       = forfait × mult_toque × mult_cristales + parte_toque × ingresos/s
+                                                                       (parte_toque = 1 % + mejoras)
 cuello botella  = ninguno si ocupación ≤ 1; si no, el menor de remontes / pistas
 ```
 
@@ -54,6 +56,27 @@ camino en un minuto. Multiplica la afluencia: `mult_reputación = 0,5 + rep / 5`
 `ingresos/s × mín(ausencia, tope)`, con tope de 4 h (+4 h con *Vigilancia nocturna*). Los tiempos
 negativos (cambios de hora) cuentan como 0. El aviso «Mientras no estabas…» solo sale si la ausencia
 pasa de 60 s y se ganó algo. Si hay dos ausencias seguidas sin cerrar el aviso, se suman.
+
+**Temporadas y Cristales.** Con la última zona abierta se puede cerrar la temporada. La estación
+vuelve a empezar y se cobran:
+
+```
+Cristales = ⌊ 7 × (ganado en la temporada / 1 B €)^(1/8) × mult_prensa ⌋
+            (mult_prensa = ×1,1 con la ventaja Prensa especializada)
+```
+
+| Ganado en la temporada | Cristales |
+|---:|---:|
+| 1 B € | 7 |
+| 1 T € | 16 |
+| 10 T € | 22 |
+| 100 T € | 29 |
+| 1 Qa € | 39 |
+
+Es una raíz muy suave: ganar diez veces más solo da un 33 % más de Cristales. Alargar la temporada
+compensa cada vez menos, y lo que más rinde es cerrarla cuando los Cristales por hora dejan de subir.
+Cada Cristal ganado da +2 % de ingresos para siempre (`mult_cristales`), aunque luego se gaste en la
+tienda.
 
 ---
 
@@ -161,6 +184,20 @@ Cumbre.
 | Vuelos chárter | 15 B € | Aeropuerto regional ×2 | 10 × Aeropuerto regional |
 | DJ en la terraza | 150 B € | Après-ski ×2 | 10 × Après-ski |
 
+### Ventajas de la tienda (7, 375 Cristales en total)
+
+Se compran una vez con Cristales en la hoja Progreso y duran toda la partida.
+
+| Ventaja | Cristales | Efecto | Se nota |
+|---|---:|---|---|
+| Capital inicial | 5 | Empiezas cada temporada con 50 K € | desde la temporada siguiente |
+| Plantilla fija | 10 | Empiezas cada temporada con 10 Taquilleros | desde la temporada siguiente |
+| Remonte renovado | 20 | La Cinta empieza 2 tipos más arriba (Telesilla 2) | desde la temporada siguiente |
+| Guardas nocturnos | 30 | +4 h de tope de progreso offline | al momento |
+| Proveedores de confianza | 60 | Mejoras únicas a mitad de precio | al momento |
+| Prensa especializada | 100 | +10 % de Cristales al cerrar la temporada | al momento |
+| Accesos abiertos | 150 | Empiezas cada temporada con la Zona media abierta | desde la temporada siguiente |
+
 ### Otras constantes
 
 | Constante | Valor |
@@ -236,11 +273,36 @@ Lo que se ve en la partida:
   cuyo cartel enseña el progreso.
 - **Cumbre (desde 1 h 46 min).** Triplica los precios (×7,5) y trae ranuras ×60, el Restaurante y el
   Après-ski. Fuera del test, si el bot sigue jugando: 0,86 B €/s a las 2 h, 12 B €/s a las 2 h 30 min
-  y ~90 B €/s a las 5 h, sin parones de más de 17 min. Sin prestigio (fase 2), a partir de aquí el
-  juego es abierto: remontes «Telecabina +k», niveles de pista y servicios sin límite.
+  y ~90 B €/s a las 5 h, sin parones de más de 17 min. Desde aquí se puede cerrar la temporada a
+  cambio de Cristales (ver la sección siguiente).
 
 El bot es optimista: toca sin parar y nunca se equivoca. Un jugador real irá algo más lento, así que
 conviene dejar al bot en la mitad baja de cada rango.
+
+### Temporadas
+
+El segundo test (`cada temporada va mas deprisa que la anterior`) juega varias temporadas seguidas.
+El bot cierra la temporada cuando sus Cristales por hora (`Cristales(ganado) / tiempo de temporada`)
+caen un 0,5 % por debajo del mejor valor que ha visto. Después gasta los Cristales en la ventaja más
+barata que pueda pagar, una tras otra.
+
+| Objetivo | Resultado del bot |
+|---|---|
+| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 47 min, 25 Cristales |
+| Cada temporada llega antes a la última zona, sin bajar de ~30 min | 105 → 70 → 45 → 37 min |
+| Ningún rato de más de 25 min sin nada útil que comprar | 16,9 min |
+
+| Temporada | Empieza | Zona media | Cumbre | Cierre | Cristales | Total | Bonus | Compra |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 1 | 0 h | 24,9 min | 105 min | 2 h 47 min | 25 | 25 | +50 % | Capital inicial, Plantilla fija |
+| 2 | 2,8 h | 16,5 min | 70 min | 1 h 51 min | 25 | 50 | +100 % | Remonte renovado |
+| 3 | 4,6 h | 4,3 min | 45 min | 1 h 14 min | 24 | 74 | +148 % | Guardas nocturnos |
+| 4 | 5,9 h | 3,5 min | 37 min | 1 h 0 min | 24 | 98 | +196 % | (ahorra) |
+
+Un bonus de ingresos ×m equivale a jugar la misma temporada m veces más deprisa. El bot cierra en el
+mismo punto de la curva y gana los mismos ~25 Cristales, pero en menos tiempo. Por eso las temporadas
+se acortan solas mientras los Cristales por temporada se mantienen. En la primera estación, el suelo
+de ~30 min hasta la Cumbre llega hacia la quinta temporada (~6 h de juego).
 
 ---
 
@@ -257,7 +319,7 @@ conviene dejar al bot en la mitad baja de cada rango.
    salida.) El informe también queda en
    `app/build/test-results/testDebugUnitTest/TEST-com.skiapp.engine.PacingTest.xml`.
    Lista la primera compra de cada cosa, un resumen cada 10 min, los hitos y el rato más largo sin
-   comprar.
+   comprar; después, la tabla de temporadas.
 3. Si un hito se sale de su rango, el test falla y dice cuál y por cuánto.
 4. Lanza también `./gradlew test`: los demás tests leen los valores de `Balance` y no números fijos.
 
@@ -271,7 +333,11 @@ Qué tocar según lo que quieras cambiar:
 | Mover la Cumbre | `ZoneDef(3).unlockCost` (cuidado: más caro = más rato ahorrando) |
 | Que los servicios pesen más o menos | `SERVICE_GROWTH` y el gasto de cada servicio |
 | Que las colas castiguen más o menos | la fórmula de satisfacción, `megafonia` y `canones` |
-| Más o menos tiempo offline | `OFFLINE_CAP_HOURS` y la mejora `vigilancia` |
+| Más o menos tiempo offline | `OFFLINE_CAP_HOURS`, la mejora `vigilancia` y la ventaja `vigilantes` |
+| Más o menos Cristales en cada cierre | `CRYSTAL_K` (escala todos por igual) |
+| Que alargar la temporada compense más o menos | `CRYSTAL_P`: más alto, más compensa alargar y más tarde llega el mejor cierre |
+| Que cada temporada acelere más o menos | `CRYSTAL_BONUS` (+2 % de ingresos por Cristal) |
+| Precio o efecto de las ventajas | `Balance.perks` |
 
 **Ahorro antes de cada zona.** El bot deja de comprar cuando abrir la zona siguiente se amortiza
 antes que cualquier otra cosa. A partir de ahí, el rato de ahorro es más o menos
@@ -307,3 +373,13 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   Restaurante se amortizaba en segundos y la Cumbre se «ganaba» en 4 minutos.
 - **Tocar nunca empeora la satisfacción.** El toque da dinero directamente y su punto solo aparece si
   hay hueco en la cola (`SkierSim.spawnFromTap`), tal como pide el enunciado.
+- **Raíz octava para los Cristales.** Tras abrir la Cumbre, las ganancias se disparan durante unos
+  45–60 min. Con una raíz más fuerte (1/6, 1/7), el mejor momento para cerrar la primera temporada
+  caía a las 3 h o más. Con 1/8 cae a las 2 h 47 min, y la constante 7 deja unos 25 Cristales en ese
+  cierre.
+- **Siete ventajas en la tienda.** Se descartó «empezar con todo desvelado», porque lo desvelado ya
+  se conserva entre temporadas (nunca vuelve a ocultarse).
+- **Cerrar la temporada exige la última zona.** Así el primer cierre llega con ganancias de verdad y
+  el botón no distrae durante la primera hora.
+- **Récords por estación y zona** (`"1:2"` = Zona media de la primera estación), guardados como el
+  menor tiempo de temporada en abrirla.

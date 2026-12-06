@@ -14,6 +14,7 @@ import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
+import com.skiapp.engine.Progress
 import com.skiapp.engine.Unlocks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -53,6 +54,10 @@ class GameViewModel(
     private val _offline = MutableStateFlow<OfflineReport?>(null)
     /** Lo ganado mientras la app estaba cerrada, hasta que se cierra el aviso. */
     val offline: StateFlow<OfflineReport?> = _offline.asStateFlow()
+
+    private val _notices = MutableStateFlow<List<Notice>>(emptyList())
+    /** Avisos breves pendientes (récords, temporada nueva…): la pantalla enseña el primero. */
+    val notices: StateFlow<List<Notice>> = _notices.asStateFlow()
 
     private val _generation = MutableStateFlow(0)
     /** Sube con cada reinicio: la pantalla se recrea entera (simulación y cámara incluidas). */
@@ -130,7 +135,36 @@ class GameViewModel(
     override fun buyLift(id: String) = act { GameEngine.buyLift(it, id) }
     override fun buySlope(id: String, mode: BuyMode) = act { GameEngine.buySlope(it, id, mode) }
     override fun buyUpgrade(id: String) = act { GameEngine.buyUpgrade(it, id) }
-    override fun unlockZone() = act { GameEngine.unlockZone(it) }
+    override fun buyPerk(id: String) = act { GameEngine.buyPerk(it, id) }
+
+    override fun unlockZone(): Boolean {
+        val before = _state.value
+        if (!act { GameEngine.unlockZone(it) }) return false
+        val after = _state.value
+        val key = Progress.recordKey(after.progress.station, after.zone)
+        val old = before.progress.records[key]
+        push(Notice.ZoneOpened(after.zone, before.playSeconds, record = old != null && before.playSeconds < old))
+        return true
+    }
+
+    override fun closeSeason(): Boolean {
+        val next = GameEngine.closeSeason(_state.value, wallClock()) ?: return false
+        publish(Unlocks.update(next, Economy.of(next)))
+        // La montaña vuelve a empezar: simulación y cámara desde cero.
+        _generation.value++
+        val p = next.progress
+        push(Notice.SeasonStarted(p.seasons + 1, GameEngine.crystalBonus(p.crystalsEarned)))
+        store.persist(_state.value)
+        return true
+    }
+
+    override fun dismissNotice() {
+        _notices.value = _notices.value.drop(1)
+    }
+
+    private fun push(n: Notice) {
+        _notices.value = _notices.value + n
+    }
 
     override fun setVibration(enabled: Boolean) {
         val s = _state.value.copy(vibration = enabled)
@@ -142,6 +176,7 @@ class GameViewModel(
         val fresh = GameEngine.reset(_state.value, wallClock())
         publish(Unlocks.update(fresh, Economy.of(fresh)))
         _offline.value = null
+        _notices.value = emptyList()
         _generation.value++
         store.persist(_state.value)
     }

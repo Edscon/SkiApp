@@ -7,13 +7,17 @@ import com.skiapp.data.GeneratorDef
 import com.skiapp.data.LiftSlot
 import com.skiapp.data.LiftTypeDef
 import com.skiapp.data.MountainMap
+import com.skiapp.data.PerkEffect
 import com.skiapp.data.ServiceDef
 import com.skiapp.data.SlopeSlot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-/** Multiplicadores acumulados por las mejoras compradas. */
+/**
+ * Multiplicadores acumulados: los de las mejoras de la temporada y los permanentes (Cristales y
+ * ventajas). Es el único sitio que los suma.
+ */
 data class Modifiers(
     val clickMult: Double = 1.0,
     val clickShare: Double = Balance.BASE_CLICK_INCOME_SHARE,
@@ -26,14 +30,24 @@ data class Modifiers(
     val satisfactionFloor: Double = 0.0,
     val queueTolerance: Double = 1.0,
     val offlineHours: Double = Balance.OFFLINE_CAP_HOURS,
+    /** Bonus permanente de los Cristales ganados: +2 % de ingresos por Cristal. */
+    val crystalBonus: Double = 1.0,
+    /** Fracción del precio que cuestan las mejoras únicas (ventaja «Ofertas»). */
+    val upgradeCostMult: Double = 1.0,
+    /** Múltiplo de Cristales al cerrar la temporada (ventaja «Prensa»). */
+    val crystalMult: Double = 1.0,
 ) {
     fun generator(id: String): Double = generatorMult[id] ?: 1.0
     fun service(id: String): Double = serviceMult[id] ?: 1.0
 
+    /** Todo lo que multiplica los ingresos (y el valor de cada toque). */
+    val incomeMult: Double get() = crystalBonus
+
     companion object {
         fun of(s: GameState): Modifiers {
-            if (s.upgrades.isEmpty()) return NONE
-            var m = Modifiers()
+            val p = s.progress
+            if (s.upgrades.isEmpty() && p.crystalsEarned == 0L && p.perks.isEmpty()) return NONE
+            var m = Modifiers(crystalBonus = 1.0 + Balance.CRYSTAL_BONUS * p.crystalsEarned)
             for (u in Balance.upgrades) {
                 if (u.id !in s.upgrades) continue
                 m = when (val e = u.effect) {
@@ -48,6 +62,17 @@ data class Modifiers(
                     is Effect.SatisfactionFloor -> m.copy(satisfactionFloor = max(m.satisfactionFloor, e.min))
                     is Effect.QueueTolerance -> m.copy(queueTolerance = m.queueTolerance * e.mult)
                     is Effect.OfflineHours -> m.copy(offlineHours = m.offlineHours + e.add)
+                }
+            }
+            for (perk in Balance.perks) {
+                if (perk.id !in p.perks) continue
+                m = when (val e = perk.effect) {
+                    is PerkEffect.OfflineHours -> m.copy(offlineHours = m.offlineHours + e.add)
+                    is PerkEffect.UpgradeDiscount -> m.copy(upgradeCostMult = m.upgradeCostMult * e.mult)
+                    is PerkEffect.CrystalMult -> m.copy(crystalMult = m.crystalMult * e.mult)
+                    // El resto actúa al empezar la temporada (GameEngine.newSeason).
+                    is PerkEffect.StartMoney, is PerkEffect.StartGenerators, is PerkEffect.StartLiftLevels,
+                    is PerkEffect.StartZone -> m
                 }
             }
             return m
@@ -154,6 +179,8 @@ data class Economy(
     val occupancy: Double,
     val satisfaction: Double,
     val incomePerSecond: Double,
+    /** Multiplicador de ingresos permanente y temporal (Cristales…); ya incluido en [incomePerSecond]. */
+    val incomeMult: Double,
     val clickValue: Double,
     val bottleneck: Bottleneck,
     val offlineCapHours: Double,
@@ -192,8 +219,9 @@ data class Economy(
             val occupancy = if (capacity > 0) demand / capacity else 0.0
             val satisfaction = satisfaction(occupancy, mods)
             // Los esquiadores descontentos gastan menos en servicios (ver docs/balance.md).
-            val income = served / 60.0 * (ticket + spend * satisfaction)
-            val click = ticket * mods.clickMult + mods.clickShare * income
+            val incomeMult = mods.incomeMult
+            val income = served / 60.0 * (ticket + spend * satisfaction) * incomeMult
+            val click = ticket * mods.clickMult * incomeMult + mods.clickShare * income
             val bottleneck = when {
                 occupancy <= 1.0 -> Bottleneck.NONE
                 liftCap <= slopeCap -> Bottleneck.LIFTS
@@ -216,6 +244,7 @@ data class Economy(
                 occupancy = occupancy,
                 satisfaction = satisfaction,
                 incomePerSecond = income,
+                incomeMult = incomeMult,
                 clickValue = click,
                 bottleneck = bottleneck,
                 offlineCapHours = mods.offlineHours,

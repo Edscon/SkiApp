@@ -1,6 +1,7 @@
 package com.skiapp.data
 
 import com.skiapp.engine.GameState
+import com.skiapp.engine.Progress
 import kotlinx.serialization.json.Json
 
 /**
@@ -27,11 +28,21 @@ object SaveCodec {
     /** Punto único para migrar partidas de versiones anteriores del formato. */
     private fun migrate(s: GameState): GameState {
         var state = s
-        // if (state.version < 2) state = state.copy(...)  ← futuras migraciones aquí.
+        if (state.version < 2) {
+            // v1 → v2: la partida de la v0.1 pasa a ser la temporada en curso de la primera estación.
+            // Sus campos ya son los de la temporada y `progress` llega vacío (sin Cristales ni
+            // temporadas cerradas), que es justo lo que le corresponde: no hay nada que mover.
+            state = state.copy(progress = Progress())
+        }
+        // if (state.version < 3) state = …  ← futuras migraciones aquí.
         if (state.version != GameState.CURRENT_VERSION) state = state.copy(version = GameState.CURRENT_VERSION)
         // Saneado: valores imposibles que podrían venir de una partida corrupta.
         if (!state.money.isFinite()) state = state.copy(money = 0.0)
         if (!state.reputation.isFinite()) state = state.copy(reputation = Balance.REP_START)
+        val p = state.progress
+        if (p.crystals < 0 || p.crystalsEarned < 0 || p.crystals > p.crystalsEarned) {
+            state = state.copy(progress = p.copy(crystalsEarned = maxOf(0L, p.crystalsEarned), crystals = p.crystals.coerceIn(0L, maxOf(0L, p.crystalsEarned))))
+        }
         return state.copy(zone = state.zone.coerceIn(1, Balance.zones.size))
     }
 }

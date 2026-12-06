@@ -43,6 +43,26 @@ sealed interface Req {
 
 data class UpgradeDef(val id: String, val cost: Double, val effect: Effect, val reqs: List<Req>)
 
+/** Efecto permanente de una ventaja de la tienda de Cristales. */
+sealed interface PerkEffect {
+    /** Cada temporada empieza con este dinero. */
+    data class StartMoney(val amount: Double) : PerkEffect
+    /** Cada temporada empieza con [count] unidades del generador [id]. */
+    data class StartGenerators(val id: String, val count: Int) : PerkEffect
+    /** El primer remonte empieza [levels] tipos más arriba. */
+    data class StartLiftLevels(val levels: Int) : PerkEffect
+    /** Cada temporada empieza con la zona [zone] ya abierta. */
+    data class StartZone(val zone: Int) : PerkEffect
+    data class OfflineHours(val add: Double) : PerkEffect
+    /** Las mejoras únicas cuestan esta fracción de su precio. */
+    data class UpgradeDiscount(val mult: Double) : PerkEffect
+    /** Cada cierre de temporada da este múltiplo de Cristales. */
+    data class CrystalMult(val mult: Double) : PerkEffect
+}
+
+/** Ventaja permanente: se compra una vez con Cristales y vale para todas las temporadas. */
+data class PerkDef(val id: String, val cost: Long, val effect: PerkEffect)
+
 /**
  * TODOS los números de balance del juego. Están documentados en docs/balance.md.
  * Para ajustar el ritmo, toca este archivo y ejecuta el test de ritmo (PacingTest).
@@ -137,6 +157,29 @@ object Balance {
         ZoneDef(3, unlockCost = 12_000_000_000.0, priceMult = 7.5, capacityMult = 60.0, costMult = 900.0),
     )
     fun zone(z: Int): ZoneDef = zones[(z - 1).coerceIn(0, zones.size - 1)]
+
+    // --- Temporadas y Cristales ---
+    /** Cada Cristal ganado da este bonus de ingresos para siempre (+2 %), aunque se gaste. */
+    const val CRYSTAL_BONUS = 0.02
+    /**
+     * Cristales al cerrar una temporada: ⌊K · (ganado en la temporada / base)^P⌋. Una raíz octava:
+     * ganar mil veces más da algo más del doble de Cristales, así que alargar la temporada compensa
+     * cada vez menos y llega un momento en que conviene cerrarla (ver docs/balance.md).
+     */
+    const val CRYSTAL_K = 7.0
+    const val CRYSTAL_P = 1.0 / 8.0
+    const val CRYSTAL_BASE = 1e9
+
+    /** Tienda de ventajas, de la más barata a la más cara. */
+    val perks: List<PerkDef> = listOf(
+        PerkDef("capital", 5, PerkEffect.StartMoney(50_000.0)),
+        PerkDef("plantilla", 10, PerkEffect.StartGenerators("taquillero", 10)),
+        PerkDef("telesilla", 20, PerkEffect.StartLiftLevels(2)),
+        PerkDef("vigilantes", 30, PerkEffect.OfflineHours(4.0)),
+        PerkDef("ofertas", 60, PerkEffect.UpgradeDiscount(0.5)),
+        PerkDef("prensa", 100, PerkEffect.CrystalMult(1.1)),
+        PerkDef("zona2", 150, PerkEffect.StartZone(2)),
+    )
 
     // --- Mejoras únicas ---
     val upgrades: List<UpgradeDef> = listOf(

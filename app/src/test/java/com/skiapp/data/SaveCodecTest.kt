@@ -3,6 +3,7 @@ package com.skiapp.data
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
+import com.skiapp.engine.Progress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -26,14 +27,54 @@ class SaveCodecTest {
     }
 
     @Test
+    fun `una partida de la version 1 se carga entera en la primera estacion`() {
+        // Guardado real de la v0.1 (formato 1): sin «progress».
+        val v1 = """{"version":1,"money":64000.0,"totalEarned":150000.0,"totalSkiers":21000.5,"taps":700,""" +
+            """"playSeconds":1500.0,"reputation":4.4,"zone":2,"generators":{"taquillero":20,"cartel":10},""" +
+            """"services":{"cafeteria":10,"alquiler":2},"lifts":{"debutantes":4,"prado":4},""" +
+            """"slopes":{"conejo":6,"ardilla":5,"prado":5,"mirador":4},"upgrades":["tpv","engrase"],""" +
+            """"revealed":["gen:taquillero","gen:cartel","tab:lifts","tab:slopes","zone:2"],""" +
+            """"lastSeenEpochMs":1700000000000,"vibration":false}"""
+        val s = SaveCodec.decode(v1)!!
+        assertEquals(GameState.CURRENT_VERSION, s.version)
+        assertEquals(64_000.0, s.money, 0.0)
+        assertEquals(150_000.0, s.totalEarned, 0.0)
+        assertEquals(700L, s.taps)
+        assertEquals(2, s.zone)
+        assertEquals(mapOf("taquillero" to 20, "cartel" to 10), s.generators)
+        assertEquals(mapOf("debutantes" to 4, "prado" to 4), s.lifts)
+        assertEquals(setOf("tpv", "engrase"), s.upgrades)
+        assertEquals(1_700_000_000_000L, s.lastSeenEpochMs)
+        assertEquals(false, s.vibration)
+        // Sigue en la primera estación, en su primera temporada y sin Cristales.
+        assertEquals(1, s.progress.station)
+        assertEquals(0, s.progress.seasons)
+        assertEquals(0L, s.progress.crystalsEarned)
+        // Las estadísticas de toda la partida son las de esa temporada.
+        assertEquals(150_000.0, s.lifetimeEarned, 0.0)
+        // Y al volver a guardar ya es una partida v2 idéntica.
+        assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
+    }
+
+    @Test
+    fun `guarda y carga el progreso entre temporadas`() {
+        val s = GameEngine.newGame(5L).copy(
+            progress = Progress(station = 1, seasons = 3, crystals = 12, crystalsEarned = 75, perks = setOf("capital", "plantilla"),
+                records = mapOf("1:2" to 600.0, "1:3" to 2400.0), pastEarned = 1e14, pastTaps = 9_000),
+        )
+        assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
+    }
+
+    @Test
     fun `texto corrupto no rompe nada`() {
         assertNull(SaveCodec.decode("no es json"))
     }
 
     @Test
     fun `sanea valores imposibles`() {
-        val s = SaveCodec.decode("""{"money":NaN,"zone":9}""")!!
+        val s = SaveCodec.decode("""{"money":NaN,"zone":9,"progress":{"crystals":50,"crystalsEarned":20}}""")!!
         assertEquals(0.0, s.money, 0.0)
         assertEquals(3, s.zone)
+        assertEquals(20L, s.progress.crystals)
     }
 }

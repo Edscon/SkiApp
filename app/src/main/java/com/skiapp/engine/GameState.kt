@@ -7,15 +7,20 @@ import kotlinx.serialization.Serializable
 /**
  * Estado completo y serializable de una partida. Es inmutable: el motor devuelve copias.
  * Los mapas usan ids de texto para que añadir contenido no rompa partidas guardadas.
+ *
+ * Arriba está la temporada en curso, que empieza de cero al cerrarla; en [progress] y en los
+ * últimos campos, lo que se conserva para siempre.
  */
 @Serializable
 data class GameState(
     val version: Int = CURRENT_VERSION,
+    // ------------------------------------------------------------------ Temporada en curso
     val money: Double = 0.0,
-    /** Dinero ganado en total (no baja al gastar). */
+    /** Dinero ganado en la temporada (no baja al gastar): de él salen los Cristales. */
     val totalEarned: Double = 0.0,
     val totalSkiers: Double = 0.0,
     val taps: Long = 0,
+    /** Tiempo de juego activo de la temporada (los récords se miden con él). */
     val playSeconds: Double = 0.0,
     val reputation: Double = Balance.REP_START,
     /** Zona más alta abierta (1–3). */
@@ -29,8 +34,11 @@ data class GameState(
     /** Nivel de cada pista (0 = cerrada). */
     val slopes: Map<String, Int> = mapOf(MountainMap.START_SLOPE to 1),
     val upgrades: Set<String> = emptySet(),
+    // ------------------------------------------------------------------ Para siempre
     /** Elementos de interfaz ya desvelados (pestañas, tarjetas): una vez vistos, no desaparecen. */
     val revealed: Set<String> = setOf("gen:taquillero"),
+    /** Cristales, ventajas, récords y totales: lo que sobrevive al cierre de temporada. */
+    val progress: Progress = Progress(),
     /** Hora del reloj (ms) en la que se vio la partida por última vez, para el progreso offline. */
     val lastSeenEpochMs: Long = 0L,
     val vibration: Boolean = true,
@@ -42,8 +50,43 @@ data class GameState(
     fun hasUpgrade(id: String): Boolean = id in upgrades
     fun isRevealed(key: String): Boolean = key in revealed
 
+    /** Estadísticas de toda la partida: las temporadas cerradas más la actual. */
+    val lifetimeEarned: Double get() = progress.pastEarned + totalEarned
+    val lifetimeSkiers: Double get() = progress.pastSkiers + totalSkiers
+    val lifetimeTaps: Long get() = progress.pastTaps + taps
+    val lifetimeSeconds: Double get() = progress.pastSeconds + playSeconds
+
     companion object {
-        const val CURRENT_VERSION = 1
+        /** 1: v0.1 (una sola temporada). 2: temporadas y Cristales ([progress]). */
+        const val CURRENT_VERSION = 2
+    }
+}
+
+/** Lo que se conserva al cerrar una temporada. */
+@Serializable
+data class Progress(
+    /** Estación activa (1 = la primera). */
+    val station: Int = 1,
+    /** Temporadas cerradas en total. */
+    val seasons: Int = 0,
+    /** Cristales por gastar en la tienda. */
+    val crystals: Long = 0,
+    /** Cristales ganados en total: cada uno da +2 % de ingresos aunque se haya gastado. */
+    val crystalsEarned: Long = 0,
+    /** Ventajas compradas en la tienda. */
+    val perks: Set<String> = emptySet(),
+    /** Mejor tiempo (s de juego de la temporada) en abrir cada zona, con clave «estación:zona». */
+    val records: Map<String, Double> = emptyMap(),
+    // Totales de las temporadas ya cerradas (las estadísticas les suman la temporada actual).
+    val pastEarned: Double = 0.0,
+    val pastSkiers: Double = 0.0,
+    val pastTaps: Long = 0,
+    val pastSeconds: Double = 0.0,
+) {
+    fun hasPerk(id: String): Boolean = id in perks
+
+    companion object {
+        fun recordKey(station: Int, zone: Int) = "$station:$zone"
     }
 }
 
