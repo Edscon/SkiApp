@@ -23,8 +23,8 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -73,7 +73,7 @@ fun MountainView(
     val textMeasurer = rememberTextMeasurer(cacheSize = 48)
     val icons = rememberSceneIcons()
     val view = LocalView.current
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     val currentOnTicketTap by rememberUpdatedState(onTicketTap)
     val currentOnSelect by rememberUpdatedState(onSelect)
 

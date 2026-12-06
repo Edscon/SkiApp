@@ -78,6 +78,7 @@ object Generators {
 /** Fórmulas de los servicios. */
 object Services {
     fun def(id: String): ServiceDef = Balance.services.first { it.id == id }
+    /** Gasto por esquiador de [count] unidades, sin el multiplicador de precios de la zona. */
     fun spend(def: ServiceDef, count: Int, mods: Modifiers): Double = def.spend * count * mods.service(def.id)
 }
 
@@ -132,7 +133,10 @@ object Slopes {
 
 /** Foto de la economía en un instante: todo lo que se deriva del estado. */
 data class Economy(
+    /** Multiplicador de precios de la zona abierta (forfait y servicios). */
+    val priceMult: Double,
     val ticketPrice: Double,
+    /** € que gasta en servicios cada esquiador satisfecho (ya con el multiplicador de la zona). */
     val serviceSpend: Double,
     val baseDemand: Double,
     val reputationMult: Double,
@@ -157,10 +161,12 @@ data class Economy(
 ) {
     companion object {
         fun of(s: GameState, mods: Modifiers = Modifiers.of(s)): Economy {
-            val ticket = Balance.BASE_TICKET_PRICE * Balance.zone(s.zone).ticketMult * mods.ticketMult
+            val price = Balance.zone(s.zone).priceMult
+            val ticket = Balance.BASE_TICKET_PRICE * price * mods.ticketMult
 
             var spend = 0.0
             for (def in Balance.services) spend += Services.spend(def, s.serviceCount(def.id), mods)
+            spend *= price
 
             var baseDemand = 0.0
             for (def in Balance.generators) baseDemand += Generators.rate(def, s.generatorCount(def.id), mods)
@@ -194,6 +200,7 @@ data class Economy(
                 else -> Bottleneck.SLOPES
             }
             return Economy(
+                priceMult = price,
                 ticketPrice = ticket,
                 serviceSpend = spend,
                 baseDemand = baseDemand,

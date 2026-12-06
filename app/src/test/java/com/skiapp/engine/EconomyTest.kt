@@ -98,6 +98,6 @@ class EconomyTest {
         val slot = MountainMap.lift("debutantes")
         val caps = (1..8).map { Lifts.capacity(slot, it, Modifiers()) }
         assertTrue(caps.zipWithNext().all { (a, b) -> b > a })
-        assertEquals(Balance.liftTypes[5].capacity * 1.5, caps[6], 1e-9) // Telecabina +1
+        assertEquals(Balance.liftTypes[5].capacity * Balance.LIFT_EXTRA_CAPACITY_GROWTH, caps[6], 1e-9) // Telecabina +1
     }
 }

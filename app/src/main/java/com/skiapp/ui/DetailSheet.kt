@@ -208,7 +208,7 @@ private fun ServiceDetail(id: String, state: GameState, eco: Economy, actions: G
         stringResource(R.string.card_count, count),
     )
     Description(stringResource(ContentNames.serviceDesc(id)))
-    InfoRow(stringResource(R.string.detail_spend), stringResource(R.string.per_skier, Fmt.compact(Services.spend(def, count, eco.modifiers))))
+    InfoRow(stringResource(R.string.detail_spend), stringResource(R.string.per_skier, Fmt.compact(Services.spend(def, count, eco.modifiers) * eco.priceMult)))
     InfoRow(stringResource(R.string.detail_next), stringResource(R.string.effect_spend, Fmt.compact(Preview.serviceGain(eco, id, 1))))
     SheetAction(
         label = stringResource(R.string.action_buy),
@@ -224,9 +224,9 @@ private fun ServiceDetail(id: String, state: GameState, eco: Economy, actions: G
 private fun ZoneDetail(zone: Int, state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit, onDismiss: () -> Unit) {
     val def = Balance.zone(zone)
     val current = Balance.zone(state.zone)
-    val newTicket = eco.ticketPrice / current.ticketMult * def.ticketMult
+    val newTicket = eco.ticketPrice / current.priceMult * def.priceMult
     Header(Icons.Filled.Landscape, Palette.Blue, stringResource(ContentNames.zone(zone)), null)
-    Description(stringResource(R.string.zone_card_desc, Fmt.compact(def.ticketMult / current.ticketMult)))
+    Description(stringResource(R.string.zone_card_desc, Fmt.compact(def.priceMult / current.priceMult)))
     InfoRow(stringResource(R.string.detail_zone_cost), Fmt.money(def.unlockCost))
     InfoRow(stringResource(R.string.detail_zone_ticket), stringResource(R.string.detail_change, Fmt.money(eco.ticketPrice), Fmt.money(newTicket)))
     InfoRow(stringResource(R.string.detail_zone_new), MountainMap.lifts.count { it.zone == zone }.toString())

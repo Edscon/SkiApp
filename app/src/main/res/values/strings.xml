@@ -73,7 +73,7 @@
     <string name="zone_3">Cumbre</string>
     <string name="zone_label">%1$s · %2$s</string>
     <string name="zone_card_title">Abrir %1$s</string>
-    <string name="zone_card_desc">Forfait ×%1$s y nuevas ranuras para remontes y pistas.</string>
+    <string name="zone_card_desc">Precios ×%1$s (forfait y servicios) y nuevas ranuras para remontes y pistas.</string>
     <string name="zone_card_ticket">Forfait %1$s → %2$s</string>
 
     <!-- Mejoras -->

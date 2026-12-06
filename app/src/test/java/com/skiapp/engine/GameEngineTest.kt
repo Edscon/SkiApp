@@ -72,13 +72,17 @@ class GameEngineTest {
     }
 
     @Test
-    fun `abrir zona cuesta lo indicado y sube el forfait`() {
+    fun `abrir zona cuesta lo indicado y sube los precios`() {
         val cost = Balance.zone(2).unlockCost
         assertNull(GameEngine.unlockZone(fresh.copy(money = cost - 1)))
         val s = GameEngine.unlockZone(fresh.copy(money = cost))!!
         assertEquals(2, s.zone)
         assertEquals(0.0, s.money, 1e-9)
-        assertEquals(15.0, Economy.of(s).ticketPrice, 1e-9)
+        val price = Balance.zone(2).priceMult
+        assertEquals(Balance.BASE_TICKET_PRICE * price, Economy.of(s).ticketPrice, 1e-9)
+        // El multiplicador de la zona también se aplica al gasto en servicios.
+        val withCafe = s.copy(services = mapOf("cafeteria" to 2))
+        assertEquals(Balance.services[0].spend * 2 * price, Economy.of(withCafe).serviceSpend, 1e-9)
     }
 
     @Test

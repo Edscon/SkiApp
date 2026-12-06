@@ -1,0 +1,309 @@
+# Balance de SkiApp
+
+Todos los números de la economía están en un único archivo:
+[`app/src/main/java/com/skiapp/data/Balance.kt`](../app/src/main/java/com/skiapp/data/Balance.kt).
+`MountainMap.kt` solo dice **dónde** está cada ranura (geometría y grafo), y `SkierSim.kt` solo tiene
+constantes visuales de los puntos: ninguno de los dos cambia cuánto se gana.
+
+Este documento recoge las fórmulas, las tablas, el ritmo medido por el test y cómo ajustarlo.
+
+---
+
+## 1. Fórmulas
+
+La economía se calcula con tasas agregadas (`Economy.of(state)`), no simulando a cada esquiador,
+así que escala a millones y el progreso offline es exacto.
+
+```
+precio_zona     = priceMult de la zona abierta              (×1 · ×2,5 · ×7,5)
+forfait         = 5 € × precio_zona × mejoras de forfait
+gasto           = Σ servicios (gasto × unidades × mejora del servicio) × precio_zona   (€ por esquiador)
+afluencia       = Σ generadores (tasa × unidades × hitos × mejora del generador)       (esq/min)
+demanda         = afluencia × mult_reputación × mult_variedad × mejoras de afluencia
+capacidad       = mín(Σ capacidad de remontes, Σ capacidad de pistas)
+atendidos       = mín(demanda, capacidad)                       ← solo pagan estos
+ocupación       = demanda / capacidad
+satisfacción    = 1                si ocupación' ≤ 1
+                  1 / ocupación'²  si no               (ocupación' = ocupación / tolerancia a la cola)
+                  y nunca menos que el suelo de las mejoras (Cañones de nieve: 60 %)
+ingresos (€/s)  = atendidos / 60 × (forfait + gasto × satisfacción)
+toque (€)       = forfait × mult_toque + parte_toque × ingresos/s      (parte_toque = 1 % + mejoras)
+cuello botella  = ninguno si ocupación ≤ 1; si no, el menor de remontes / pistas
+```
+
+**Reputación** (0–5 ★, empieza en 2,5). En cada tick se acerca a `satisfacción × 5` con una
+constante de tiempo de 20 s: `rep += (objetivo − rep) × (1 − e^(−dt/20))`. Así recorre el ~95 % del
+camino en un minuto. Multiplica la afluencia: `mult_reputación = 0,5 + rep / 5` (×0,5 con 0 ★,
+×1,5 con 5 ★).
+
+**Variedad.** Según los colores distintos de pista abiertos, la afluencia sube
++0 % / +0 % / +10 % / +25 % / +50 % (0 / 1 / 2 / 3 / 4 colores).
+
+**Costes**
+
+| Qué | Fórmula |
+|---|---|
+| Generadores | `base × 1,15ⁿ`. Hitos: ×2 al tener 10, 25, 50 y 100 unidades (acumulables) |
+| Servicios | `base × 1,25ⁿ` |
+| Compra ×10 / Máx | Serie geométrica `base · rⁿ · (rᵏ − 1) / (r − 1)`. Máx = el mayor k que se puede pagar |
+| Remontes | Cada nivel es el tipo siguiente: `coste del tipo × costMult de la zona`. Construir (nivel 0 → 1) incluye abrir su pista principal |
+| Telecabina +k | Más allá de la Telecabina: capacidad `950 × 1,5ᵏ`, coste `350 K € × 2,5ᵏ` (× zona) |
+| Pistas | Capacidad `base(dificultad) × capacityMult × 1,6^(nivel−1)`. Abrir: `coste(dificultad) × costMult`. Nivel n → n+1: `apertura × 1,5 × 2,2^(n−1)` |
+
+**Progreso offline.** Al volver se gana al ritmo del momento del cierre:
+`ingresos/s × mín(ausencia, tope)`, con tope de 4 h (+4 h con *Vigilancia nocturna*). Los tiempos
+negativos (cambios de hora) cuentan como 0. El aviso «Mientras no estabas…» solo sale si la ausencia
+pasa de 60 s y se ganó algo. Si hay dos ausencias seguidas sin cerrar el aviso, se suman.
+
+---
+
+## 2. Tablas
+
+### Generadores de afluencia
+
+| Generador | Coste base | esq/min por unidad |
+|---|---:|---:|
+| Taquillero | 15 € | 2 |
+| Cartel en la carretera | 110 € | 9 |
+| Web de reservas | 1,2 K € | 48 |
+| Autobús desde la ciudad | 13 K € | 250 |
+| Agencia de viajes | 145 K € | 1.300 |
+| Hotel a pie de pista | 1,7 M € | 7.000 |
+| Tren de la nieve | 21 M € | 38.000 |
+| Aeropuerto regional | 280 M € | 210.000 |
+
+### Servicios
+
+El gasto es por esquiador atendido y por unidad, antes del multiplicador de precios de la zona.
+
+| Servicio | Zona | Coste base | Gasto por unidad |
+|---|---|---:|---:|
+| Cafetería | Debutantes | 200 € | 0,5 € |
+| Alquiler de material | Debutantes | 2,2 K € | 1,5 € |
+| Escuela de esquí | Zona media | 28 K € | 4,5 € |
+| Tienda | Zona media | 380 K € | 13 € |
+| Restaurante panorámico | Cumbre | 300 M € | 40 € |
+| Après-ski | Cumbre | 4 B € | 120 € |
+
+### Tipos de remonte
+
+| Nivel de tipo | Tipo | Plazas | Capacidad (esq/min) | Coste en la zona 1 |
+|---:|---|---:|---:|---:|
+| 0 | Cinta | 1 | 10 | 60 € |
+| 1 | Telesquí | 1 | 24 | 120 € |
+| 2 | Telesilla 2 | 2 | 60 | 900 € |
+| 3 | Telesilla 4 | 4 | 150 | 6,5 K € |
+| 4 | Telesilla 6 desembragable | 6 | 380 | 48 K € |
+| 5 | Telecabina | 8 | 950 | 350 K € |
+| 5 + k | Telecabina +k | 8 | 950 × 1,5ᵏ | 350 K € × 2,5ᵏ |
+
+### Pistas
+
+| Dificultad | Capacidad a nivel 1 (zona 1) | Coste de apertura (zona 1) |
+|---|---:|---:|
+| Verde | 12 esq/min | 50 € |
+| Azul | 16 esq/min | 300 € |
+| Roja | 20 esq/min | 2,5 K € |
+| Negra | 24 esq/min | 15 K € |
+
+### Zonas
+
+| Zona | Coste de apertura | Precios (forfait y servicios) | Capacidad de sus ranuras | Coste de sus ranuras |
+|---|---:|---:|---:|---:|
+| Debutantes | — | ×1 | ×1 | ×1 |
+| Zona media | 60 K € | ×2,5 | ×5 | ×80 |
+| Cumbre | 12 B € | ×7,5 | ×60 | ×900 |
+
+### Ranuras del mapa (`MountainMap.kt`)
+
+| Remonte | Zona | Se construye como | Abre la pista | Requisito |
+|---|---|---|---|---|
+| Debutantes | 1 | Cinta (ya construido al empezar) | Conejo (verde) | — |
+| El Prado | 1 | Telesquí | Prado (azul) | — |
+| El Collado | 2 | Telesquí | Pinar (azul) | — |
+| El Bosque | 2 | Telesquí | Bosque (azul) | — |
+| La Cumbre | 3 | Telesilla 2 | Cumbre (roja) | El Collado |
+| El Glaciar | 3 | Telesilla 2 | Glaciar (negra) | El Bosque |
+
+Pistas: Conejo y Ardilla (verdes) y Prado y Mirador (azules) en Debutantes. Pinar y Bosque (azules)
+y Collado y Rebeco (rojas) en la Zona media. Cumbre (roja) y Águila, Glaciar y Diablo (negras) en la
+Cumbre.
+
+### Mejoras únicas (27)
+
+| Mejora | Coste | Efecto | Aparece con |
+|---|---:|---|---|
+| TPV rápido | 60 € | Toque ×2 | 25 toques |
+| Uniformes para taquilleros | 400 € | Taquillero ×2 | 10 × Taquillero |
+| Engrase de cables | 1,2 K € | Capacidad de remontes ×1,25 | 3 niveles de remonte en total |
+| Máquina pisapistas | 2,5 K € | Capacidad de pistas ×1,2 | 3 pistas abiertas |
+| Carteles luminosos | 3,5 K € | Cartel en la carretera ×2 | 10 × Cartel en la carretera |
+| Forfait digital | 7,5 K € | Afluencia ×1,25 | 5 K € ganados |
+| Menú del día | 10 K € | Cafetería ×2 | 10 × Cafetería |
+| Tarjeta de fidelidad | 15 K € | Toque +2 % de los ingresos/s | 500 toques |
+| Web en varios idiomas | 45 K € | Web de reservas ×2 | 10 × Web de reservas |
+| Material premium | 80 K € | Alquiler de material ×2 | 10 × Alquiler de material |
+| Megafonía de colas | 100 K € | Tolerancia a la cola ×1,1 | 60 K € ganados |
+| Cañones de nieve | 250 K € | Satisfacción mínima 60 % | Zona media |
+| Vigilancia nocturna | 300 K € | Tope offline +4 h | Zona media |
+| Autobuses eléctricos | 550 K € | Autobús desde la ciudad ×2 | 10 × Autobús desde la ciudad |
+| Torniquetes automáticos | 800 K € | Capacidad de remontes ×1,25 | Zona media y 8 niveles de remonte en total |
+| Patrulla de pistas | 1,2 M € | Capacidad de pistas ×1,25 | 6 pistas abiertas |
+| Forfait de temporada | 2 M € | Forfait ×1,5 | Zona media y 1 M € ganados |
+| Monitores titulados | 3 M € | Escuela de esquí ×2 | 10 × Escuela de esquí |
+| Paquetes con hotel | 6 M € | Agencia de viajes ×2 | 10 × Agencia de viajes |
+| App de la estación | 10 M € | Toque +3 % de los ingresos/s | 2.000 toques |
+| Escaparate en la plaza | 40 M € | Tienda ×2 | 10 × Tienda |
+| Spa del hotel | 80 M € | Hotel a pie de pista ×2 | 10 × Hotel a pie de pista |
+| Marca de lujo | 150 M € | Forfait ×2 | Cumbre |
+| Tren directo | 1 B € | Tren de la nieve ×2 | 10 × Tren de la nieve |
+| Terraza al sol | 10 B € | Restaurante panorámico ×2 | 10 × Restaurante panorámico |
+| Vuelos chárter | 15 B € | Aeropuerto regional ×2 | 10 × Aeropuerto regional |
+| DJ en la terraza | 150 B € | Après-ski ×2 | 10 × Après-ski |
+
+### Otras constantes
+
+| Constante | Valor |
+|---|---|
+| Tick del motor | 0,1 s (10 Hz); el render va a cada frame |
+| Autoguardado | cada 15 s y al pasar a segundo plano |
+| Forfait base · parte del toque | 5 € · 1 % de los ingresos/s |
+| Reputación | empieza en 2,5 ★, máx. 5 ★, τ = 20 s, multiplicador ×0,5–×1,5 |
+| Offline | tope 4 h; aviso a partir de 60 s de ausencia |
+| Puntos (solo visual) | máx. 300, 3–6 bajadas por esquiador, escala 1 · 2 · 5 · 10 · 20 · 50…; en cola se vuelven naranjas a los 8 s y rojos a los 14 s, y se marchan a los 20 s |
+
+---
+
+## 3. Desbloqueo progresivo (`Unlocks.kt`)
+
+Lo desvelado se guarda en la partida y ya no desaparece.
+
+| Elemento | Aparece cuando… |
+|---|---|
+| Taquillero | desde el principio |
+| Cada generador siguiente | tienes al menos 1 del anterior y has ganado el 35 % de su coste base |
+| Pestaña Remontes | la ocupación llega al 80 %, hay cuello de botella o has ganado 120 € |
+| Pestaña Pistas | las pistas son el cuello de botella, suman 3 niveles de remonte o abres la Zona media |
+| Pestaña Servicios | has ganado 120 € (60 % de la Cafetería) |
+| Cada servicio | su zona está abierta, tienes al menos 1 del anterior y has ganado el 35 % de su coste |
+| Pestaña Mejoras | alguna mejora cumple sus requisitos |
+| Tarjeta de la zona siguiente (en Remontes) | has ganado el 25 % de su coste (el cartel del mapa se ve siempre) |
+
+---
+
+## 4. Ritmo: objetivos y resultado
+
+El test `PacingTest` simula una partida. Un bot toca la Taquilla 2 veces por segundo y compra siempre
+lo que antes se amortiza: `espera hasta poder pagarlo + coste / ganancia`, con la ganancia medida en
+ingresos por segundo a la reputación de equilibrio. Solo ve lo que la interfaz enseñaría.
+
+Remontes y pistas se complementan (la capacidad es el mínimo de los dos), y la capacidad no sirve sin
+demanda que la llene. Por eso el bot también valora parejas remonte + pista y ampliaciones
+(capacidad nueva más los generadores necesarios para llenarla), como haría un jugador que mira la
+barra de demanda/capacidad.
+
+| Hito | Objetivo | Resultado del bot |
+|---|---|---|
+| Primera automatización (primer generador) | < 1 min | 2,3 s |
+| Primera mejora de remonte | < 5 min | 0,6 min (construye El Prado); sube la Cinta a Telesquí a los 2,1 min |
+| Zona media | 20–40 min | 24,8 min |
+| Cumbre | 1,5–3 h | 1 h 46 min (105,8 min) |
+| Rato más largo sin nada que merezca la pena comprar | < 25 min (comprobación extra de fluidez) | 16,9 min (ahorrando para la Cumbre) |
+
+Partida del bot:
+
+| Minuto | Zona | Ingresos | Demanda | Capacidad |
+|---:|---|---:|---:|---:|
+| 10 | Debutantes | 34,4 €/s | 151 esq/min | 150 esq/min |
+| 20 | Debutantes | 145 €/s | 361 | 362 |
+| 24,8 | → abre la Zona media | 361 €/s | | |
+| 30 | Zona media | 1,2 K €/s | 676 | 675 |
+| 40 | Zona media | 27,9 K €/s | 4,2 K | 4,3 K |
+| 50 | Zona media | 244 K €/s | 13,7 K | 12,6 K |
+| 60 | Zona media | 1,4 M €/s | 39,6 K | 37,4 K |
+| 70 | Zona media | 3,9 M €/s | 92,7 K | 84,1 K |
+| 80 | Zona media | 7,0 M €/s | 130 K | 126 K |
+| 90 | Zona media | 10,5 M €/s | 197 K | 189 K |
+| 105,8 | → abre la Cumbre | 31,6 M €/s | | |
+
+Lo que se ve en la partida:
+
+- **Debutantes (0–25 min).** Al principio manda el toque. En segundos llega el primer Taquillero, y
+  enseguida hay que alternar Taquilleros con remontes y pistas. La estación va casi siempre al
+  límite de su capacidad, que es la gracia de la gestión.
+- **Zona media (25–106 min).** Abrirla multiplica los precios ×2,5 y trae ranuras de capacidad ×5.
+  Los ingresos crecen deprisa hasta el minuto 90. Los últimos ~17 min se ahorra para la Cumbre,
+  cuyo cartel enseña el progreso.
+- **Cumbre (desde 1 h 46 min).** Triplica los precios (×7,5) y trae ranuras ×60, el Restaurante y el
+  Après-ski. Fuera del test, si el bot sigue jugando: 0,86 B €/s a las 2 h, 12 B €/s a las 2 h 30 min
+  y ~90 B €/s a las 5 h, sin parones de más de 17 min. Sin prestigio (fase 2), a partir de aquí el
+  juego es abierto: remontes «Telecabina +k», niveles de pista y servicios sin límite.
+
+El bot es optimista: toca sin parar y nunca se equivoca. Un jugador real irá algo más lento, así que
+conviene dejar al bot en la mitad baja de cada rango.
+
+---
+
+## 5. Cómo ajustar
+
+1. Cambia los números de `Balance.kt`.
+2. Lanza el test de ritmo e imprime la partida del bot:
+
+   ```bash
+   ./gradlew testDebugUnitTest --tests com.skiapp.engine.PacingTest -PshowTestOutput --rerun
+   ```
+
+   (`--rerun` lo ejecuta aunque Gradle crea que no ha cambiado nada; sin `-q`, que ocultaría la
+   salida.) El informe también queda en
+   `app/build/test-results/testDebugUnitTest/TEST-com.skiapp.engine.PacingTest.xml`.
+   Lista la primera compra de cada cosa, un resumen cada 10 min, los hitos y el rato más largo sin
+   comprar.
+3. Si un hito se sale de su rango, el test falla y dice cuál y por cuánto.
+4. Lanza también `./gradlew test`: los demás tests leen los valores de `Balance` y no números fijos.
+
+Qué tocar según lo que quieras cambiar:
+
+| Para… | toca… |
+|---|---|
+| Que la primera automatización llegue antes o después | coste del Taquillero, `BASE_TICKET_PRICE` |
+| Mover la Zona media | `ZoneDef(2).unlockCost`, costes de los generadores y remontes baratos |
+| Acelerar o frenar la Zona media | `ZoneDef(2).costMult`, `ZoneDef(2).priceMult`, `LIFT_EXTRA_COST_GROWTH` |
+| Mover la Cumbre | `ZoneDef(3).unlockCost` (cuidado: más caro = más rato ahorrando) |
+| Que los servicios pesen más o menos | `SERVICE_GROWTH` y el gasto de cada servicio |
+| Que las colas castiguen más o menos | la fórmula de satisfacción, `megafonia` y `canones` |
+| Más o menos tiempo offline | `OFFLINE_CAP_HOURS` y la mejora `vigilancia` |
+
+**Ahorro antes de cada zona.** El bot deja de comprar cuando abrir la zona siguiente se amortiza
+antes que cualquier otra cosa. A partir de ahí, el rato de ahorro es más o menos
+`coste de la zona / ingresos/s`. Subir el coste de la Cumbre la retrasa, pero alarga ese rato. Para
+retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
+
+---
+
+## 6. Decisiones y desviaciones del enunciado
+
+- **Cinta 10 esq/min y pista verde 12 (el enunciado sugería 6 y 8).** Probadas las dos opciones con
+  el test de ritmo. Con 6/8 la estación se satura con 2–3 Taquilleros, las pistas verdes (que se
+  suben mucho de nivel en Debutantes) frenan toda la zona baja (74 €/s a los 20 min frente a
+  145 €/s) y la Zona media se va a los 28,8 min. Con 10/12, el remonte sigue siendo el primer cuello
+  de botella, con un poco más de margen para aprender.
+- **Los servicios se pagan según la satisfacción** (`forfait + gasto × satisfacción`). Si no, cuando
+  la demanda supera la capacidad saturar la estación casi no costaría nada: los atendidos ya están
+  topados por la capacidad. Así las colas se notan en la caja, no solo en la reputación.
+- **El multiplicador de la zona se aplica a forfait y servicios** (el enunciado solo hablaba del
+  forfait). Sin él, el gasto en servicios acababa siendo casi todos los ingresos y abrir una zona
+  apenas se notaba.
+- **Servicios con crecimiento 1,25 (los generadores, 1,15).** Su valor crece con el número de
+  atendidos. Con 1,15 se convertían en una inversión desbocada que eclipsaba todo lo demás.
+- **Remontes más allá de la Telecabina («Telecabina +k»)**: ×1,5 de capacidad por ×2,5 de coste. Así
+  cada ranura sigue creciendo y nunca se acaba la capacidad. Con ×6, el valor anterior, había un
+  parón de 47 min sin nada útil que comprar antes de la Cumbre.
+- **Construir un remonte abre su pista principal** (su coste va incluido), para que ningún remonte
+  quede sin bajada.
+- **Ranuras de la Zona media ×80 de coste.** Frenan la subida de la Zona media para que no se agote
+  mucho antes de la Cumbre.
+- **Servicios y mejoras de la Cumbre caros** (Restaurante 300 M €, Après-ski 4 B €). Están pensados
+  para los ingresos con los que se llega a la Cumbre (~30 M €/s). Con precios más bajos, el
+  Restaurante se amortizaba en segundos y la Cumbre se «ganaba» en 4 minutos.
+- **Tocar nunca empeora la satisfacción.** El toque da dinero directamente y su punto solo aparece si
+  hay hueco en la cola (`SkierSim.spawnFromTap`), tal como pide el enunciado.

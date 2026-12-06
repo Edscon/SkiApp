@@ -21,7 +21,7 @@ object Preview {
 
     /** € de gasto por esquiador que añade comprar [qty] unidades del servicio [id]. */
     fun serviceGain(eco: Economy, id: String, qty: Int): Double =
-        Services.def(id).spend * qty * eco.modifiers.service(id)
+        Services.def(id).spend * qty * eco.modifiers.service(id) * eco.priceMult
 
     /** Capacidad del remonte [id] ahora y con un nivel más (esq/min). */
     fun liftCapacity(s: GameState, eco: Economy, id: String): Pair<Double, Double> {

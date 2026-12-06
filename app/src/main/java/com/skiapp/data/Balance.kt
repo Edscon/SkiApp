@@ -9,8 +9,11 @@ data class ServiceDef(val id: String, val zone: Int, val baseCost: Double, val s
 /** Tipo de remonte. [capacity] en esq/min, [speed] en unidades de mapa por segundo (solo visual). */
 data class LiftTypeDef(val id: String, val seats: Int, val capacity: Double, val speed: Float, val cost: Double)
 
-/** Zona de la estación: abrirla multiplica el precio del forfait y habilita sus ranuras. */
-data class ZoneDef(val zone: Int, val unlockCost: Double, val ticketMult: Double, val capacityMult: Double, val costMult: Double)
+/**
+ * Zona de la estación: abrirla multiplica los precios (forfait y gasto en servicios) y habilita sus
+ * ranuras, cuyos remontes y pistas tienen más capacidad ([capacityMult]) y cuestan más ([costMult]).
+ */
+data class ZoneDef(val zone: Int, val unlockCost: Double, val priceMult: Double, val capacityMult: Double, val costMult: Double)
 
 /** Efecto de una mejora única. */
 sealed interface Effect {
@@ -84,14 +87,14 @@ object Balance {
     )
 
     // --- Servicios (gasto por esquiador) ---
-    const val SERVICE_GROWTH = 1.15
+    const val SERVICE_GROWTH = 1.25
     val services: List<ServiceDef> = listOf(
         ServiceDef("cafeteria", 1, 200.0, 0.5),
-        ServiceDef("alquiler", 1, 2_200.0, 2.5),
-        ServiceDef("escuela", 2, 28_000.0, 12.0),
-        ServiceDef("tienda", 2, 380_000.0, 60.0),
-        ServiceDef("restaurante", 3, 5_500_000.0, 300.0),
-        ServiceDef("apres", 3, 75_000_000.0, 1_500.0),
+        ServiceDef("alquiler", 1, 2_200.0, 1.5),
+        ServiceDef("escuela", 2, 28_000.0, 4.5),
+        ServiceDef("tienda", 2, 380_000.0, 13.0),
+        ServiceDef("restaurante", 3, 300_000_000.0, 40.0),
+        ServiceDef("apres", 3, 4_000_000_000.0, 120.0),
     )
 
     // --- Remontes ---
@@ -105,7 +108,7 @@ object Balance {
     )
     /** Más allá de la telecabina: cada nivel extra ("Telecabina +1, +2…") multiplica capacidad y coste. */
     const val LIFT_EXTRA_CAPACITY_GROWTH = 1.5
-    const val LIFT_EXTRA_COST_GROWTH = 6.0
+    const val LIFT_EXTRA_COST_GROWTH = 2.5
 
     // --- Pistas ---
     /** Capacidad (esq/min) de una pista de nivel 1 en la zona 1, por dificultad. */
@@ -129,9 +132,9 @@ object Balance {
 
     // --- Zonas ---
     val zones: List<ZoneDef> = listOf(
-        ZoneDef(1, unlockCost = 0.0, ticketMult = 1.0, capacityMult = 1.0, costMult = 1.0),
-        ZoneDef(2, unlockCost = 60_000.0, ticketMult = 3.0, capacityMult = 8.0, costMult = 30.0),
-        ZoneDef(3, unlockCost = 60_000_000.0, ticketMult = 9.0, capacityMult = 60.0, costMult = 900.0),
+        ZoneDef(1, unlockCost = 0.0, priceMult = 1.0, capacityMult = 1.0, costMult = 1.0),
+        ZoneDef(2, unlockCost = 60_000.0, priceMult = 2.5, capacityMult = 5.0, costMult = 80.0),
+        ZoneDef(3, unlockCost = 12_000_000_000.0, priceMult = 7.5, capacityMult = 60.0, costMult = 900.0),
     )
     fun zone(z: Int): ZoneDef = zones[(z - 1).coerceIn(0, zones.size - 1)]
 
@@ -161,9 +164,9 @@ object Balance {
         UpgradeDef("spa", 80_000_000.0, Effect.GeneratorMult("hotel", 2.0), listOf(Req.Generator("hotel", 10))),
         UpgradeDef("marca", 150_000_000.0, Effect.TicketMult(2.0), listOf(Req.Zone(3))),
         UpgradeDef("tren_directo", 1_000_000_000.0, Effect.GeneratorMult("tren", 2.0), listOf(Req.Generator("tren", 10))),
-        UpgradeDef("terraza", 1_500_000_000.0, Effect.ServiceMult("restaurante", 2.0), listOf(Req.Service("restaurante", 10))),
+        UpgradeDef("terraza", 10_000_000_000.0, Effect.ServiceMult("restaurante", 2.0), listOf(Req.Service("restaurante", 10))),
         UpgradeDef("vuelos", 15_000_000_000.0, Effect.GeneratorMult("aeropuerto", 2.0), listOf(Req.Generator("aeropuerto", 10))),
-        UpgradeDef("dj", 20_000_000_000.0, Effect.ServiceMult("apres", 2.0), listOf(Req.Service("apres", 10))),
+        UpgradeDef("dj", 150_000_000_000.0, Effect.ServiceMult("apres", 2.0), listOf(Req.Service("apres", 10))),
     )
 
     // --- Simulación visual de puntos ---

@@ -376,11 +376,11 @@ private fun ZoneCard(state: GameState, eco: Economy, next: ZoneDef, actions: Gam
         tint = Palette.Blue,
         title = stringResource(R.string.zone_card_title, stringResource(ContentNames.zone(next.zone))),
         badge = null,
-        effect = stringResource(R.string.zone_card_desc, Fmt.compact(next.ticketMult / current.ticketMult)),
+        effect = stringResource(R.string.zone_card_desc, Fmt.compact(next.priceMult / current.priceMult)),
         note = stringResource(
             R.string.zone_card_ticket,
             Fmt.money(eco.ticketPrice),
-            Fmt.money(eco.ticketPrice / current.ticketMult * next.ticketMult),
+            Fmt.money(eco.ticketPrice / current.priceMult * next.priceMult),
         ),
         action = stringResource(R.string.action_unlock_zone),
         cost = next.unlockCost,

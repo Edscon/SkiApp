@@ -1,0 +1,291 @@
+# SkiApp
+
+Juego incremental y de gestión para Android en el que diriges una estación de esquí. Empiezas con
+una colina, una cinta transportadora y una pista verde. Vendes forfaits tocando la Taquilla,
+inviertes lo que ganas y la conviertes en un gran dominio esquiable.
+
+La estética es plana y clara: los esquiadores son puntos que hacen cola, suben en los remontes y
+bajan por las pistas en tiempo real. La longitud de la cola **es** el indicador de saturación.
+
+<p>
+  <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
+  <img src="docs/img/cuello_botella.png" width="240" alt="Cuello de botella en los remontes: cola naranja y roja">
+  <img src="docs/img/zona_media.png" width="240" alt="Tarjeta para abrir la Zona media">
+</p>
+<p><img src="docs/img/cumbre.png" width="480" alt="La montaña entera con la Cumbre abierta"></p>
+
+*(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
+tras ejecutar `./gradlew test -PuiTests`.)*
+
+- 100 % offline: sin permiso de internet, sin anuncios y sin analíticas.
+- Kotlin + Jetpack Compose (Material 3), una sola Activity, solo en vertical. minSdk 26,
+  compileSdk 37.2 y targetSdk 37.
+- Todo es vectorial: la montaña se dibuja en un `Canvas` con un bucle `withFrameNanos`.
+
+---
+
+## Compilar e instalar
+
+**Requisitos**
+
+- JDK 17 o superior (probado con OpenJDK 21).
+- Android SDK con la plataforma **android-37.2** y build-tools 37. Indica dónde está con la variable
+  `ANDROID_HOME` o con `sdk.dir=...` en `local.properties`.
+- El wrapper descarga Gradle 9.9.3. El proyecto usa AGP 9.5.3, con su Kotlin integrado (2.5.0).
+
+Para compilar la versión de depuración:
+
+```bash
+./gradlew assembleDebug
+```
+
+El APK queda en `app/build/outputs/apk/debug/app-debug.apk`. Para instalarlo en un móvil (con la
+depuración USB activada) o en un emulador:
+
+```bash
+./gradlew installDebug
+```
+
+o, con el APK ya compilado:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Para la versión de publicación (minificada con R8):
+
+```bash
+./gradlew assembleRelease
+```
+
+Esto genera `app/build/outputs/apk/release/app-release-unsigned.apk`, sin firmar. Fírmala con tu
+clave (`apksigner`) o añade un `signingConfig` en `app/build.gradle.kts`.
+
+## Tests
+
+```bash
+./gradlew test
+```
+
+Son 57 tests JVM, rápidos y sin emulador:
+
+| Archivo | Qué comprueba |
+|---|---|
+| `engine/CostsTest` | Costes geométricos, compra ×10 y Máx (serie geométrica) y bordes de lo asequible |
+| `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos |
+| `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick y reinicio |
+| `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos y cuándo se avisa |
+| `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), duraciones y extremos |
+| `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía |
+| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida y comprueba los hitos (ver más abajo) |
+| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida, tolera campos nuevos o que faltan y JSON corrupto |
+| `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
+| `render/SkierSimTest` | La cola de puntos crece con cuello de botella y se vacía al mejorar el remonte; el pool nunca se desborda |
+| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla y reiniciar |
+
+```bash
+./gradlew test -PuiTests
+```
+
+Añade 22 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
+las fichas, el aviso offline y los ajustes. También guardan capturas en `app/screenshots/`. Son más
+lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan con
+`-PuiTests`.
+
+## Ajustar el balance
+
+Todos los números están en
+[`app/src/main/java/com/skiapp/data/Balance.kt`](app/src/main/java/com/skiapp/data/Balance.kt), y
+**[docs/balance.md](docs/balance.md)** los documenta: fórmulas, tablas, ritmo medido y qué tocar en
+cada caso.
+
+Después de cambiar algo, lanza el test de ritmo con la partida del bot en pantalla:
+
+```bash
+./gradlew testDebugUnitTest --tests com.skiapp.engine.PacingTest -PshowTestOutput --rerun
+```
+
+El bot toca 2 veces por segundo y compra siempre lo que antes se amortiza. Estos son sus
+resultados actuales:
+
+| Hito | Objetivo | Bot |
+|---|---|---|
+| Primera automatización | < 1 min | 2,3 s |
+| Primera mejora de remonte | < 5 min | 0,6 min |
+| Zona media | 20–40 min | 24,8 min |
+| Cumbre | 1,5–3 h | 1 h 46 min |
+| Rato más largo sin nada útil que comprar (extra) | < 25 min | 16,9 min |
+
+---
+
+## Estructura del proyecto
+
+```
+app/src/main/java/com/skiapp/
+├── MainActivity.kt          Única Activity: tema, pantalla y ciclo de vida (onStart/onStop → ViewModel)
+├── engine/                  Lógica y fórmulas en Kotlin puro (sin Android)
+│   ├── GameState.kt         Estado serializable e inmutable de la partida
+│   ├── GameEngine.kt        tick(dt), toque, presupuestos, compras, zonas y progreso offline
+│   ├── Economy.kt           Foto derivada del estado: demanda, capacidad, satisfacción, ingresos…
+│   ├── Costs.kt             Costes geométricos y compra múltiple
+│   ├── Unlocks.kt           Desbloqueo progresivo de pestañas y tarjetas
+│   ├── Preview.kt           «Qué cambiaría si compro esto» para las tarjetas y fichas
+│   └── Fmt.kt               Números compactos en español (1,2 K · 3,4 M · 5,6 B…)
+├── data/                    Balance y guardado
+│   ├── Balance.kt           TODOS los números de balance
+│   ├── MountainMap.kt       Mapa predefinido (0–1): ranuras de remontes y pistas, grafo y relieve
+│   ├── SaveCodec.kt         JSON ↔ GameState, con versión y migraciones
+│   └── SaveRepository.kt    DataStore: carga, guardado en segundo plano, archivo corrupto
+├── render/                  Montaña y puntos
+│   ├── MountainRenderer.kt  Dibujo plano de relieve, pistas, remontes, edificios y puntos
+│   ├── SkierSim.kt          Simulación visual de los puntos (pool fijo de 300)
+│   ├── Camera.kt            Encuadre por zona y zoom out suave al abrir zonas
+│   ├── Geo.kt               Geometría precalculada (curvas de las pistas, longitudes)
+│   └── Palette.kt           Paleta del juego
+└── ui/                      Pantalla y componentes Compose
+    ├── GameViewModel.kt     Bucle a 10 Hz, StateFlows, autoguardado, offline y acciones
+    ├── GameActions.kt       Lo que la interfaz puede pedirle al juego
+    ├── GameScreen.kt        HUD + montaña + panel; aviso de cuello de botella, fichas y diálogos
+    ├── Hud.kt               Dinero, €/s, esq/min, reputación y barra demanda/capacidad
+    ├── MountainView.kt      Canvas con bucle de frames, toques y texto flotante «+5 €»
+    ├── ShopPanel.kt         Panel plegable con pestañas y selector ×1 / ×10 / Máx
+    ├── OfferCard.kt         Tarjeta de compra con barra de progreso hasta poder pagarla
+    ├── DetailSheet.kt       Ficha de remonte, pista, edificio o zona
+    ├── Dialogs.kt           «Mientras no estabas…» y Ajustes
+    └── …                    Textos, iconos propios y tema
+```
+
+Los tests están en `app/src/test` (JVM) y `app/src/uiTest` (solo con `-PuiTests`).
+
+## Modelo de datos
+
+**`GameState`** es todo lo que se guarda: un `data class` inmutable que el motor copia en cada
+cambio.
+
+| Campo | Qué es |
+|---|---|
+| `version` | Versión del formato de guardado (migraciones en `SaveCodec.migrate`) |
+| `money`, `totalEarned`, `totalSkiers`, `taps`, `playSeconds` | Dinero y estadísticas |
+| `reputation` | 0–5 ★ (empieza en 2,5) |
+| `zone` | Zona más alta abierta (1 Debutantes, 2 Zona media, 3 Cumbre) |
+| `generators`, `services` | Unidades compradas de cada uno, por id |
+| `lifts`, `slopes` | Nivel de cada ranura por id (0 = sin construir o cerrada) |
+| `upgrades` | Mejoras únicas compradas |
+| `revealed` | Pestañas y tarjetas ya desveladas (no vuelven a ocultarse) |
+| `lastSeenEpochMs` | Última vez que se vio la partida, para el progreso offline |
+| `vibration` | Ajuste de vibración |
+
+Los mapas usan **ids de texto**, no posiciones, así que añadir contenido no rompe las partidas
+guardadas.
+
+**`Economy`** es una foto derivada del estado: demanda, capacidad, atendidos, satisfacción,
+ingresos, valor del toque y cuello de botella. Nunca se guarda; se recalcula con
+`Economy.of(state)`.
+
+**`Balance` y `MountainMap`** son contenido estático: qué hay y dónde.
+
+**Guardado.** El estado se guarda como JSON (kotlinx.serialization) en DataStore Preferences
+(archivo `skiapp`, clave `save_json`). Al cargar se ignoran los campos desconocidos y los que faltan
+toman su valor por defecto. Todo pasa por `migrate`, que también sanea valores imposibles. Si el
+archivo está corrupto se empieza una partida nueva en vez de cerrar la app.
+
+## Cómo funciona por dentro
+
+```
+toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEngine (puro) ──▶ GameState nuevo
+       ▲                                                                       │
+       └──────────── Compose (HUD, montaña, panel) ◀── StateFlow<GameState> ◀──┘
+```
+
+- **Lógica a tick fijo.** Mientras la app está visible, el ViewModel llama a
+  `GameEngine.tick(state, 0,1 s)` 10 veces por segundo. Si la app se atasca, recupera hasta 1 s de
+  golpe.
+- **Render a cada frame.** `MountainView` redibuja el `Canvas` con `withFrameNanos`. Compose solo se
+  recompone cuando cambia el estado del juego, no en cada frame.
+- **Puntos.** `SkierSim` vive en arrays de tamaño fijo, un pool de 300 puntos, y no crea objetos por
+  frame. Representa las mismas tasas que la economía divididas por una escala (● = 1, 2, 5, 10…
+  esquiadores). Cuando la economía dice que los remontes son el cuello de botella, cada remonte
+  embarca solo su capacidad y la cola crece sola.
+- **Guardado y offline.** Se guarda cada 15 s y al pasar a segundo plano (`onStop`). Al volver
+  (`onStart`), una vez cargada la partida, se suma lo ganado fuera y aparece «Mientras no
+  estabas…». Hasta que la carga termina no se guarda nada, para no pisar la partida buena.
+
+---
+
+## Decisiones y desviaciones
+
+Donde el enunciado era ambiguo se eligió la opción más simple. Estas son las decisiones que
+cambian algo visible.
+
+**Economía** (con números y motivos en [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado))
+
+- La Cinta da 10 esq/min y la pista verde 12; el enunciado sugería 6 y 8. Se midieron ambas con el
+  test de ritmo, y con 6/8 la zona baja se atasca.
+- Ingresos = `atendidos/60 × (forfait + gasto × satisfacción)`: con colas, los esquiadores gastan
+  menos en servicios. Así saturar la estación cuesta dinero, no solo reputación.
+- Abrir una zona multiplica los precios del forfait **y de los servicios** (×2,5 y ×7,5). Si no,
+  las zonas apenas se notaban.
+- Los remontes siguen subiendo después de la Telecabina («Telecabina +k», capacidad ×1,5 por
+  coste ×2,5), y construir un remonte abre su pista principal.
+- Además de los cuatro hitos pedidos, el test de ritmo comprueba que nunca pasen más de 25 min sin
+  nada que merezca la pena comprar.
+
+**Interfaz**
+
+- El aviso «Cuello de botella» flota sobre la montaña, arriba a la derecha, en vez de ir dentro del
+  HUD. Así, al aparecer y desaparecer, no mueve la montaña ni el panel.
+- El panel de compras tiene altura fija: cambiar de pestaña no mueve la montaña.
+- Tocar la Taquilla siempre vende, así que no tiene ficha. Los remontes, pistas, edificios y el
+  cartel de la zona siguiente sí abren su ficha.
+- Los ajustes van en un diálogo (engranaje del HUD) con vibración, estadísticas, versión y
+  «Reiniciar partida» con confirmación. Reiniciar crea la pantalla de nuevo (simulación, cámara y
+  pestañas desde cero) y conserva el ajuste de vibración.
+- El aviso offline solo aparece si la ausencia pasa de 60 s y se ganó algo; las ausencias más
+  cortas se suman sin avisar.
+- La escala de los puntos se elige con los esquiadores atendidos, de modo que la montaña no pase de
+  ~300 puntos. La leyenda «● = 10 esquiadores» aparece al pasar de 1.
+- La vibración usa el *haptic feedback* de la vista, así que no hace falta el permiso `VIBRATE`.
+
+**Técnica**
+
+- El Kotlin integrado de AGP 9 sustituye al plugin `kotlin-android`.
+- Robolectric está fijado en **4.17**: el runtime nativo de 4.18.x daba HTTP 429 (límite de
+  peticiones) al descargarse de Maven Central. Para no depender de esa descarga, los tests de UI
+  quedan detrás de `-PuiTests`.
+- kotlinx-coroutines-test está en 1.9.0, la misma versión de corrutinas que ya traen DataStore y
+  Lifecycle.
+- Lint no da errores. Quedan 3 avisos a propósito:
+  - Dos `NewerVersionAvailable`, por las versiones fijadas que se explican arriba.
+  - `ObsoleteSdkInt`, por la carpeta `mipmap-anydpi-v26`: renombrarla a `mipmap-anydpi` rompe el
+    enlazado de recursos con esta versión de AGP.
+
+## Preparado para la fase 2
+
+La fase 2 no está implementada, pero la arquitectura la admite sin rehacer nada:
+
+- **Temporadas con prestigio («Cerrar temporada» → Copos de oro).** Se añade un campo a `GameState`
+  con valor por defecto, y las partidas antiguas lo cargan sin migrar. El bonus permanente entra en
+  `Modifiers.of(state)`, el único sitio que suma multiplicadores. «Cerrar temporada» sería un
+  `GameEngine.reset` que conserva los Copos, como ya conserva la vibración.
+- **Logros.** Un `Set<String>` como `upgrades` o `revealed`, revisado en una pasada como la de
+  `Unlocks.update` tras cada tick y compra.
+- **Eventos de nevada.** Un evento activo con hora de fin en el estado, aplicado como un
+  multiplicador temporal más en `Modifiers`. El progreso offline es una sola multiplicación
+  (ingresos/s × tiempo con tope), así que bastaría partir la ausencia en dos tramos: antes y
+  después de que acabe el evento.
+- **Precio del forfait ajustable.** El forfait se calcula en un único sitio (`Economy.of`). Bastaría
+  un factor de precio en el estado y una curva de elasticidad sobre la demanda.
+- **Esquí nocturno.** Una mejora (`Effect`) que amplía las horas de apertura: un multiplicador de
+  afluencia o una franja horaria en `Economy`. Los efectos son un `sealed interface` al que se le
+  añaden casos.
+
+## Limitaciones conocidas
+
+- **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render
+  está pensado para ello: pool fijo de puntos, nada de objetos nuevos por frame, geometría
+  precalculada y recomposición solo cuando cambia el estado. Aun así, conviene comprobarlo con el
+  perfilador en un gama media.
+- El ritmo se mide con un bot que juega perfecto. Un jugador real irá algo más lento; por eso el
+  bot queda en la mitad baja de cada rango.
+- El APK de publicación sale sin firmar.
