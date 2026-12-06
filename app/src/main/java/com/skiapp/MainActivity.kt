@@ -7,7 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.skiapp.ui.GameScreen
+import com.skiapp.ui.GameRoute
 import com.skiapp.ui.GameViewModel
 import com.skiapp.ui.theme.SkiTheme
 
@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        setContent { SkiTheme { GameScreen(vm) } }
+        setContent { SkiTheme { GameRoute(vm) } }
     }
 
     override fun onStart() {

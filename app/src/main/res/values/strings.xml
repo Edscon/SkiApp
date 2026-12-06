@@ -157,6 +157,15 @@
     <string name="requires_lift">Requiere el remonte %1$s</string>
     <string name="includes_slope">Incluye la pista %1$s</string>
     <string name="lift_title">%1$s · %2$s</string>
+    <string name="milestone_next">×2 al llegar a %1$d</string>
+    <string name="variety_new">Color nuevo: afluencia +%1$s</string>
+    <string name="note_join">%1$s · %2$s</string>
+    <string name="summary_flow">Demanda %1$s esq/min</string>
+    <string name="summary_capacity">Capacidad %1$s esq/min</string>
+    <string name="summary_services">Gasto %1$s €/esquiador</string>
+    <string name="hint_start">Toca la taquilla naranja de la montaña para vender forfaits. Con %1$s contratarás a tu primer taquillero.</string>
+    <string name="hint_grow">Cada taquillero trae esquiadores sin que toques nada. Sigue creciendo: aparecerán nuevas formas de atraer gente.</string>
+    <string name="tab_new">Nuevo</string>
     <string name="slope_title">%1$s · %2$s</string>
     <string name="not_built">Sin construir</string>
     <string name="closed">Cerrada</string>

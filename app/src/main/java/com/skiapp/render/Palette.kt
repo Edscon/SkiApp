@@ -13,7 +13,8 @@ object Palette {
     val PlazaEdge = Color(0xFFE1E7EF)
     /** Puntos y texto. */
     val Ink = Color(0xFF1F2A44)
-    val Muted = Color(0xFF66748A)
+    /** Texto secundario: contraste ≥ 4,5:1 sobre blanco, cielo y gris claro. */
+    val Muted = Color(0xFF56647A)
     val Green = Color(0xFF2E9E5B)
     val Blue = Color(0xFF2F6FDB)
     val Red = Color(0xFFD64545)

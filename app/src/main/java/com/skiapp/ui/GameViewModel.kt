@@ -4,9 +4,11 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.skiapp.data.Balance
+import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
+import com.skiapp.engine.Unlocks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +21,7 @@ import kotlinx.coroutines.launch
  * Flujo unidireccional: la interfaz llama a acciones, el motor devuelve un estado nuevo y
  * este se publica en [state]. La lógica avanza a tick fijo (10 Hz) mientras la app está visible.
  */
-class GameViewModel : ViewModel() {
+class GameViewModel : ViewModel(), GameActions {
 
     private val _state = MutableStateFlow(GameEngine.newGame(System.currentTimeMillis()))
     val state: StateFlow<GameState> = _state.asStateFlow()
@@ -59,16 +61,30 @@ class GameViewModel : ViewModel() {
         loop = null
     }
 
-    /** Toque en la Taquilla. Devuelve lo ganado para el texto flotante. */
-    fun tapTicket(): Double {
+    override fun tapTicket(): Double {
         val r = GameEngine.tap(_state.value)
         publish(r.state)
         return r.value
     }
 
-    private fun publish(s: GameState) {
+    override fun buyGenerator(id: String, mode: BuyMode) = act { GameEngine.buyGenerator(it, id, mode) }
+    override fun buyService(id: String, mode: BuyMode) = act { GameEngine.buyService(it, id, mode) }
+    override fun buyLift(id: String) = act { GameEngine.buyLift(it, id) }
+    override fun buySlope(id: String, mode: BuyMode) = act { GameEngine.buySlope(it, id, mode) }
+    override fun buyUpgrade(id: String) = act { GameEngine.buyUpgrade(it, id) }
+    override fun unlockZone() = act { GameEngine.unlockZone(it) }
+
+    /** Aplica una acción del motor; si es válida, publica el estado y desvela lo que toque al momento. */
+    private inline fun act(action: (GameState) -> GameState?): Boolean {
+        val next = action(_state.value) ?: return false
+        val eco = Economy.of(next)
+        publish(Unlocks.update(next, eco), eco)
+        return true
+    }
+
+    private fun publish(s: GameState, eco: Economy = Economy.of(s)) {
         _state.value = s
-        _economy.value = Economy.of(s)
+        _economy.value = eco
     }
 
     private companion object {
