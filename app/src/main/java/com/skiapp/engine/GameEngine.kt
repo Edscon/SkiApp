@@ -1,0 +1,226 @@
+package com.skiapp.engine
+
+import com.skiapp.data.Balance
+import com.skiapp.data.MountainMap
+import com.skiapp.data.Req
+import com.skiapp.data.UpgradeDef
+import kotlin.math.exp
+import kotlin.math.min
+
+/** Precio de una compra: cuántas unidades/niveles y cuánto cuestan en total. */
+data class Quote(val quantity: Int, val cost: Double, val affordable: Boolean)
+
+/** Por qué no se puede construir/abrir algo todavía. */
+enum class Availability { OK, ZONE_LOCKED, NEEDS_LIFT }
+
+data class TapResult(val state: GameState, val value: Double)
+
+data class OfflineResult(
+    val state: GameState,
+    /** Segundos realmente ausente. */
+    val elapsedSeconds: Double,
+    /** Segundos que se han contado (con el tope aplicado). */
+    val countedSeconds: Double,
+    val earned: Double,
+    val skiers: Double,
+    val capped: Boolean,
+)
+
+/**
+ * Motor del juego en Kotlin puro: sin dependencias de Android. Todas las funciones son puras:
+ * reciben un estado y devuelven otro (o null si la acción no es posible).
+ */
+object GameEngine {
+
+    fun newGame(nowMs: Long = 0L, vibration: Boolean = true): GameState =
+        GameState(lastSeenEpochMs = nowMs, vibration = vibration)
+
+    /** Reinicia la partida conservando los ajustes. */
+    fun reset(s: GameState, nowMs: Long): GameState = newGame(nowMs, s.vibration)
+
+    // ------------------------------------------------------------------ Tiempo
+
+    /** Avanza la simulación [dt] segundos. */
+    fun tick(s: GameState, dt: Double): GameState {
+        val eco = Economy.of(s)
+        val earned = eco.incomePerSecond * dt
+        val k = 1.0 - exp(-dt / Balance.REP_TAU_SECONDS)
+        val target = eco.satisfaction * Balance.REP_MAX
+        val next = s.copy(
+            money = s.money + earned,
+            totalEarned = s.totalEarned + earned,
+            totalSkiers = s.totalSkiers + eco.served / 60.0 * dt,
+            playSeconds = s.playSeconds + dt,
+            reputation = (s.reputation + (target - s.reputation) * k).coerceIn(0.0, Balance.REP_MAX),
+        )
+        return Unlocks.update(next, Economy.of(next, eco.modifiers))
+    }
+
+    /**
+     * Progreso mientras la app estaba cerrada: se gana al ritmo del momento del cierre,
+     * con tope de horas. Los tiempos negativos (cambios de hora) se ignoran.
+     */
+    fun applyOffline(s: GameState, nowMs: Long): OfflineResult {
+        val last = s.lastSeenEpochMs
+        val elapsed = if (last <= 0L) 0.0 else (nowMs - last) / 1000.0
+        if (elapsed <= 0.0) {
+            return OfflineResult(s.copy(lastSeenEpochMs = nowMs), 0.0, 0.0, 0.0, 0.0, false)
+        }
+        val eco = Economy.of(s)
+        val cap = eco.offlineCapHours * 3600.0
+        val counted = min(elapsed, cap)
+        val earned = eco.incomePerSecond * counted
+        val skiers = eco.served / 60.0 * counted
+        val next = s.copy(
+            money = s.money + earned,
+            totalEarned = s.totalEarned + earned,
+            totalSkiers = s.totalSkiers + skiers,
+            lastSeenEpochMs = nowMs,
+        )
+        return OfflineResult(next, elapsed, counted, earned, skiers, capped = elapsed > cap)
+    }
+
+    // ------------------------------------------------------------------ Taquilla
+
+    /** Un toque en la Taquilla: vende un forfait. */
+    fun tap(s: GameState): TapResult {
+        val value = Economy.of(s).clickValue
+        return TapResult(
+            s.copy(money = s.money + value, totalEarned = s.totalEarned + value, taps = s.taps + 1),
+            value,
+        )
+    }
+
+    // ------------------------------------------------------------------ Presupuestos
+
+    fun quoteGenerator(s: GameState, id: String, mode: BuyMode): Quote {
+        val def = Generators.def(id)
+        return geometricQuote(def.baseCost, Balance.GENERATOR_GROWTH, s.generatorCount(id), s.money, mode)
+    }
+
+    fun quoteService(s: GameState, id: String, mode: BuyMode): Quote {
+        val def = Services.def(id)
+        return geometricQuote(def.baseCost, Balance.SERVICE_GROWTH, s.serviceCount(id), s.money, mode)
+    }
+
+    /** Los remontes suben de nivel de uno en uno: cada nivel es un tipo nuevo. */
+    fun quoteLift(s: GameState, id: String): Quote {
+        val cost = Lifts.nextCost(MountainMap.lift(id), s.liftLevel(id))
+        return Quote(1, cost, s.money >= cost)
+    }
+
+    fun quoteSlope(s: GameState, id: String, mode: BuyMode): Quote {
+        val slot = MountainMap.slope(id)
+        val level = s.slopeLevel(id)
+        if (mode == BuyMode.ONE) {
+            val c = Slopes.nextCost(slot, level)
+            return Quote(1, c, s.money >= c)
+        }
+        val limit = if (mode == BuyMode.TEN) 10 else 500
+        var qty = 0
+        var total = 0.0
+        while (qty < limit) {
+            val c = Slopes.nextCost(slot, level + qty)
+            if (mode == BuyMode.MAX && total + c > s.money) break
+            total += c
+            qty++
+        }
+        if (qty == 0) {
+            val c = Slopes.nextCost(slot, level)
+            return Quote(1, c, false)
+        }
+        return Quote(qty, total, s.money >= total)
+    }
+
+    private fun geometricQuote(base: Double, growth: Double, owned: Int, money: Double, mode: BuyMode): Quote {
+        val qty = when (mode) {
+            BuyMode.ONE -> 1
+            BuyMode.TEN -> 10
+            BuyMode.MAX -> Costs.maxAffordable(base, growth, owned, money).coerceAtLeast(1)
+        }
+        val cost = Costs.bulk(base, growth, owned, qty)
+        return Quote(qty, cost, money >= cost)
+    }
+
+    // ------------------------------------------------------------------ Disponibilidad
+
+    fun liftAvailability(s: GameState, id: String): Availability {
+        val slot = MountainMap.lift(id)
+        if (slot.zone > s.zone) return Availability.ZONE_LOCKED
+        val req = slot.requiresLift
+        if (req != null && s.liftLevel(req) <= 0) return Availability.NEEDS_LIFT
+        return Availability.OK
+    }
+
+    fun slopeAvailability(s: GameState, id: String): Availability {
+        val slot = MountainMap.slope(id)
+        if (slot.zone > s.zone) return Availability.ZONE_LOCKED
+        val lift = MountainMap.liftReaching(slot.fromNode)
+        if (lift != null && s.liftLevel(lift.id) <= 0) return Availability.NEEDS_LIFT
+        return Availability.OK
+    }
+
+    fun serviceAvailable(s: GameState, id: String): Boolean = Services.def(id).zone <= s.zone
+
+    fun upgradeVisible(s: GameState, u: UpgradeDef): Boolean =
+        u.id !in s.upgrades && u.reqs.all { isMet(s, it) }
+
+    fun isMet(s: GameState, r: Req): Boolean = when (r) {
+        is Req.Earned -> s.totalEarned >= r.amount
+        is Req.Generator -> s.generatorCount(r.id) >= r.count
+        is Req.Service -> s.serviceCount(r.id) >= r.count
+        is Req.Zone -> s.zone >= r.zone
+        is Req.SlopesOpen -> s.slopes.values.count { it > 0 } >= r.count
+        is Req.LiftLevels -> s.lifts.values.sum() >= r.total
+        is Req.Taps -> s.taps >= r.count
+    }
+
+    fun nextZone(s: GameState) = Balance.zones.firstOrNull { it.zone == s.zone + 1 }
+
+    // ------------------------------------------------------------------ Compras
+
+    fun buyGenerator(s: GameState, id: String, mode: BuyMode): GameState? {
+        val q = quoteGenerator(s, id, mode)
+        if (!q.affordable) return null
+        return s.copy(money = s.money - q.cost, generators = s.generators + (id to s.generatorCount(id) + q.quantity))
+    }
+
+    fun buyService(s: GameState, id: String, mode: BuyMode): GameState? {
+        if (!serviceAvailable(s, id)) return null
+        val q = quoteService(s, id, mode)
+        if (!q.affordable) return null
+        return s.copy(money = s.money - q.cost, services = s.services + (id to s.serviceCount(id) + q.quantity))
+    }
+
+    /** Construye el remonte (y abre su pista principal) o lo sube un tipo. */
+    fun buyLift(s: GameState, id: String): GameState? {
+        if (liftAvailability(s, id) != Availability.OK) return null
+        val q = quoteLift(s, id)
+        if (!q.affordable) return null
+        val slot = MountainMap.lift(id)
+        val level = s.liftLevel(id)
+        var slopes = s.slopes
+        if (level == 0 && s.slopeLevel(slot.mainSlope) == 0) slopes = slopes + (slot.mainSlope to 1)
+        return s.copy(money = s.money - q.cost, lifts = s.lifts + (id to level + 1), slopes = slopes)
+    }
+
+    /** Abre la pista o la sube de nivel. */
+    fun buySlope(s: GameState, id: String, mode: BuyMode): GameState? {
+        if (slopeAvailability(s, id) != Availability.OK) return null
+        val q = quoteSlope(s, id, mode)
+        if (!q.affordable) return null
+        return s.copy(money = s.money - q.cost, slopes = s.slopes + (id to s.slopeLevel(id) + q.quantity))
+    }
+
+    fun buyUpgrade(s: GameState, id: String): GameState? {
+        val u = Balance.upgrades.firstOrNull { it.id == id } ?: return null
+        if (!upgradeVisible(s, u) || s.money < u.cost) return null
+        return s.copy(money = s.money - u.cost, upgrades = s.upgrades + id)
+    }
+
+    fun unlockZone(s: GameState): GameState? {
+        val z = nextZone(s) ?: return null
+        if (s.money < z.unlockCost) return null
+        return s.copy(money = s.money - z.unlockCost, zone = z.zone, revealed = s.revealed + "zone:${z.zone}")
+    }
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono: montaña blanca sobre fondo azul con un punto oscuro (un esquiador). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Montaña de fondo, más apagada -->
+    <path
+        android:fillColor="#FFB9CFF0"
+        android:pathData="M58,72 L72,46 L86,72 Z" />
+    <!-- Montaña principal -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M22,74 L50,30 L78,74 Z" />
+    <!-- Cara en sombra -->
+    <path
+        android:fillColor="#FFD9E3EE"
+        android:pathData="M50,30 L78,74 L58,74 Z" />
+    <!-- El esquiador -->
+    <path
+        android:fillColor="#FF1F2A44"
+        android:pathData="M44,58 m-4.5,0 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+</vector>

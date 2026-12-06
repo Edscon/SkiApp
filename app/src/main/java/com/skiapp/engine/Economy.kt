@@ -1,0 +1,226 @@
+package com.skiapp.engine
+
+import com.skiapp.data.Balance
+import com.skiapp.data.Difficulty
+import com.skiapp.data.Effect
+import com.skiapp.data.GeneratorDef
+import com.skiapp.data.LiftSlot
+import com.skiapp.data.LiftTypeDef
+import com.skiapp.data.MountainMap
+import com.skiapp.data.ServiceDef
+import com.skiapp.data.SlopeSlot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/** Multiplicadores acumulados por las mejoras compradas. */
+data class Modifiers(
+    val clickMult: Double = 1.0,
+    val clickShare: Double = Balance.BASE_CLICK_INCOME_SHARE,
+    val demandMult: Double = 1.0,
+    val generatorMult: Map<String, Double> = emptyMap(),
+    val serviceMult: Map<String, Double> = emptyMap(),
+    val liftMult: Double = 1.0,
+    val slopeMult: Double = 1.0,
+    val ticketMult: Double = 1.0,
+    val satisfactionFloor: Double = 0.0,
+    val queueTolerance: Double = 1.0,
+    val offlineHours: Double = Balance.OFFLINE_CAP_HOURS,
+) {
+    fun generator(id: String): Double = generatorMult[id] ?: 1.0
+    fun service(id: String): Double = serviceMult[id] ?: 1.0
+
+    companion object {
+        fun of(s: GameState): Modifiers {
+            if (s.upgrades.isEmpty()) return NONE
+            var m = Modifiers()
+            for (u in Balance.upgrades) {
+                if (u.id !in s.upgrades) continue
+                m = when (val e = u.effect) {
+                    is Effect.ClickMult -> m.copy(clickMult = m.clickMult * e.mult)
+                    is Effect.ClickIncomeShare -> m.copy(clickShare = m.clickShare + e.add)
+                    is Effect.DemandMult -> m.copy(demandMult = m.demandMult * e.mult)
+                    is Effect.GeneratorMult -> m.copy(generatorMult = m.generatorMult + (e.id to m.generator(e.id) * e.mult))
+                    is Effect.ServiceMult -> m.copy(serviceMult = m.serviceMult + (e.id to m.service(e.id) * e.mult))
+                    is Effect.LiftCapacityMult -> m.copy(liftMult = m.liftMult * e.mult)
+                    is Effect.SlopeCapacityMult -> m.copy(slopeMult = m.slopeMult * e.mult)
+                    is Effect.TicketMult -> m.copy(ticketMult = m.ticketMult * e.mult)
+                    is Effect.SatisfactionFloor -> m.copy(satisfactionFloor = max(m.satisfactionFloor, e.min))
+                    is Effect.QueueTolerance -> m.copy(queueTolerance = m.queueTolerance * e.mult)
+                    is Effect.OfflineHours -> m.copy(offlineHours = m.offlineHours + e.add)
+                }
+            }
+            return m
+        }
+
+        private val NONE = Modifiers()
+    }
+}
+
+/** Fórmulas de los generadores de afluencia. */
+object Generators {
+    fun def(id: String): GeneratorDef = Balance.generators.first { it.id == id }
+
+    /** Multiplicador por hitos: ×2 por cada hito (10, 25, 50, 100) alcanzado. */
+    fun milestoneMult(count: Int): Double {
+        var m = 1.0
+        for (h in Balance.MILESTONES) if (count >= h) m *= 2.0
+        return m
+    }
+
+    /** Esquiadores/min que aporta un generador con [count] unidades (antes de multiplicadores globales). */
+    fun rate(def: GeneratorDef, count: Int, mods: Modifiers): Double =
+        if (count <= 0) 0.0 else def.rate * count * milestoneMult(count) * mods.generator(def.id)
+
+    fun nextCost(def: GeneratorDef, owned: Int): Double = Costs.next(def.baseCost, Balance.GENERATOR_GROWTH, owned)
+}
+
+/** Fórmulas de los servicios. */
+object Services {
+    fun def(id: String): ServiceDef = Balance.services.first { it.id == id }
+    fun spend(def: ServiceDef, count: Int, mods: Modifiers): Double = def.spend * count * mods.service(def.id)
+}
+
+/** Fórmulas de los remontes. */
+object Lifts {
+    const val MAX_TYPE = 5
+
+    /** Índice de tipo (0 = Cinta … 5 = Telecabina, 6+ = Telecabina +k); -1 si no está construido. */
+    fun typeIndex(slot: LiftSlot, level: Int): Int = if (level <= 0) -1 else slot.minType + level - 1
+
+    fun typeDef(typeIndex: Int): LiftTypeDef = Balance.liftTypes[typeIndex.coerceIn(0, MAX_TYPE)]
+
+    /** Niveles extra por encima de la telecabina. */
+    fun extra(typeIndex: Int): Int = max(0, typeIndex - MAX_TYPE)
+
+    fun typeCapacity(typeIndex: Int): Double =
+        typeDef(typeIndex).capacity * Balance.LIFT_EXTRA_CAPACITY_GROWTH.pow(extra(typeIndex))
+
+    fun typeCost(typeIndex: Int): Double =
+        typeDef(typeIndex).cost * Balance.LIFT_EXTRA_COST_GROWTH.pow(extra(typeIndex))
+
+    fun capacity(slot: LiftSlot, level: Int, mods: Modifiers): Double {
+        if (level <= 0) return 0.0
+        return typeCapacity(typeIndex(slot, level)) * Balance.zone(slot.zone).capacityMult * mods.liftMult
+    }
+
+    /** Coste de subir de [level] a level + 1. Construir (nivel 0 → 1) incluye abrir su pista principal. */
+    fun nextCost(slot: LiftSlot, level: Int): Double {
+        val typeAfter = slot.minType + level
+        var cost = typeCost(typeAfter) * Balance.zone(slot.zone).costMult
+        if (level == 0) cost += Slopes.openCost(MountainMap.slope(slot.mainSlope))
+        return cost
+    }
+}
+
+/** Fórmulas de las pistas. */
+object Slopes {
+    fun capacity(slot: SlopeSlot, level: Int, mods: Modifiers): Double {
+        if (level <= 0) return 0.0
+        return Balance.slopeBaseCapacity.getValue(slot.difficulty) * Balance.zone(slot.zone).capacityMult *
+            Balance.SLOPE_LEVEL_CAPACITY_GROWTH.pow(level - 1) * mods.slopeMult
+    }
+
+    fun openCost(slot: SlopeSlot): Double =
+        Balance.slopeOpenCost.getValue(slot.difficulty) * Balance.zone(slot.zone).costMult
+
+    /** Coste de subir de [level] a level + 1 (nivel 0 → 1 es abrirla). */
+    fun nextCost(slot: SlopeSlot, level: Int): Double =
+        if (level <= 0) openCost(slot)
+        else openCost(slot) * Balance.SLOPE_FIRST_UPGRADE_FACTOR * Balance.SLOPE_LEVEL_COST_GROWTH.pow(level - 1)
+}
+
+/** Foto de la economía en un instante: todo lo que se deriva del estado. */
+data class Economy(
+    val ticketPrice: Double,
+    val serviceSpend: Double,
+    val baseDemand: Double,
+    val reputationMult: Double,
+    val varietyColors: Int,
+    val varietyMult: Double,
+    val demandMult: Double,
+    /** Esquiadores/min que querrían venir. */
+    val demand: Double,
+    val liftCapacity: Double,
+    val slopeCapacity: Double,
+    /** Esquiadores/min que la estación puede absorber: mín(remontes, pistas). */
+    val capacity: Double,
+    /** Esquiadores/min atendidos: mín(demanda, capacidad). Solo estos pagan. */
+    val served: Double,
+    val occupancy: Double,
+    val satisfaction: Double,
+    val incomePerSecond: Double,
+    val clickValue: Double,
+    val bottleneck: Bottleneck,
+    val offlineCapHours: Double,
+    val modifiers: Modifiers,
+) {
+    companion object {
+        fun of(s: GameState, mods: Modifiers = Modifiers.of(s)): Economy {
+            val ticket = Balance.BASE_TICKET_PRICE * Balance.zone(s.zone).ticketMult * mods.ticketMult
+
+            var spend = 0.0
+            for (def in Balance.services) spend += Services.spend(def, s.serviceCount(def.id), mods)
+
+            var baseDemand = 0.0
+            for (def in Balance.generators) baseDemand += Generators.rate(def, s.generatorCount(def.id), mods)
+
+            val rep = s.reputation.coerceIn(0.0, Balance.REP_MAX)
+            val repMult = Balance.REP_MULT_MIN + (Balance.REP_MULT_MAX - Balance.REP_MULT_MIN) * (rep / Balance.REP_MAX)
+
+            var colors = 0
+            for (d in Difficulty.entries) {
+                if (MountainMap.slopes.any { it.difficulty == d && s.slopeLevel(it.id) > 0 }) colors++
+            }
+            val varietyMult = 1.0 + Balance.VARIETY_BONUS[colors.coerceIn(0, Balance.VARIETY_BONUS.size - 1)]
+
+            val demand = baseDemand * repMult * varietyMult * mods.demandMult
+
+            var liftCap = 0.0
+            for (slot in MountainMap.lifts) liftCap += Lifts.capacity(slot, s.liftLevel(slot.id), mods)
+            var slopeCap = 0.0
+            for (slot in MountainMap.slopes) slopeCap += Slopes.capacity(slot, s.slopeLevel(slot.id), mods)
+            val capacity = min(liftCap, slopeCap)
+
+            val served = min(demand, capacity)
+            val occupancy = if (capacity > 0) demand / capacity else 0.0
+            val satisfaction = satisfaction(occupancy, mods)
+            // Los esquiadores descontentos gastan menos en servicios (ver docs/balance.md).
+            val income = served / 60.0 * (ticket + spend * satisfaction)
+            val click = ticket * mods.clickMult + mods.clickShare * income
+            val bottleneck = when {
+                occupancy <= 1.0 -> Bottleneck.NONE
+                liftCap <= slopeCap -> Bottleneck.LIFTS
+                else -> Bottleneck.SLOPES
+            }
+            return Economy(
+                ticketPrice = ticket,
+                serviceSpend = spend,
+                baseDemand = baseDemand,
+                reputationMult = repMult,
+                varietyColors = colors,
+                varietyMult = varietyMult,
+                demandMult = mods.demandMult,
+                demand = demand,
+                liftCapacity = liftCap,
+                slopeCapacity = slopeCap,
+                capacity = capacity,
+                served = served,
+                occupancy = occupancy,
+                satisfaction = satisfaction,
+                incomePerSecond = income,
+                clickValue = click,
+                bottleneck = bottleneck,
+                offlineCapHours = mods.offlineHours,
+                modifiers = mods,
+            )
+        }
+
+        /** 100 % mientras no haya saturación; por encima, 1/ocupación². */
+        fun satisfaction(occupancy: Double, mods: Modifiers): Double {
+            val occ = occupancy / mods.queueTolerance
+            val raw = if (occ <= 1.0) 1.0 else 1.0 / (occ * occ)
+            return max(raw, mods.satisfactionFloor)
+        }
+    }
+}

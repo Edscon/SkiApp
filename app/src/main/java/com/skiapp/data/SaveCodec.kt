@@ -1,0 +1,37 @@
+package com.skiapp.data
+
+import com.skiapp.engine.GameState
+import kotlinx.serialization.json.Json
+
+/**
+ * Convierte la partida a JSON y de vuelta. Es tolerante: ignora campos desconocidos (partidas de
+ * versiones futuras) y rellena con valores por defecto los que falten (partidas antiguas).
+ */
+object SaveCodec {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        coerceInputValues = true
+        allowSpecialFloatingPointValues = true
+    }
+
+    fun encode(state: GameState): String = json.encodeToString(GameState.serializer(), state)
+
+    /** Devuelve null si el texto no es una partida válida. */
+    fun decode(text: String): GameState? = try {
+        migrate(json.decodeFromString(GameState.serializer(), text))
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Punto único para migrar partidas de versiones anteriores del formato. */
+    private fun migrate(s: GameState): GameState {
+        var state = s
+        // if (state.version < 2) state = state.copy(...)  ← futuras migraciones aquí.
+        if (state.version != GameState.CURRENT_VERSION) state = state.copy(version = GameState.CURRENT_VERSION)
+        // Saneado: valores imposibles que podrían venir de una partida corrupta.
+        if (!state.money.isFinite()) state = state.copy(money = 0.0)
+        if (!state.reputation.isFinite()) state = state.copy(reputation = Balance.REP_START)
+        return state.copy(zone = state.zone.coerceIn(1, Balance.zones.size))
+    }
+}

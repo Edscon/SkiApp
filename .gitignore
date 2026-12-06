@@ -1,0 +1,13 @@
+# Gradle / Android Studio
+.gradle/
+build/
+/local.properties
+/.idea/
+*.iml
+.DS_Store
+/captures/
+.externalNativeBuild/
+.cxx/
+.kotlin/
+# Capturas generadas por los tests de UI (se regeneran con -PuiTests)
+/app/screenshots/

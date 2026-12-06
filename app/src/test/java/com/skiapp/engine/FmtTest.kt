@@ -1,0 +1,48 @@
+package com.skiapp.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FmtTest {
+    @Test
+    fun `numeros pequenos`() {
+        assertEquals("0", Fmt.compact(0.0))
+        assertEquals("0,17", Fmt.compact(0.1666))
+        assertEquals("5", Fmt.compact(5.0))
+        assertEquals("5,5", Fmt.compact(5.5))
+        assertEquals("12,5", Fmt.compact(12.5))
+        assertEquals("100", Fmt.compact(99.97))
+        assertEquals("999", Fmt.compact(999.4))
+    }
+
+    @Test
+    fun `sufijos`() {
+        assertEquals("1,0 K", Fmt.compact(999.96))
+        assertEquals("1,2 K", Fmt.compact(1_234.0))
+        assertEquals("12,3 K", Fmt.compact(12_345.0))
+        assertEquals("123 K", Fmt.compact(123_456.0))
+        assertEquals("1,0 M", Fmt.compact(999_950.0))
+        assertEquals("3,4 M", Fmt.compact(3.4e6))
+        assertEquals("5,6 B", Fmt.compact(5.6e9))
+        assertEquals("7,8 T", Fmt.compact(7.8e12))
+        assertEquals("1,0 Qa", Fmt.compact(1e15))
+    }
+
+    @Test
+    fun `extremos`() {
+        assertEquals("-1,5 K", Fmt.compact(-1_500.0))
+        assertEquals("1,23e40", Fmt.compact(1.234e40))
+        assertEquals("∞", Fmt.compact(Double.POSITIVE_INFINITY))
+        assertEquals("—", Fmt.compact(Double.NaN))
+    }
+
+    @Test
+    fun `unidades y duraciones`() {
+        assertEquals("1,2 K €", Fmt.money(1_200.0))
+        assertEquals("82 %", Fmt.percent(0.82))
+        assertEquals("2 h 13 min", Fmt.duration(2 * 3600 + 13 * 60 + 5.0))
+        assertEquals("45 min", Fmt.duration(45 * 60.0))
+        assertEquals("4 h", Fmt.duration(4 * 3600.0))
+        assertEquals("30 s", Fmt.duration(30.0))
+    }
+}

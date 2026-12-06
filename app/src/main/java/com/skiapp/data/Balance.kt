@@ -1,0 +1,172 @@
+package com.skiapp.data
+
+/** Generador de afluencia: cada unidad trae [rate] esquiadores por minuto. */
+data class GeneratorDef(val id: String, val baseCost: Double, val rate: Double)
+
+/** Servicio: cada unidad añade [spend] € de gasto por esquiador atendido. */
+data class ServiceDef(val id: String, val zone: Int, val baseCost: Double, val spend: Double)
+
+/** Tipo de remonte. [capacity] en esq/min, [speed] en unidades de mapa por segundo (solo visual). */
+data class LiftTypeDef(val id: String, val seats: Int, val capacity: Double, val speed: Float, val cost: Double)
+
+/** Zona de la estación: abrirla multiplica el precio del forfait y habilita sus ranuras. */
+data class ZoneDef(val zone: Int, val unlockCost: Double, val ticketMult: Double, val capacityMult: Double, val costMult: Double)
+
+/** Efecto de una mejora única. */
+sealed interface Effect {
+    data class ClickMult(val mult: Double) : Effect
+    data class ClickIncomeShare(val add: Double) : Effect
+    data class DemandMult(val mult: Double) : Effect
+    data class GeneratorMult(val id: String, val mult: Double) : Effect
+    data class ServiceMult(val id: String, val mult: Double) : Effect
+    data class LiftCapacityMult(val mult: Double) : Effect
+    data class SlopeCapacityMult(val mult: Double) : Effect
+    data class TicketMult(val mult: Double) : Effect
+    data class SatisfactionFloor(val min: Double) : Effect
+    data class QueueTolerance(val mult: Double) : Effect
+    data class OfflineHours(val add: Double) : Effect
+}
+
+/** Requisito para que una mejora aparezca. */
+sealed interface Req {
+    data class Earned(val amount: Double) : Req
+    data class Generator(val id: String, val count: Int) : Req
+    data class Service(val id: String, val count: Int) : Req
+    data class Zone(val zone: Int) : Req
+    data class SlopesOpen(val count: Int) : Req
+    data class LiftLevels(val total: Int) : Req
+    data class Taps(val count: Long) : Req
+}
+
+data class UpgradeDef(val id: String, val cost: Double, val effect: Effect, val reqs: List<Req>)
+
+/**
+ * TODOS los números de balance del juego. Están documentados en docs/balance.md.
+ * Para ajustar el ritmo, toca este archivo y ejecuta el test de ritmo (PacingTest).
+ */
+object Balance {
+    // --- Tiempo ---
+    const val TICK_SECONDS = 0.1
+    const val AUTOSAVE_SECONDS = 15.0
+
+    // --- Taquilla (clic) ---
+    const val BASE_TICKET_PRICE = 5.0
+    /** Parte de los ingresos/s que suma cada toque (1 %), ampliable con mejoras. */
+    const val BASE_CLICK_INCOME_SHARE = 0.01
+
+    // --- Satisfacción y reputación ---
+    const val REP_START = 2.5
+    const val REP_MAX = 5.0
+    /** Constante de tiempo: la reputación recorre ~95 % del camino en 3·τ = 60 s. */
+    const val REP_TAU_SECONDS = 20.0
+    const val REP_MULT_MIN = 0.5
+    const val REP_MULT_MAX = 1.5
+    /** Bonus de afluencia según colores distintos de pista abiertos (índice = nº de colores). */
+    val VARIETY_BONUS = doubleArrayOf(0.0, 0.0, 0.10, 0.25, 0.50)
+
+    // --- Progreso offline ---
+    const val OFFLINE_CAP_HOURS = 4.0
+
+    // --- Afluencia (generadores) ---
+    const val GENERATOR_GROWTH = 1.15
+    val MILESTONES = intArrayOf(10, 25, 50, 100)
+    val generators: List<GeneratorDef> = listOf(
+        GeneratorDef("taquillero", 15.0, 2.0),
+        GeneratorDef("cartel", 110.0, 9.0),
+        GeneratorDef("web", 1_200.0, 48.0),
+        GeneratorDef("autobus", 13_000.0, 250.0),
+        GeneratorDef("agencia", 145_000.0, 1_300.0),
+        GeneratorDef("hotel", 1_700_000.0, 7_000.0),
+        GeneratorDef("tren", 21_000_000.0, 38_000.0),
+        GeneratorDef("aeropuerto", 280_000_000.0, 210_000.0),
+    )
+
+    // --- Servicios (gasto por esquiador) ---
+    const val SERVICE_GROWTH = 1.15
+    val services: List<ServiceDef> = listOf(
+        ServiceDef("cafeteria", 1, 200.0, 0.5),
+        ServiceDef("alquiler", 1, 2_200.0, 2.5),
+        ServiceDef("escuela", 2, 28_000.0, 12.0),
+        ServiceDef("tienda", 2, 380_000.0, 60.0),
+        ServiceDef("restaurante", 3, 5_500_000.0, 300.0),
+        ServiceDef("apres", 3, 75_000_000.0, 1_500.0),
+    )
+
+    // --- Remontes ---
+    val liftTypes: List<LiftTypeDef> = listOf(
+        LiftTypeDef("cinta", seats = 1, capacity = 10.0, speed = 0.012f, cost = 60.0),
+        LiftTypeDef("telesqui", seats = 1, capacity = 24.0, speed = 0.018f, cost = 120.0),
+        LiftTypeDef("telesilla2", seats = 2, capacity = 60.0, speed = 0.022f, cost = 900.0),
+        LiftTypeDef("telesilla4", seats = 4, capacity = 150.0, speed = 0.026f, cost = 6_500.0),
+        LiftTypeDef("telesilla6", seats = 6, capacity = 380.0, speed = 0.032f, cost = 48_000.0),
+        LiftTypeDef("telecabina", seats = 8, capacity = 950.0, speed = 0.038f, cost = 350_000.0),
+    )
+    /** Más allá de la telecabina: cada nivel extra ("Telecabina +1, +2…") multiplica capacidad y coste. */
+    const val LIFT_EXTRA_CAPACITY_GROWTH = 1.5
+    const val LIFT_EXTRA_COST_GROWTH = 6.0
+
+    // --- Pistas ---
+    /** Capacidad (esq/min) de una pista de nivel 1 en la zona 1, por dificultad. */
+    val slopeBaseCapacity = mapOf(
+        Difficulty.GREEN to 12.0, Difficulty.BLUE to 16.0, Difficulty.RED to 20.0, Difficulty.BLACK to 24.0,
+    )
+    /** Coste de abrir una pista en la zona 1, por dificultad. */
+    val slopeOpenCost = mapOf(
+        Difficulty.GREEN to 50.0, Difficulty.BLUE to 300.0, Difficulty.RED to 2_500.0, Difficulty.BLACK to 15_000.0,
+    )
+    /** Cada nivel multiplica la capacidad de la pista por este valor… */
+    const val SLOPE_LEVEL_CAPACITY_GROWTH = 1.6
+    /** …y el coste del siguiente nivel por este otro. */
+    const val SLOPE_LEVEL_COST_GROWTH = 2.2
+    /** Coste del nivel 2 respecto al coste de apertura. */
+    const val SLOPE_FIRST_UPGRADE_FACTOR = 1.5
+    /** Velocidad de bajada (unidades de mapa/s, solo visual). */
+    val slopeSkiSpeed = mapOf(
+        Difficulty.GREEN to 0.030f, Difficulty.BLUE to 0.038f, Difficulty.RED to 0.046f, Difficulty.BLACK to 0.055f,
+    )
+
+    // --- Zonas ---
+    val zones: List<ZoneDef> = listOf(
+        ZoneDef(1, unlockCost = 0.0, ticketMult = 1.0, capacityMult = 1.0, costMult = 1.0),
+        ZoneDef(2, unlockCost = 60_000.0, ticketMult = 3.0, capacityMult = 8.0, costMult = 30.0),
+        ZoneDef(3, unlockCost = 60_000_000.0, ticketMult = 9.0, capacityMult = 60.0, costMult = 900.0),
+    )
+    fun zone(z: Int): ZoneDef = zones[(z - 1).coerceIn(0, zones.size - 1)]
+
+    // --- Mejoras únicas ---
+    val upgrades: List<UpgradeDef> = listOf(
+        UpgradeDef("tpv", 60.0, Effect.ClickMult(2.0), listOf(Req.Taps(25))),
+        UpgradeDef("uniformes", 400.0, Effect.GeneratorMult("taquillero", 2.0), listOf(Req.Generator("taquillero", 10))),
+        UpgradeDef("engrase", 1_200.0, Effect.LiftCapacityMult(1.25), listOf(Req.LiftLevels(3))),
+        UpgradeDef("pisapistas", 2_500.0, Effect.SlopeCapacityMult(1.2), listOf(Req.SlopesOpen(3))),
+        UpgradeDef("luminosos", 3_500.0, Effect.GeneratorMult("cartel", 2.0), listOf(Req.Generator("cartel", 10))),
+        UpgradeDef("forfait_digital", 7_500.0, Effect.DemandMult(1.25), listOf(Req.Earned(5_000.0))),
+        UpgradeDef("menu", 10_000.0, Effect.ServiceMult("cafeteria", 2.0), listOf(Req.Service("cafeteria", 10))),
+        UpgradeDef("fidelidad", 15_000.0, Effect.ClickIncomeShare(0.02), listOf(Req.Taps(500))),
+        UpgradeDef("web_idiomas", 45_000.0, Effect.GeneratorMult("web", 2.0), listOf(Req.Generator("web", 10))),
+        UpgradeDef("premium", 80_000.0, Effect.ServiceMult("alquiler", 2.0), listOf(Req.Service("alquiler", 10))),
+        UpgradeDef("megafonia", 100_000.0, Effect.QueueTolerance(1.1), listOf(Req.Earned(60_000.0))),
+        UpgradeDef("canones", 250_000.0, Effect.SatisfactionFloor(0.6), listOf(Req.Zone(2))),
+        UpgradeDef("vigilancia", 300_000.0, Effect.OfflineHours(4.0), listOf(Req.Zone(2))),
+        UpgradeDef("autobuses_e", 550_000.0, Effect.GeneratorMult("autobus", 2.0), listOf(Req.Generator("autobus", 10))),
+        UpgradeDef("torniquetes", 800_000.0, Effect.LiftCapacityMult(1.25), listOf(Req.Zone(2), Req.LiftLevels(8))),
+        UpgradeDef("patrulla", 1_200_000.0, Effect.SlopeCapacityMult(1.25), listOf(Req.SlopesOpen(6))),
+        UpgradeDef("temporada", 2_000_000.0, Effect.TicketMult(1.5), listOf(Req.Zone(2), Req.Earned(1_000_000.0))),
+        UpgradeDef("monitores", 3_000_000.0, Effect.ServiceMult("escuela", 2.0), listOf(Req.Service("escuela", 10))),
+        UpgradeDef("paquetes", 6_000_000.0, Effect.GeneratorMult("agencia", 2.0), listOf(Req.Generator("agencia", 10))),
+        UpgradeDef("app", 10_000_000.0, Effect.ClickIncomeShare(0.03), listOf(Req.Taps(2_000))),
+        UpgradeDef("escaparate", 40_000_000.0, Effect.ServiceMult("tienda", 2.0), listOf(Req.Service("tienda", 10))),
+        UpgradeDef("spa", 80_000_000.0, Effect.GeneratorMult("hotel", 2.0), listOf(Req.Generator("hotel", 10))),
+        UpgradeDef("marca", 150_000_000.0, Effect.TicketMult(2.0), listOf(Req.Zone(3))),
+        UpgradeDef("tren_directo", 1_000_000_000.0, Effect.GeneratorMult("tren", 2.0), listOf(Req.Generator("tren", 10))),
+        UpgradeDef("terraza", 1_500_000_000.0, Effect.ServiceMult("restaurante", 2.0), listOf(Req.Service("restaurante", 10))),
+        UpgradeDef("vuelos", 15_000_000_000.0, Effect.GeneratorMult("aeropuerto", 2.0), listOf(Req.Generator("aeropuerto", 10))),
+        UpgradeDef("dj", 20_000_000_000.0, Effect.ServiceMult("apres", 2.0), listOf(Req.Service("apres", 10))),
+    )
+
+    // --- Simulación visual de puntos ---
+    /** Bajadas que hace de media cada esquiador (entre 3 y 6). */
+    const val LAPS_MIN = 3
+    const val LAPS_MAX = 6
+    const val MAX_DOTS = 300
+}
