@@ -142,7 +142,7 @@ Son 141 tests JVM, rápidos y sin emulador:
 | `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda |
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
 | `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
-| `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; las casitas del pueblo caben en su fila sin tocarse ni tocar a quien anda por el paseo; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
+| `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila sin tocarse ni tocar a quien anda por el paseo; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
 | `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales y los ajustes del aviso de estación a tope |
 
 ```bash
@@ -240,7 +240,7 @@ app/src/main/java/com/skiapp/
 ├── render/                  Montaña y puntos
 │   ├── MountainRenderer.kt  Dibujo plano de relieve, pinos, pistas, remontes, edificios y puntos
 │   ├── SkierSim.kt          Simulación visual de los puntos (pool fijo de 400)
-│   ├── Layout.kt            Medidas compartidas: plaza, paseo, pie de los remontes, colas en zigzag, pistas y sus señales, casitas y pinos
+│   ├── Layout.kt            Medidas compartidas: plaza, paseo, pie de los remontes, colas en zigzag, pistas y sus señales, edificios y pinos
 │   ├── Camera.kt            Encuadre por zona, zoom out al abrir zonas y llegada a una estación
 │   ├── Geo.kt               Geometría precalculada (curvas de las pistas muestreadas, longitudes)
 │   └── Palette.kt           Paleta del juego
@@ -601,39 +601,39 @@ una en su commit.
 **Antes y después.** A la izquierda, antes de la fase 0; a la derecha, como está ahora. La leyenda
 de los puntos cambia porque antes se dibujaban de 2 a 5 veces menos de los previstos (fase 1); el
 juego es el mismo. Las 12 situaciones de `MountainScreenshotTest` están con el mismo nombre en
-`docs/img/antes/` y `docs/img/despues/`. Las casetas y estaciones de las fases 1 y 3 ya no están:
-se quitaron después (ver «Sin casetas», al final).
+`docs/img/antes/` y `docs/img/despues/`. Las casetas y estaciones de las fases 1 y 3, y las
+casitas con tejado de la fase 4, ya no están: se quitaron después (ver «Sin casetas», al final).
 
 <table>
   <tr><th>Antes</th><th>Después</th></tr>
   <tr>
     <td><img src="docs/img/antes/inicio.png" width="360" alt="Antes, primera partida: la pista es una línea fina y la Taquilla es un cuadrado naranja"></td>
-    <td><img src="docs/img/despues/inicio.png" width="360" alt="Después, primera partida: la pista es una cinta con su señal, la cinta tiene un cuadradito en cada punta, la Taquilla es una casita y hay pinos"></td>
+    <td><img src="docs/img/despues/inicio.png" width="360" alt="Después, primera partida: la pista es una cinta con su señal, la cinta tiene un cuadradito en cada punta y hay pinos"></td>
   </tr>
   <tr>
     <td><img src="docs/img/antes/cumbre.png" width="360" alt="Antes, la primera estación entera: pistas sin señal, remontes sin torres y los servicios como cuadrados al pie de las pistas"></td>
-    <td><img src="docs/img/despues/cumbre.png" width="360" alt="Después, la primera estación entera: pistas con su señal, remontes con torres y un cuadradito en cada punta, pinos y los servicios en una fila de casitas"></td>
+    <td><img src="docs/img/despues/cumbre.png" width="360" alt="Después, la primera estación entera: pistas con su señal, remontes con torres y un cuadradito en cada punta, pinos y los servicios en fila en la plaza"></td>
   </tr>
   <tr>
     <td><img src="docs/img/antes/gran_picos.png" width="360" alt="Antes, la Gran Estación entera: casi nadie en las pistas, y los servicios y las colas amontonados a su pie"></td>
-    <td><img src="docs/img/despues/gran_picos.png" width="360" alt="Después, la Gran Estación entera: esquiadores en la mayoría de las pistas, colas de puntos bajo cada remonte y la fila de casitas"></td>
+    <td><img src="docs/img/despues/gran_picos.png" width="360" alt="Después, la Gran Estación entera: esquiadores en la mayoría de las pistas, colas de puntos bajo cada remonte y los edificios en fila"></td>
   </tr>
   <tr>
-    <td><img src="docs/img/antes/teleferico_cola.png" width="360" alt="Antes, la entrada del teleférico: la cola es un bloque de puntos encima de las casas"></td>
-    <td><img src="docs/img/despues/teleferico_cola.png" width="360" alt="Después, la entrada del teleférico: la cola espera en zigzag bajo el cable, solo con puntos, y las casas tienen su fila"></td>
+    <td><img src="docs/img/antes/teleferico_cola.png" width="360" alt="Antes, la entrada del teleférico: la cola es un bloque de puntos encima de los edificios"></td>
+    <td><img src="docs/img/despues/teleferico_cola.png" width="360" alt="Después, la entrada del teleférico: la cola espera en zigzag bajo el cable, solo con puntos, y los edificios tienen su fila"></td>
   </tr>
 </table>
 
-- **Primera partida:** la pista pasa de línea a cinta con su señal (●). La Taquilla es una casita
-  y hay pinos, también bajo el velo de la Zona media. La cinta sigue con un cuadradito en cada
-  punta.
+- **Primera partida:** la pista pasa de línea a cinta con su señal (●) y hay pinos, también bajo el
+  velo de la Zona media. La cinta sigue con un cuadradito en cada punta y la Taquilla, naranja con
+  su icono.
 - **La primera estación entera:** cada pista tiene su señal (■ ▲ ◆) y los remontes, torres y
-  cabinas más pequeñas. Los servicios van en su fila de casitas y la plaza tiene caminos.
+  cabinas más pequeñas. Los servicios van en fila en la plaza, que tiene caminos.
 - **La Gran Estación entera, a 360 dp:** antes casi nadie bajaba por las pistas, y los servicios y
   las colas se amontonaban a su pie. Ahora se ven esquiadores en la mayoría de las pistas y cada
   cosa tiene su sitio.
-- **La entrada del teleférico:** antes la cola era un bloque de puntos encima de las casas. Ahora
-  espera en zigzag bajo el cable, solo con puntos, y las casas tienen su fila.
+- **La entrada del teleférico:** antes la cola era un bloque de puntos encima de los edificios.
+  Ahora espera en zigzag bajo el cable, solo con puntos, y los edificios tienen su fila.
 
 **Fase 0, diagnóstico.** Las capturas de antes están en `docs/img/antes/`, una por situación de
 `MountainScreenshotTest`. Los 12 tests de «Esquiadores sin bugs» de `SkierSimTest` fallan con el
@@ -753,14 +753,17 @@ la montaña hay pinos.
 No hizo falta tocar el dibujo. La galería de arriba usa ya las capturas nuevas; las dos de la
 montaña entera, a 480 px, el ancho al que se muestran.
 
-**Sin casetas.** Al jugador no le gustaron las casetas ni la cola vallada, así que los remontes
-vuelven a ser como antes de la mejora, abajo y arriba:
+**Sin casetas.** Al jugador no le gustaron las casetas ni la cola vallada, así que los remontes y
+los edificios vuelven a ser como antes de la mejora:
 
 - Cada remonte tiene un cuadradito en cada punta, sin casetas, edificios ni arcos. Las torres, las
   cabinas pequeñas y las señales de las pistas se quedan.
+- La Taquilla y los servicios son otra vez un rectángulo redondeado de su color con el icono en
+  blanco, sin tejado. Miden lo mismo que las casitas (26 × 20 y 20 × 16 dp), así que la fila de la
+  plaza y los toques no cambian.
 - La cola son solo puntos. En el pueblo esperan en el mismo zigzag de tres carriles bajo el
-  remonte y, si no cabe, siguen por el paseo: sin vallas, postes, rayas ni suelo, y sin pisar las
-  casas. En la montaña, en fila desde el nodo.
+  remonte y, si no cabe, siguen por el paseo: sin vallas, postes, rayas ni suelo, y sin pisar los
+  edificios. En la montaña, en fila desde el nodo.
 - Los que van a subir esperan en el pie del cable. En la telesilla, la telecabina y el teleférico
   el cable arranca un poco por encima de la plaza (5,5, 9,1 y 13,1 dp), para que lo que cuelga no
   la toque. En los primeros 8 dp de recorrido pasan a su silla, percha o cabina, y en los últimos 8

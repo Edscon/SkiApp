@@ -286,15 +286,15 @@ class MountainRenderer(private val density: Float) {
             if (extra > 0) badge(text, extra, geo, geos.badgeSide[top], cam)
         }
 
-        // --- Edificios: casitas con tejado y el icono de lo que son en la fachada ---
+        // --- Edificios: rectángulos redondeados con el icono de lo que son ---
         for (k in st.services.indices) {
             val def = st.services[k]
             if (s.serviceCount(def.id) <= 0) continue
             val c = serviceCenter(cam, map, def.id) ?: continue
             val selected = sel is Selection.Service && sel.id == def.id
-            house(
-                c, dp(Layout.BUILDING_W_DP), dp(Layout.BUILDING_H_DP), Palette.Building, Palette.HouseRoof,
-                icons.services[def.id], selected,
+            building(
+                c, dp(Layout.BUILDING_W_DP), dp(Layout.BUILDING_H_DP), Palette.Building, icons.services[def.id],
+                dp(SERVICE_ICON_DP), selected,
             )
         }
         val tc = ticketCenter(cam, map)
@@ -305,9 +305,9 @@ class MountainRenderer(private val density: Float) {
             val p = (time * 0.9f) % 1f
             drawCircle(Palette.Accent.copy(alpha = 0.45f * (1f - p)), dp(16f) + dp(16f) * p, tc, style = stroke(dp(2f)))
         }
-        house(
-            tc, dp(Layout.TICKET_W_DP) * bounce, dp(Layout.TICKET_H_DP) * bounce, Palette.Accent, Palette.AccentText,
-            icons.ticket, sel is Selection.TicketOffice,
+        building(
+            tc, dp(Layout.TICKET_W_DP) * bounce, dp(Layout.TICKET_H_DP) * bounce, Palette.Accent, icons.ticket,
+            dp(TICKET_ICON_DP) * bounce, sel is Selection.TicketOffice,
         )
 
         // --- Esquiadores ---
@@ -592,29 +592,19 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Casita plana, toda dentro de su rectángulo ([w] × [h] centrado en [c]): tejado a dos aguas que
-     * sobresale por los lados y, en la fachada, el icono en blanco de lo que es.
+     * Edificio plano, todo dentro de su rectángulo ([w] × [h] centrado en [c]): un rectángulo
+     * redondeado de su color con el icono en blanco de lo que es, de [iconSize] de lado.
      */
-    private fun DrawScope.house(c: Offset, w: Float, h: Float, wall: Color, roof: Color, icon: Painter?, selected: Boolean) {
+    private fun DrawScope.building(c: Offset, w: Float, h: Float, color: Color, icon: Painter?, iconSize: Float, selected: Boolean) {
         val l = c.x - w / 2f
         val t = c.y - h / 2f
         if (selected) {
             drawRoundRect(selectHalo, Offset(l - dp(4f), t - dp(4f)), Size(w + dp(8f), h + dp(8f)), CornerRadius(dp(7f)))
         }
-        val roofH = h * HOUSE_ROOF
-        val eave = w * HOUSE_EAVE
-        val wallH = h - roofH
-        drawRect(wall, Offset(l + eave, t + roofH), Size(w - 2f * eave, wallH))
-        shape.reset()
-        shape.moveTo(l, t + roofH)
-        shape.lineTo(c.x, t)
-        shape.lineTo(l + w, t + roofH)
-        shape.close()
-        drawPath(shape, roof)
+        drawRoundRect(color, Offset(l, t), Size(w, h), CornerRadius(dp(BUILDING_CORNER_DP)))
         if (icon != null) {
-            val size = wallH - dp(1f)
-            translate(c.x - size / 2f, t + roofH + (wallH - size) / 2f) {
-                with(icon) { draw(Size(size, size), colorFilter = white) }
+            translate(c.x - iconSize / 2f, c.y - iconSize / 2f) {
+                with(icon) { draw(Size(iconSize, iconSize), colorFilter = white) }
             }
         }
     }
@@ -871,9 +861,10 @@ class MountainRenderer(private val density: Float) {
         const val STATION_DP = 6f
         /** Ancho de los caminos que bajan del final de las pistas al paseo (dp). */
         const val PATH_DP = 5f
-        /** Casitas: alto del tejado (parte del alto) y alero a cada lado (parte del ancho). */
-        const val HOUSE_ROOF = 0.28f
-        const val HOUSE_EAVE = 0.1f
+        /** Edificios: radio de sus esquinas y lado del icono de los servicios y de la Taquilla (dp). */
+        const val BUILDING_CORNER_DP = 4f
+        const val SERVICE_ICON_DP = 12f
+        const val TICKET_ICON_DP = 15f
         /**
          * Pinos, en partes de su alto: el tronco; el piso de abajo, de la base del tronco a su punta;
          * el de arriba, de su base (con su ancho, en partes del de abajo) a la punta del pino.

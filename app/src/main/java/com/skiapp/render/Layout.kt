@@ -24,7 +24,7 @@ object Layout {
     /** Centro de la fila de edificios (Taquilla y servicios): bajo el paseo, sin tocar a quien anda por él. */
     const val ROW_DP = 33.5f
 
-    /** Casitas de los servicios y de la Taquilla, con su tejado: todo su dibujo cabe aquí (dp). */
+    /** Edificios de los servicios y la Taquilla: todo su dibujo cabe aquí (dp). */
     const val BUILDING_W_DP = 20f
     const val BUILDING_H_DP = 16f
     const val TICKET_W_DP = 26f

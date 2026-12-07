@@ -8,7 +8,7 @@ import kotlin.math.abs
 /**
  * Cómo se ven la base y sus detalles, en cualquier estación y con cualquier zoom: los pinos nunca
  * pisan pistas, remontes, colas, edificios ni la plaza; los caminos que bajan del final de las
- * pistas no cruzan colas ni el pie de un remonte; las casitas del pueblo caben en su fila sin
+ * pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila sin
  * tocarse; y los edificios de la montaña quedan lejos de pistas, remontes y colas.
  */
 class BaseLookTest {
@@ -55,7 +55,7 @@ class BaseLookTest {
     }
 
     @Test
-    fun `las casitas del pueblo caben en su fila sin tocarse`() {
+    fun `los edificios del pueblo caben en su fila sin tocarse`() {
         val fails = ArrayList<String>()
         for (st in Stations.all) {
             val map = st.map
@@ -107,7 +107,7 @@ class BaseLookTest {
     )
 
     private companion object {
-        /** Hueco mínimo entre dos casitas de la fila (dp). */
+        /** Hueco mínimo entre dos edificios de la fila (dp). */
         const val HOUSE_GAP_DP = 3f
     }
 }
