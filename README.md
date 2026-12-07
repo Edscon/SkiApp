@@ -373,7 +373,8 @@ cambian algo visible.
 
 - El aviso «Cuello de botella» flota sobre la montaña, arriba a la derecha, en vez de ir dentro del
   HUD. Así, al aparecer y desaparecer, no mueve la montaña ni el panel.
-- El panel de compras tiene altura fija: cambiar de pestaña no mueve la montaña.
+- El panel de compras tiene altura fija: cambiar de pestaña no mueve la montaña. Su lista mide un
+  tercio del alto de la pantalla (entre 180 y 300 dp).
 - Tocar la Taquilla siempre vende, así que no tiene ficha. Los remontes, pistas, edificios y el
   cartel de la zona siguiente sí abren su ficha.
 - Los ajustes van en un diálogo (engranaje del HUD) con vibración, aviso de estación a tope,
@@ -796,6 +797,11 @@ edificios, con la Taquilla en medio y los demás un poco más separados:
   que se compra. Con la plaza de antes, el test falla.
 
 La economía y el ritmo no cambian.
+
+**Panel más bajo.** El jugador quería que el panel de compras ocupara menos pantalla. Su lista pasa
+de un 38 % del alto de la pantalla (entre 200 y 340 dp) a un 33 % (entre 180 y 300 dp). En un móvil
+de 850 a 915 dp de alto, el panel empieza unos 40 dp más abajo y la montaña gana ese sitio. Se
+siguen viendo dos o tres tarjetas, y plegado sigue mostrando solo las pestañas.
 
 ## Limitaciones conocidas
 

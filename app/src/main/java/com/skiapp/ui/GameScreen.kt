@@ -162,8 +162,9 @@ fun GameScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Sky)) {
-        // La lista ocupa una altura fija: cambiar de pestaña no mueve la montaña.
-        val contentHeight = (maxHeight * 0.38f).coerceIn(200.dp, 340.dp)
+        // La lista ocupa una altura fija: cambiar de pestaña no mueve la montaña. Un tercio de la
+        // pantalla, más o menos: lo justo para ver dos o tres tarjetas y dejar sitio a la montaña.
+        val contentHeight = (maxHeight * 0.33f).coerceIn(180.dp, 300.dp)
         Column(Modifier.fillMaxSize()) {
             Hud(state, eco, Modifier.statusBarsPadding()) {
                 if (adsOn && (adReady || state.progress.turbo)) {
