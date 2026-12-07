@@ -11,13 +11,13 @@ import kotlin.math.max
  * Dónde puede ir un pino (o un edificio) de una estación sin pisar nada, con cualquier zoom: un
  * pino, dentro de la montaña (no en el glaciar ni en el lago) y por encima de la plaza; y los dos,
  * fuera de las pistas (con su borde, su señal y los saltos del snowpark), de los remontes (con lo
- * que cuelga del cable y sus torres), de las estaciones (con la insignia «+k» a un lado) y de los
- * edificios de la montaña.
+ * que cuelga del cable, sus torres y el pie del cable en la plaza), de los cuadrados de los nodos
+ * (con la insignia «+k» a un lado), de la fila de las colas de la montaña y de los edificios de la
+ * montaña.
  *
- * Todo se mide con lo más grande que puede llegar a haber: la pista más ancha, el tipo de remonte
- * más grande que puede tener cada uno, la estación de ese tipo. Y se mira en cada encuadre (todas
- * las zonas, en las dos pantallas de los tests): lo que mide en dp ocupa más mapa cuanto más lejos
- * está la cámara.
+ * Todo se mide con lo más grande que puede llegar a haber: la pista más ancha y cada tipo de
+ * remonte que puede tener cada uno. Y se mira en cada encuadre (todas las zonas, en las dos
+ * pantallas de los tests): lo que mide en dp ocupa más mapa cuanto más lejos está la cámara.
  */
 internal class PineRules(private val st: StationDef) {
     private val map = st.map
@@ -35,13 +35,16 @@ internal class PineRules(private val st: StationDef) {
         if (geo.slopes[j].slot.difficulty == Difficulty.PARK) PARK_REACH_DP else SLOPE_REACH_DP
     }
 
+    /** Los aspectos que puede tener cada remonte. */
+    private val liftVisuals: List<List<Int>> = geo.lifts.indices.map { visuals(it).toList() }
+
     /**
      * Alrededor del cable de cada remonte (dp), una caja por cada tipo que puede tener: medio ancho,
      * por encima y por debajo (la silla de 6 es ancha; la cabina del teleférico cuelga más).
      */
     private val liftReach: List<List<FloatArray>> = geo.lifts.indices.map { i ->
         val seats = (geo.lifts[i].slot.minType..st.maxLiftType).maxOf { st.liftTypes[it].seats }
-        visuals(i).map { v ->
+        liftVisuals[i].map { v ->
             when (v) {
                 SkierSim.VISUAL_CONVEYOR -> floatArrayOf(2.5f, 2.5f, 2.5f)
                 SkierSim.VISUAL_TBAR -> floatArrayOf(
@@ -63,50 +66,22 @@ internal class PineRules(private val st: StationDef) {
         }
     }
 
-    /** La estación más grande que puede haber en cada nodo: medio ancho, por encima y por debajo (dp). */
-    private val nodeReach = Array(geo.nodes.size) { n ->
-        val half = MountainRenderer.STATION_DP / 2f
-        val r = floatArrayOf(half, half, half)
-        for (i in geo.lifts.indices) {
-            if (geo.liftTopNode[i] != n && geo.liftBottomNode[i] != n) continue
-            for (v in visuals(i)) {
-                r[0] = max(r[0], Layout.stationHalfW(v))
-                r[1] = max(r[1], Layout.stationH(v) / 2f)
-                r[2] = max(r[2], Layout.stationH(v) / 2f)
-                // La caseta del telesquí va encima del nodo de arriba.
-                if (v == SkierSim.VISUAL_TBAR && geo.liftTopNode[i] == n) {
-                    r[0] = max(r[0], Layout.HUT_W_DP / 2f)
-                    r[1] = max(r[1], Layout.HUT_GAP_DP + Layout.HUT_H_DP)
-                }
-            }
-        }
-        r
-    }
-
-    /** La estación más grande que puede haber en el pueblo para cada remonte: medio ancho y alto (dp). */
-    private val baseReach = Array(geo.lifts.size) { i ->
-        val r = FloatArray(2)
-        for (v in visuals(i)) {
-            val (half, up) = when (v) {
-                SkierSim.VISUAL_CONVEYOR -> MountainRenderer.ARCH_HALF_DP + 1f to MountainRenderer.ARCH_H_DP + 1.5f
-                SkierSim.VISUAL_TBAR -> Layout.HUT_GAP_DP + Layout.HUT_W_DP to Layout.HUT_H_DP
-                else -> Layout.stationHalfW(v) to Layout.stationH(v)
-            }
-            r[0] = max(r[0], half)
-            r[1] = max(r[1], up)
-        }
-        r
+    /**
+     * El pie de cada remonte del pueblo con su cuadrado (dp): medio ancho y alto sobre la plaza, el
+     * del tipo que lo sube más. Por ahí suben los de la cola a esperar.
+     */
+    private val footReach = Array(geo.lifts.size) { i ->
+        STATION_HALF to liftVisuals[i].maxOf { Layout.footDp(it) } + STATION_HALF
     }
 
     /**
      * La insignia «+k» sale cuando un remonte ya tiene el mejor tipo de la estación, al lado de su
-     * estación de arriba: a la derecha o (si no cabe en la pantalla) a la izquierda. Su hueco, en dp
+     * punta de arriba: a la derecha o (si no cabe en la pantalla) a la izquierda. Su hueco, en dp
      * desde el nodo: de dónde a dónde en horizontal (a cada lado) y en vertical.
      */
-    private val badgeStation = SkierSim.visualOf(st.liftTypes[st.maxLiftType])
-    private val badgeNear = max(Layout.stationHalfW(badgeStation), MountainRenderer.STATION_DP / 2f) + MountainRenderer.BADGE_GAP_DP
+    private val badgeNear = MountainRenderer.BADGE_SIDE_DP + MountainRenderer.BADGE_GAP_DP
     private val badgeFar = badgeNear + BADGE_W_DP
-    private val badgeTop = -max(Layout.stationH(badgeStation), MountainRenderer.STATION_DP) / 2f
+    private val badgeTop = -MountainRenderer.BADGE_UP_DP
     private val badgeBottom = badgeTop + BADGE_H_DP
 
     /** Los aspectos que puede tener el remonte [i], de su tipo mínimo al máximo de su estación. */
@@ -141,8 +116,8 @@ internal class PineRules(private val st: StationDef) {
 
     /**
      * Qué pisa el rectángulo (l, t, r, b) (unidades de mapa) con este zoom y [gapDp] de margen: una
-     * pista, un remonte, una estación o su insignia, o un edificio de la montaña (menos
-     * [skipService]); null si nada.
+     * pista, un remonte o su pie, el cuadrado de un nodo o su insignia, la fila de una cola de la
+     * montaña o un edificio de la montaña (menos [skipService]); null si nada.
      */
     fun obstacle(l: Float, t: Float, r: Float, b: Float, wpd: Float, skipService: String?, gapDp: Float): String? {
         for (j in geo.slopes.indices) {
@@ -156,39 +131,45 @@ internal class PineRules(private val st: StationDef) {
         }
         for (k in geo.lifts.indices) {
             val g = geo.lifts[k]
+            val base = geo.liftBottomNode[k] < 0
             val n = ceil(g.length / wpd).toInt()
-            for (reach in liftReach[k]) {
+            for ((vi, reach) in liftReach[k].withIndex()) {
                 val half = (reach[0] + gapDp) * wpd
                 val up = (reach[1] + gapDp) * wpd
                 val down = (reach[2] + gapDp) * wpd
+                // El cable como se dibuja: en el pueblo arranca en su pie, más alto según el tipo.
+                val by = if (base) Layout.cableBottomY(liftVisuals[k][vi], map.plazaTop, wpd) else g.by
                 for (i in 0..n) {
-                    val px = g.x(i / n.toFloat())
-                    val py = g.y(i / n.toFloat())
+                    val f = i / n.toFloat()
+                    val px = g.bx + (g.tx - g.bx) * f
+                    val py = by + (g.ty - by) * f
                     if (overlap(l, t, r, b, px - half, py - up, px + half, py + down)) return "bajo el remonte ${g.slot.id}"
                 }
             }
-            if (geo.liftBottomNode[k] < 0) {
-                val bh = (baseReach[k][0] + gapDp) * wpd
-                val top = map.plazaTop - (baseReach[k][1] + gapDp) * wpd
-                if (overlap(l, t, r, b, g.bx - bh, top, g.bx + bh, map.plazaTop)) return "en la estación de ${g.slot.id}"
+            if (base) {
+                val bh = (footReach[k].first + gapDp) * wpd
+                val top = map.plazaTop - (footReach[k].second + gapDp) * wpd
+                if (overlap(l, t, r, b, g.bx - bh, top, g.bx + bh, map.plazaTop)) return "en el pie de ${g.slot.id}"
+            } else {
+                // La fila de su cola, que sale del nodo.
+                val node = geo.nodes[geo.liftBottomNode[k]]
+                val end = node.x + g.slot.queueDir * NODE_LINE_DP * wpd
+                val dot = (MountainRenderer.DOT_RADIUS_DP + gapDp) * wpd
+                val hit = overlap(l, t, r, b, minOf(node.x, end) - dot, node.y - dot, maxOf(node.x, end) + dot, node.y + dot)
+                if (hit) return "en la cola de ${g.slot.id}"
             }
         }
         val near = (badgeNear - gapDp) * wpd
         val far = (badgeFar + gapDp) * wpd
         val top = (badgeTop - gapDp) * wpd
         val bottom = (badgeBottom + gapDp) * wpd
+        val sq = (STATION_HALF + gapDp) * wpd
         for (n in geo.nodes.indices) {
             val node = geo.nodes[n]
-            val rr = nodeReach[n]
-            val station = overlap(
-                l, t, r, b,
-                node.x - (rr[0] + gapDp) * wpd, node.y - (rr[1] + gapDp) * wpd,
-                node.x + (rr[0] + gapDp) * wpd, node.y + (rr[2] + gapDp) * wpd,
-            )
-            if (station) return "en la estación ${node.id}"
+            if (overlap(l, t, r, b, node.x - sq, node.y - sq, node.x + sq, node.y + sq)) return "en el cuadrado de ${node.id}"
             val right = overlap(l, t, r, b, node.x + near, node.y + top, node.x + far, node.y + bottom)
             val left = overlap(l, t, r, b, node.x - far, node.y + top, node.x - near, node.y + bottom)
-            if (right || left) return "en la insignia «+k» de la estación ${node.id}"
+            if (right || left) return "en la insignia «+k» de ${node.id}"
         }
         for ((id, p) in map.serviceSpots) {
             if (p.y >= map.plazaTop || id == skipService) continue
@@ -216,6 +197,10 @@ internal class PineRules(private val st: StationDef) {
         /** La insignia «+k» más ancha («+99») y su alto (dp). */
         const val BADGE_W_DP = 20f
         const val BADGE_H_DP = 11f
+        /** Medio lado del cuadrado de cada punta de un remonte (dp). */
+        const val STATION_HALF = MountainRenderer.STATION_DP / 2f
+        /** Largo de la fila de una cola en la montaña, desde el nodo (dp). */
+        const val NODE_LINE_DP = DotRules.NODE_LINE_DP
 
         /** Distancia del punto (px, py) al rectángulo (l, t, r, b). */
         fun boxDist(px: Float, py: Float, l: Float, t: Float, r: Float, b: Float): Float =

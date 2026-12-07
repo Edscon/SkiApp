@@ -115,10 +115,8 @@ class MountainRenderer(private val density: Float) {
 
     private var cachedLegendScale = -1.0
 
-    /** Aspecto de cada remonte y de la estación de cada nodo en este frame; rectángulo de trabajo. */
+    /** Aspecto de cada remonte en este frame. */
     private var liftVis = IntArray(0)
-    private var nodeVis = IntArray(0)
-    private val rect = FloatArray(4)
 
     private fun stroke(widthPx: Float, dash: Int = 0, round: Boolean = true): Stroke {
         val key = (widthPx * 4f).toInt() * 8 + dash * 2 + if (round) 1 else 0
@@ -199,7 +197,7 @@ class MountainRenderer(private val density: Float) {
             val x = cam.sx(geo.px[end])
             drawLine(Palette.Walkway, Offset(x, cam.sy(geo.py[end])), Offset(x, walk), dp(PATH_DP))
         }
-        nodeVisuals(s, geos)
+        liftVisuals(s, geos)
 
         // --- Pistas ---
         val sel = ui.selection
@@ -246,7 +244,7 @@ class MountainRenderer(private val density: Float) {
             val slot = geo.slot
             val level = s.liftLevel(slot.id)
             if (level <= 0 && slot.zone > s.zone + 1 && reveal <= 0f) continue
-            // El cable arranca dentro de la estación del pueblo (o a ras de la plaza) o en el nodo.
+            // El cable arranca en su pie en la plaza (más alto si de él cuelgan sillas o cabinas) o en el nodo.
             val by = if (level > 0) cableBottomY(i, geos, map, wpd) else geo.by
             val b = Offset(cam.sx(geo.bx), cam.sy(by))
             val tp = Offset(cam.sx(geo.tx), cam.sy(geo.ty))
@@ -267,59 +265,25 @@ class MountainRenderer(private val density: Float) {
                 continue
             }
             drawLift(i, geo, Lifts.typeDef(st, Lifts.typeIndex(slot, level)), b, tp, by, sim, cam)
+            station(b, Palette.Cable, hollow = false)
+            station(tp, Palette.Cable, hollow = false)
         }
 
-        // --- Estaciones y colas ---
-        // Encima de los cables: las sillas y cabinas entran en ellas, y los que esperan dentro no se ven.
-        for (i in geos.lifts.indices) {
-            val geo = geos.lifts[i]
-            val visual = liftVis[i]
-            if (visual < 0 || geos.liftBottomNode[i] >= 0) continue
-            maze(geo.bx, geo.slot.queueDir, plazaTop, cam)
-            when {
-                Layout.hides(visual) -> {
-                    Layout.baseStationRect(geo.bx, visual, map.plazaTop, wpd, rect)
-                    stationBuilding(cam, visual, door = true, cableY = cam.sy(Layout.cableBottomY(visual, map.plazaTop, wpd)))
-                }
-                visual == SkierSim.VISUAL_TBAR -> {
-                    Layout.tbarBaseHut(geo.bx, sim.hutSide[i], map.plazaTop, wpd, rect)
-                    hut(cam)
-                }
-                else -> conveyorEntrance(cam.sx(geo.bx), plazaTop)
-            }
-        }
-        for (n in geos.nodes.indices) {
-            val node = geos.nodes[n]
-            val visual = nodeVis[n]
-            when {
-                visual < 0 -> continue
-                Layout.hides(visual) -> {
-                    Layout.nodeStationRect(node.x, node.y, visual, wpd, rect)
-                    stationBuilding(cam, visual, door = false, cableY = cam.sy(node.y))
-                }
-                visual == SkierSim.VISUAL_TBAR -> {
-                    Layout.tbarTopHut(node.x, node.y, wpd, rect)
-                    hut(cam)
-                    station(Offset(cam.sx(node.x), cam.sy(node.y)), Palette.Cable, hollow = false)
-                }
-                else -> station(Offset(cam.sx(node.x), cam.sy(node.y)), Palette.Cable, hollow = false)
-            }
-        }
-        // Las señales de salida de las pistas, encima de remontes y estaciones para que ninguna cabina
-        // las tape: la dificultad también se lee por la forma.
+        // Las señales de salida de las pistas, encima de los remontes para que ninguna cabina las tape:
+        // la dificultad también se lee por la forma.
         for (j in geos.slopes.indices) {
             val geo = geos.slopes[j]
             if (s.slopeLevel(geo.slot.id) > 0) startSign(geo, cam, wpd)
         }
-        // Las insignias «+k» (mejoras por encima del mejor tipo de remonte), discretas, al lado de la
-        // estación de arriba. Van en una segunda pasada para que ninguna cabina vecina las tape.
+        // Las insignias «+k» (mejoras por encima del mejor tipo de remonte), discretas, al lado del
+        // cuadrado de arriba. Van en una segunda pasada para que ninguna cabina vecina las tape.
         for (i in geos.lifts.indices) {
             val geo = geos.lifts[i]
             val level = s.liftLevel(geo.slot.id)
             if (level <= 0) continue
             val extra = Lifts.extra(st, Lifts.typeIndex(geo.slot, level))
             val top = geos.liftTopNode[i]
-            if (extra > 0) badge(text, extra, geo, nodeVis[top], geos.badgeSide[top], cam)
+            if (extra > 0) badge(text, extra, geo, geos.badgeSide[top], cam)
         }
 
         // --- Edificios: casitas con tejado y el icono de lo que son en la fachada ---
@@ -351,7 +315,7 @@ class MountainRenderer(private val density: Float) {
         for (d in 0 until SkierSim.N) {
             val st = sim.state[d]
             if (st == SkierSim.FREE) continue
-            // Dentro de una estación o de una cabina cerrada no se ven; al aparecer o irse, con fundido.
+            // Dentro de una cabina cerrada no se ven; al aparecer o irse, con fundido.
             val a = sim.alpha[d].coerceIn(0f, 1f)
             if (a <= 0.01f) continue
             val w = sim.wait[d]
@@ -540,7 +504,7 @@ class MountainRenderer(private val density: Float) {
 
     /**
      * Torres de un remonte (las reparte [Layout.towerAtDp]): postes bajo el cable con su brazo,
-     * apartados de las estaciones. Van debajo del cable y de las sillas, que pasan por delante.
+     * apartados de las puntas. Van debajo del cable y de las sillas, que pasan por delante.
      */
     private fun DrawScope.towers(b: Offset, tp: Offset, heightDp: Float) {
         val len = (tp - b).getDistance()
@@ -603,129 +567,13 @@ class MountainRenderer(private val density: Float) {
         Fill.LAKE -> Palette.Lake
     }
 
-    /**
-     * Edificio de una estación en [rect] (unidades de mapa), todo dentro de él: tejado a dos aguas y,
-     * según el tipo, la polea de la telesilla, donde da la vuelta el cable ([cableY], en pantalla), o
-     * las ventanas de la telecabina y el teleférico (este, con una franja roja como sus cabinas). En
-     * el pueblo, la entrada va abajo, mirando a la plaza: por ahí entra la cola; la de la telecabina
-     * y el teleférico es más grande y tiene marquesina.
-     */
-    private fun DrawScope.stationBuilding(cam: Camera, visual: Int, door: Boolean, cableY: Float) {
-        val l = cam.sx(rect[0])
-        val t = cam.sy(rect[1])
-        val r = cam.sx(rect[2])
-        val b = cam.sy(rect[3])
-        val cx = (l + r) / 2f
-        val roof = dp(ROOF_DP)
-        val eave = dp(1f)
-        drawRect(Palette.Station, Offset(l + eave, t + roof), Size(r - l - 2f * eave, b - t - roof))
-        shape.reset()
-        shape.moveTo(l, t + roof)
-        shape.lineTo(l + dp(3f), t)
-        shape.lineTo(r - dp(3f), t)
-        shape.lineTo(r, t + roof)
-        shape.close()
-        drawPath(shape, Palette.StationRoof)
-        val big = visual >= SkierSim.VISUAL_CABIN
-        if (visual == SkierSim.VISUAL_TRAM) {
-            drawRect(Palette.Tram, Offset(l + eave, t + roof), Size(r - l - 2f * eave, dp(2f)))
-        }
-        if (big) {
-            val ws = dp(3f)
-            val wy = t + roof + dp(if (visual == SkierSim.VISUAL_TRAM) 3.5f else 2.5f)
-            drawRect(Palette.Window, Offset(l + eave + dp(2f), wy), Size(ws, ws))
-            drawRect(Palette.Window, Offset(r - eave - dp(2f) - ws, wy), Size(ws, ws))
-        } else {
-            drawCircle(Palette.Window, dp(WHEEL_DP), Offset(cx, cableY), style = stroke(dp(1.3f)))
-            drawCircle(Palette.Window, dp(0.9f), Offset(cx, cableY))
-        }
-        if (door) {
-            val dw = dp(if (big) 7f else DOOR_W_DP)
-            val dh = dp(if (big) 6.5f else 3.4f)
-            drawRect(Palette.Doorway, Offset(cx - dw / 2f, b - dh), Size(dw, dh))
-            if (big) drawRect(Palette.StationRoof, Offset(cx - dw / 2f - dp(1.5f), b - dh - dp(1.5f)), Size(dw + dp(3f), dp(1.5f)))
-        }
-    }
-
-    /** Caseta del telesquí ([rect], en unidades de mapa): tejado a dos aguas y una puerta. */
-    private fun DrawScope.hut(cam: Camera) {
-        val l = cam.sx(rect[0])
-        val t = cam.sy(rect[1])
-        val r = cam.sx(rect[2])
-        val b = cam.sy(rect[3])
-        val cx = (l + r) / 2f
-        val roof = dp(3f)
-        drawRect(Palette.Station, Offset(l + dp(0.8f), t + roof), Size(r - l - dp(1.6f), b - t - roof))
-        shape.reset()
-        shape.moveTo(l, t + roof)
-        shape.lineTo(cx, t)
-        shape.lineTo(r, t + roof)
-        shape.close()
-        drawPath(shape, Palette.StationRoof)
-        drawRect(Palette.Doorway, Offset(cx - dp(1.25f), b - dp(3.2f)), Size(dp(2.5f), dp(3.2f)))
-    }
-
-    /**
-     * Arranque de la cinta en la plaza (x e y en pantalla): una caseta baja con un arco de entrada
-     * oscuro, de donde sale la alfombra. Encima del pasillo de la cola, un arco o un pórtico sueltos
-     * parecían un candado o el asa de una maleta.
-     */
-    private fun DrawScope.conveyorEntrance(x: Float, plazaTop: Float) {
-        val hw = dp(ARCH_HALF_DP)
-        val h = dp(ARCH_H_DP)
-        drawRect(Palette.Station, Offset(x - hw, plazaTop - h), Size(2f * hw, h))
-        drawRoundRect(Palette.StationRoof, Offset(x - hw - dp(1f), plazaTop - h - dp(1.5f)), Size(2f * hw + dp(2f), dp(2.5f)), CornerRadius(dp(1f)))
-        // El arco: medio círculo sobre un rectángulo, del ancho de la alfombra y algo más.
-        val r = dp(ARCH_DOOR_DP / 2f)
-        drawRect(Palette.Doorway, Offset(x - r, plazaTop - r), Size(2f * r, r))
-        drawCircle(Palette.Doorway, r, Offset(x, plazaTop - r))
-    }
-
-    /**
-     * Zigzag vallado de la cola de un remonte del pueblo, bajo su estación: tres carriles de ida y
-     * vuelta con la entrada arriba (la puerta) y la salida al paseo abajo, por el lado de la cola.
-     */
-    private fun DrawScope.maze(bx: Float, dir: Int, plazaTop: Float, cam: Camera) {
-        val x0 = cam.sx(bx)
-        // El suelo del pasillo, del color del paseo al que sale: se lee como un camino.
-        val half = dp(Layout.FENCE_HALF_DP)
-        val top = plazaTop + dp(Layout.FENCE_TOP_DP)
-        drawRect(Palette.Walkway, Offset(x0 - half, top), Size(2f * half, dp(Layout.FENCE_BOTTOM_DP - Layout.FENCE_TOP_DP)))
-        val w = dp(1.3f)
-        for (m in 0 until MAZE.size / 4) {
-            val k = 4 * m
-            drawLine(
-                Palette.Fence,
-                Offset(x0 + dir * dp(MAZE[k]), plazaTop + dp(MAZE[k + 1])),
-                Offset(x0 + dir * dp(MAZE[k + 2]), plazaTop + dp(MAZE[k + 3])),
-                w, StrokeCap.Round,
-            )
-        }
-        // Los postes, en las puntas de cada valla.
-        val post = dp(1.1f)
-        for (m in 0 until MAZE.size / 2) {
-            drawCircle(Palette.Post, post, Offset(x0 + dir * dp(MAZE[2 * m]), plazaTop + dp(MAZE[2 * m + 1])))
-        }
-    }
-
-    /** Aspecto de cada remonte construido (-1 si no) y de la estación de cada nodo (el mayor que llega o sale). */
-    private fun nodeVisuals(s: GameState, geos: Geo) {
+    /** Aspecto de cada remonte construido (-1 si no): de él depende lo alto que va el pie del cable. */
+    private fun liftVisuals(s: GameState, geos: Geo) {
         if (liftVis.size != geos.lifts.size) liftVis = IntArray(geos.lifts.size)
-        if (nodeVis.size != geos.nodes.size) nodeVis = IntArray(geos.nodes.size)
-        nodeVis.fill(-1)
         for (i in geos.lifts.indices) {
             val g = geos.lifts[i]
             val level = s.liftLevel(g.slot.id)
-            if (level <= 0) {
-                liftVis[i] = -1
-                continue
-            }
-            val v = SkierSim.visualOf(Lifts.typeDef(s.station, Lifts.typeIndex(g.slot, level)))
-            liftVis[i] = v
-            val top = geos.liftTopNode[i]
-            nodeVis[top] = max(nodeVis[top], v)
-            val bottom = geos.liftBottomNode[i]
-            if (bottom >= 0) nodeVis[bottom] = max(nodeVis[bottom], v)
+            liftVis[i] = if (level > 0) SkierSim.visualOf(Lifts.typeDef(s.station, Lifts.typeIndex(g.slot, level))) else -1
         }
     }
 
@@ -733,6 +581,7 @@ class MountainRenderer(private val density: Float) {
     private fun cableBottomY(i: Int, geos: Geo, map: MountainMap, wpd: Float): Float =
         if (geos.liftBottomNode[i] >= 0) geos.lifts[i].by else Layout.cableBottomY(liftVis[i], map.plazaTop, wpd)
 
+    /** Cuadrado de una punta de un remonte: lleno si está construido, solo el borde si aún no. */
     private fun DrawScope.station(c: Offset, color: Color, hollow: Boolean) {
         val s = dp(STATION_DP)
         if (hollow) {
@@ -803,16 +652,17 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Insignia «+k» de un remonte: texto pequeño y gris sobre una pastilla blanca suave, arriba a un
-     * lado de su estación de arriba ([side]; al otro si en ese no cabe en la pantalla).
+     * Insignia «+k» de un remonte: texto pequeño y gris sobre una pastilla blanca suave, a un lado de
+     * su punta de arriba ([side]; al otro si en ese no cabe en la pantalla) y por encima de ella: algo
+     * apartada del cuadrado, para no tapar los cables y las pistas que salen de él, y sobre la fila
+     * de la cola que sale del nodo.
      */
-    private fun DrawScope.badge(text: TextMeasurer, extra: Int, geo: Geo.LiftGeo, visual: Int, side: Int, cam: Camera) {
+    private fun DrawScope.badge(text: TextMeasurer, extra: Int, geo: Geo.LiftGeo, side: Int, cam: Camera) {
         val lay = badgeLayouts.get(extra) ?: text.measure("+$extra", badgeStyle).also { badgeLayouts.put(extra, it) }
         val w = lay.size.width + 2f * dp(BADGE_PAD_DP)
         val h = lay.size.height.toFloat()
-        // Junto al edificio de la estación (o al cuadrado del nodo), alineada con su tejado.
-        val half = dp(max(Layout.stationHalfW(visual), STATION_DP / 2f))
-        val up = dp(max(Layout.stationH(visual), STATION_DP) / 2f)
+        val half = dp(BADGE_SIDE_DP)
+        val up = dp(BADGE_UP_DP)
         val cx = cam.sx(geo.tx)
         val top = cam.sy(geo.ty) - up
         val right = cx + half + dp(BADGE_GAP_DP)
@@ -871,8 +721,8 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Señal de salida de una pista, sobre la pista pasada la estación de arriba (y lo bastante lejos
-     * para que no la tapen los remontes de esa estación): un disco blanco con el símbolo de su
+     * Señal de salida de una pista, sobre la pista pasado su nodo de arriba (y lo bastante lejos
+     * para que no la tapen los remontes que salen de él): un disco blanco con el símbolo de su
      * dificultad (● verde, ■ azul, ▲ roja, ◆ negra, ★ snowpark).
      */
     private fun DrawScope.startSign(geo: Geo.SlopeGeo, cam: Camera, wpd: Float) {
@@ -950,7 +800,7 @@ class MountainRenderer(private val density: Float) {
             }
         }
         if (best != null) return best
-        // Un remonte se toca en su línea, en su estación del pueblo o en el zigzag de su cola.
+        // Un remonte se toca en su línea, en su pie en la plaza o en el zigzag de su cola.
         val plazaTop = cam.sy(map.plazaTop)
         for ((i, geo) in geos.lifts.withIndex()) {
             val slot = geo.slot
@@ -958,9 +808,9 @@ class MountainRenderer(private val density: Float) {
             if (slot.zone > s.zone && level <= 0) continue
             var d = segDist(px, py, cam.sx(geo.bx), cam.sy(geo.by), cam.sx(geo.tx), cam.sy(geo.ty))
             if (level > 0 && geos.liftBottomNode[i] < 0) {
-                val hx = dp(Layout.FENCE_HALF_DP)
+                val hx = dp(Layout.ZIGZAG_HALF_DP)
                 val inMaze = px in cam.sx(geo.bx) - hx..cam.sx(geo.bx) + hx &&
-                    py in plazaTop - dp(MAZE_TOUCH_ABOVE_DP)..plazaTop + dp(Layout.FENCE_BOTTOM_DP)
+                    py in plazaTop - dp(MAZE_TOUCH_ABOVE_DP)..plazaTop + dp(Layout.ZIGZAG_BOTTOM_DP)
                 if (inMaze) d = 0f
             }
             if (d < bestD) {
@@ -1007,38 +857,17 @@ class MountainRenderer(private val density: Float) {
     companion object {
         const val FOG_BAND_DP = 40f
         const val DOT_RADIUS_DP = 2.25f
-        /** Grosor del paseo de la plaza y ancho de la puerta de las estaciones (dp). */
+        /** Grosor del paseo de la plaza (dp). */
         const val WALKWAY_DP = 7f
-        const val DOOR_W_DP = 5f
-        /** La estación del pueblo también se toca: hasta este alto sobre la plaza (dp). */
+        /** El pie del remonte en la plaza también se toca: hasta este alto sobre la plaza (dp). */
         const val MAZE_TOUCH_ABOVE_DP = 15f
-        /**
-         * Vallas del zigzag (dp desde la puerta; x hacia el lado de la cola): arriba con la entrada,
-         * los lados, abajo con la salida al paseo y los dos separadores entre carriles.
-         */
-        private val MAZE = floatArrayOf(
-            -12.5f, 1f, -3f, 1f,
-            3f, 1f, 12.5f, 1f,
-            -12.5f, 1f, -12.5f, 17.5f,
-            12.5f, 1f, 12.5f, 17.5f,
-            -12.5f, 17.5f, 7f, 17.5f,
-            -12.5f, 6.5f, 6.5f, 6.5f,
-            -6.5f, 12f, 12.5f, 12f,
-        )
         const val TICKET_TOUCH_DP = 32f
         /** Radio de toque de edificios, remontes, pistas y cartel: 48 dp de lado, el mínimo de Material. */
         const val TOUCH_DP = 24f
         const val FLOAT_SECONDS = 0.9f
         /** Dónde van los saltos a lo largo de una pista de snowpark. */
         private val KICKERS = floatArrayOf(0.3f, 0.55f, 0.8f)
-        /** Tejado de las estaciones y radio de la polea de la telesilla (dp). */
-        const val ROOF_DP = 4f
-        const val WHEEL_DP = 2.4f
-        /** Caseta de la cinta: medio ancho, alto y ancho de su arco de entrada (dp). */
-        const val ARCH_HALF_DP = 6.5f
-        const val ARCH_H_DP = 8f
-        const val ARCH_DOOR_DP = 7f
-        /** Lado del cuadrado de una estación sin edificio (la de la cinta) o aún sin construir (dp). */
+        /** Lado del cuadrado de cada punta de un remonte (dp). */
         const val STATION_DP = 6f
         /** Ancho de los caminos que bajan del final de las pistas al paseo (dp). */
         const val PATH_DP = 5f
@@ -1053,9 +882,15 @@ class MountainRenderer(private val density: Float) {
         private const val PINE_LOW_TOP = 0.68f
         private const val PINE_UP_BASE = 0.45f
         private const val PINE_UP_W = 0.75f
-        /** Insignias «+k»: margen del texto y separación de la estación (dp). */
+        /**
+         * Insignias «+k»: margen del texto; desde el centro de la punta, dónde empieza a un lado
+         * (más [BADGE_GAP_DP]) y cuánto sube su borde de arriba (dp). El de abajo queda por encima
+         * de los puntos de la cola.
+         */
         const val BADGE_PAD_DP = 2.5f
         const val BADGE_GAP_DP = 1.5f
+        const val BADGE_SIDE_DP = 13f
+        const val BADGE_UP_DP = 14f
         /** Medio brazo de las torres de los remontes (dp). */
         const val TOWER_ARM_DP = 2.5f
         /** Alto de las torres bajo el cable (dp): las del telesquí, bajas; las de cabinas, más altas. */

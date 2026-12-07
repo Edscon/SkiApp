@@ -13,15 +13,9 @@ object Palette {
     val PlazaEdge = Color(0xFFE1E7EF)
     /** El paseo de la plaza, por donde se anda. */
     val Walkway = Color(0xFFE3E9F0)
-    /** Vallas del zigzag de las colas. */
-    val Fence = Color(0xFFAAB7C7)
-    /** Estaciones de los remontes y sus tejados. */
-    val Station = Color(0xFF6B7A90)
-    val StationRoof = Color(0xFF4A5568)
-    /** Ventanas de estaciones y cabinas, la polea de la telesilla y la entrada (oscura) de una estación. */
+    /** Ventanas de las cabinas. */
     val Window = Color(0xFFDCE8F5)
-    val Doorway = Color(0xFF2D3748)
-    /** Postes: los de las vallas de las colas y las torres de los remontes. */
+    /** Torres de los remontes. */
     val Post = Color(0xFF8C9AAE)
     /** Puntos y texto. */
     val Ink = Color(0xFF1F2A44)

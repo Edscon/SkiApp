@@ -3,7 +3,6 @@ package com.skiapp.render
 import com.skiapp.data.MountainMap
 import com.skiapp.data.StationDef
 import com.skiapp.engine.GameState
-import com.skiapp.engine.Lifts
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -17,10 +16,10 @@ import kotlin.math.sqrt
  *   más alta de la simulación (más lo que mueve el zoom a lo que va anclado en dp). Solo aparecer y
  *   desaparecer, con su fundido, no cuentan. Al desvanecerse no se mueve.
  * - **Siempre en un sitio con sentido**: bajando dentro de su pista (en fila junto a sus extremos), en
- *   su silla o percha, en el recorrido de la cola de su remonte o andando por los caminos de la plaza
- *   (el paseo, la bajada desde el final de una pista y la puerta de la Taquilla). Nunca por la
- *   montaña, dentro de un edificio, de una estación o del zigzag de otro remonte, ni fuera de la vista.
- *   Los pasajeros de las cabinas cerradas no se ven.
+ *   su silla o percha, en el recorrido de la cola de su remonte (hasta el pie del cable) o andando por
+ *   los caminos de la plaza (el paseo, la bajada desde el final de una pista y la puerta de la
+ *   Taquilla). Nunca por la montaña, dentro de un edificio o del zigzag de otro remonte, ni fuera de
+ *   la vista. Los pasajeros de las cabinas cerradas no se ven.
  * - **Pool sin desbordar**: ninguna cola pasa de su tope.
  *
  * Las medidas van en dp de pantalla con el zoom de la cámara en cada paso (lienzo en dp).
@@ -62,10 +61,9 @@ class DotRules(private val station: StationDef) {
     private var bottom = 0f
     private var walkY = 0f
 
-    /** Lo que tapa en este paso (izq., arriba, der., abajo): estaciones y casetas, y después los edificios. */
+    /** Los edificios de la plaza en este paso (izq., arriba, der., abajo). */
     private val solids = ArrayList<FloatArray>()
     private val solidNames = ArrayList<String>()
-    private var stationCount = 0
     /** El zigzag de cada remonte del pueblo construido (o null). */
     private val mazes = arrayOfNulls<FloatArray>(geo.lifts.size)
 
@@ -90,7 +88,7 @@ class DotRules(private val station: StationDef) {
         top = cam.wy(0f)
         bottom = cam.wy(h)
         walkY = Layout.walkY(map.plazaTop, wpd)
-        buildSolids(sim, s)
+        buildSolids(s)
         for (i in geo.lifts.indices) {
             if (sim.queueLen[i] > sim.queueCap(i) || sim.queueLen[i] > QUEUE_ARRAY) {
                 fail("cola desbordada") { "${geo.lifts[i].slot.id}: ${sim.queueLen[i]} de ${sim.queueCap(i)}" }
@@ -133,49 +131,20 @@ class DotRules(private val station: StationDef) {
         else -> ""
     }
 
-    /** Estaciones, casetas, edificios y zigzags tal y como se dibujan con el zoom de este paso. */
-    private fun buildSolids(sim: SkierSim, s: GameState) {
+    /** Edificios y zigzags tal y como se dibujan con el zoom de este paso. */
+    private fun buildSolids(s: GameState) {
         solids.clear()
         solidNames.clear()
-        val nodeVisual = IntArray(geo.nodes.size) { -1 }
         for ((i, g) in geo.lifts.withIndex()) {
-            mazes[i] = null
-            val level = s.liftLevel(g.slot.id)
-            if (level <= 0) continue
-            val v = SkierSim.visualOf(Lifts.typeDef(station, Lifts.typeIndex(g.slot, level)))
-            val topNode = geo.liftTopNode[i]
-            nodeVisual[topNode] = max(nodeVisual[topNode], v)
-            val bottomNode = geo.liftBottomNode[i]
-            if (bottomNode >= 0) {
-                nodeVisual[bottomNode] = max(nodeVisual[bottomNode], v)
-                continue
+            mazes[i] = if (s.liftLevel(g.slot.id) > 0 && geo.liftBottomNode[i] < 0) {
+                floatArrayOf(
+                    g.bx - dp(Layout.ZIGZAG_HALF_DP), map.plazaTop + dp(Layout.ZIGZAG_TOP_DP),
+                    g.bx + dp(Layout.ZIGZAG_HALF_DP), map.plazaTop + dp(Layout.ZIGZAG_BOTTOM_DP),
+                )
+            } else {
+                null
             }
-            mazes[i] = floatArrayOf(
-                g.bx - dp(Layout.FENCE_HALF_DP), map.plazaTop + dp(Layout.FENCE_TOP_DP),
-                g.bx + dp(Layout.FENCE_HALF_DP), map.plazaTop + dp(Layout.FENCE_BOTTOM_DP),
-            )
-            val r = FloatArray(4)
-            when {
-                Layout.hides(v) -> Layout.baseStationRect(g.bx, v, map.plazaTop, wpd, r)
-                v == SkierSim.VISUAL_TBAR -> Layout.tbarBaseHut(g.bx, sim.hutSide[i], map.plazaTop, wpd, r)
-                else -> continue
-            }
-            solids += r
-            solidNames += "la estación de ${g.slot.id}"
         }
-        for ((k, node) in geo.nodes.withIndex()) {
-            val v = nodeVisual[k]
-            val r = FloatArray(4)
-            when {
-                v < 0 -> continue
-                Layout.hides(v) -> Layout.nodeStationRect(node.x, node.y, v, wpd, r)
-                v == SkierSim.VISUAL_TBAR -> Layout.tbarTopHut(node.x, node.y, wpd, r)
-                else -> continue
-            }
-            solids += r
-            solidNames += "la estación ${node.id}"
-        }
-        stationCount = solids.size
         val row = Layout.rowY(map.plazaTop, wpd)
         solids += box(map.ticketOffice.x, row, Layout.TICKET_W_DP, Layout.TICKET_H_DP)
         solidNames += "la Taquilla"
@@ -194,10 +163,8 @@ class DotRules(private val station: StationDef) {
         if (x < left - dp(EDGE_DP) || x > right + dp(EDGE_DP) || y < top - dp(EDGE_DP) || y > bottom) {
             fail("fuera de la vista") { "punto $d ${name(st)} en (${fmt(x)}, ${fmt(y)})" }
         }
-        // Nadie visible dentro de un edificio o de una estación (en su borde se funde: 1 dp).
+        // Nadie visible dentro de un edificio (al salir por la puerta de la Taquilla, en su borde).
         for ((k, r) in solids.withIndex()) {
-            // Quien se desvanece no se mueve: si su estación crece con una mejora, puede quedar dentro.
-            if (st == SkierSim.LEAVE && k < stationCount) continue
             if (depthInside(x, y, r) > dp(INSIDE_TOL_DP)) {
                 fail("dentro de un edificio") { "punto $d ${name(st)} dentro de ${solidNames[k]} (${fmt(depthInside(x, y, r) / wpd)} dp)" }
             }
@@ -249,13 +216,17 @@ class DotRules(private val station: StationDef) {
         if (best > dp(SEAT_MAX_DP)) fail("sin silla") { "punto $d a ${fmt(best / wpd)} dp de la silla más cercana de ${g.slot.id}" }
     }
 
-    /** En el recorrido de la cola de su remonte: el zigzag y el paseo en el pueblo, la fila en la montaña. */
+    /**
+     * En el recorrido de la cola de su remonte: en el pueblo, la subida al pie del cable, el zigzag y
+     * el paseo; en la montaña, la fila que sale del nodo.
+     */
     private fun queue(sim: SkierSim, d: Int, x: Float, y: Float) {
         val i = sim.liftOf[d]
         val g = geo.lifts[i]
         val dir = g.slot.queueDir
         val off = if (geo.liftBottomNode[i] < 0) {
-            var best = Float.MAX_VALUE
+            val foot = map.plazaTop - dp(Layout.footDp(sim.liftVisual[i]))
+            var best = segDist(x, y, g.bx, foot, g.bx, map.plazaTop)
             for (k in 0 until BASE_PATH.size / 2 - 1) {
                 best = min(
                     best,
@@ -269,10 +240,7 @@ class DotRules(private val station: StationDef) {
             best
         } else {
             val node = geo.nodes[geo.liftBottomNode[i]]
-            val v = sim.stationVisual(i)
-            val hw = Layout.stationHalfW(v)
-            val ly = node.y + dp(Layout.nodeLineDp(v))
-            segDist(x, y, node.x + dir * dp(hw - 1f), ly, node.x + dir * dp(hw + NODE_LINE_DP), ly)
+            segDist(x, y, node.x, node.y, node.x + dir * dp(NODE_LINE_DP), node.y)
         }
         if (off > dp(PLACE_TOL_DP)) fail("cola fuera de su sitio") { "punto $d a ${fmt(off / wpd)} dp del recorrido de la cola de ${g.slot.id}" }
         for ((k, m) in mazes.withIndex()) {
@@ -346,7 +314,7 @@ class DotRules(private val station: StationDef) {
         /** Hasta dónde sigue por el paseo la cola de un remonte del pueblo (dp desde su eje), con margen. */
         const val WALKWAY_END_DP = 120f
         const val PLACE_TOL_DP = 0.6f
-        /** Cuánto puede meterse en una estación un punto que aún se ve (el borde del fundido). */
+        /** Cuánto puede meterse en un edificio un punto que se ve (el que sale por la puerta de la Taquilla). */
         const val INSIDE_TOL_DP = 1.05f
         /** Junto a los extremos de una pista los puntos van en fila: a menos de [FILE_DP] del eje. */
         const val END_DP = 3.5f
@@ -355,7 +323,7 @@ class DotRules(private val station: StationDef) {
         const val SEAT_MAX_DP = 8.6f
         /** Margen para que un pasajero se funda en una cabina cerrada. */
         const val CLOSED_TOL_S = 0.05f
-        /** Largo de la fila de una cola en la montaña (dp desde la puerta). */
+        /** Largo de la fila de una cola en la montaña (dp desde el nodo). */
         const val NODE_LINE_DP = 3f + Layout.SLOT_DP * Layout.NODE_SLOTS
         const val EDGE_DP = 4f
         private const val QUEUE_ARRAY = 32
@@ -363,14 +331,15 @@ class DotRules(private val station: StationDef) {
         private const val MAX_EXAMPLES = 20
 
         /**
-         * Recorrido de la cola en el pueblo (dp desde la puerta, x hacia el lado de la cola): un poco
-         * dentro de la estación, la puerta, los tres carriles del zigzag y el paseo hasta su final.
+         * Recorrido de la cola en el pueblo desde la línea de la plaza bajo el cable (dp; x hacia el
+         * lado de la cola): los tres carriles del zigzag y el paseo hasta su final. Por encima, hasta
+         * el pie del cable, sube en vertical.
          */
         private val BASE_PATH: FloatArray = run {
             val lane = Layout.LANE_Y_DP
             val half = Layout.LANE_HALF_DP
             floatArrayOf(
-                0f, -1f, 0f, 0f, 0f, lane[0], half, lane[0], half, lane[1], -half, lane[1],
+                0f, 0f, 0f, lane[0], half, lane[0], half, lane[1], -half, lane[1],
                 -half, lane[2], half, lane[2], half, Layout.WALK_DP, WALKWAY_END_DP, Layout.WALK_DP,
             )
         }

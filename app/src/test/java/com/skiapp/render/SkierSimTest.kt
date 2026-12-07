@@ -30,8 +30,8 @@ class SkierSimTest {
         (0 until SkierSim.N).count { sim.state[it] == SkierSim.QUEUE && sim.wait[it] >= seconds }
 
     /**
-     * La cola que se ve (sin los que ya esperan dentro de la estación, en el embarque), de media
-     * durante los [seconds] segundos siguientes.
+     * La cola (sin los que ya esperan en el pie del cable para subir), de media durante los
+     * [seconds] segundos siguientes.
      */
     private fun visibleQueue(sim: SkierSim, s: GameState, seconds: Int): Double {
         sim.sync(s, Economy.of(s))
@@ -39,7 +39,7 @@ class SkierSimTest {
         val steps = seconds * 20
         repeat(steps) {
             sim.step(0.05f, wpd)
-            sum += maxOf(0, sim.queueLen[cinta] - sim.insideSlots(cinta))
+            sum += maxOf(0, sim.queueLen[cinta] - sim.boardSlots(cinta))
         }
         return sum / steps
     }

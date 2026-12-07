@@ -9,8 +9,8 @@ import kotlin.math.hypot
 
 /**
  * Cómo se ven los remontes, en cualquier estación y con cualquier zoom: dos sillas o cabinas
- * seguidas no se pisan, las torres quedan fuera de las estaciones y de la plaza, y la insignia «+k»
- * no tapa cables ni señales.
+ * seguidas no se pisan, las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la
+ * insignia «+k» no tapa cables, señales ni colas.
  */
 class LiftLookTest {
 
@@ -41,7 +41,7 @@ class LiftLookTest {
     }
 
     @Test
-    fun `las torres quedan fuera de las estaciones y de la plaza`() {
+    fun `las torres quedan fuera de la plaza y de los cuadrados de las puntas`() {
         val fails = ArrayList<String>()
         for (st in Stations.all) {
             val map = st.map
@@ -52,7 +52,7 @@ class LiftLookTest {
                 val where = "${st.id}, zona $zone, $w×$h dp"
                 for ((i, lift) in geos.lifts.withIndex()) for (visual in visuals(st, lift)) {
                     if (visual == SkierSim.VISUAL_CONVEYOR) continue
-                    // En el pueblo el cable arranca a ras de la plaza (telesquí) o dentro de su estación.
+                    // En el pueblo el cable arranca en su pie: más alto cuanto más cuelga lo que lleva.
                     val by = if (geos.liftBottomNode[i] < 0) Layout.cableBottomY(visual, map.plazaTop, wpd) else lift.by
                     val lenDp = hypot(lift.tx - lift.bx, lift.ty - by) / wpd
                     val n = Layout.towerCount(lenDp)
@@ -64,18 +64,24 @@ class LiftLookTest {
                         val arm = MountainRenderer.TOWER_ARM_DP * wpd
                         val tower = "$where: torre ${k + 1} de ${lift.slot.id}"
                         if (foot >= map.plazaTop) fails += "$tower en la plaza"
-                        // Su estación del pueblo, la de su tipo; las demás y las de los nodos, las más
-                        // grandes que puede haber: las del teleférico.
+                        // Los cuadrados del pueblo, en el pie de su cable (el suyo, con su tipo; los
+                        // demás, con el que más lo sube), y los de los nodos.
+                        val half = MountainRenderer.STATION_DP / 2f * wpd
                         for ((j, other) in geos.lifts.withIndex()) {
                             if (geos.liftBottomNode[j] >= 0) continue
-                            val v = if (j == i) visual else SkierSim.VISUAL_TRAM
-                            if (!Layout.hides(v)) continue
-                            Layout.baseStationRect(other.bx, v, map.plazaTop, wpd, rect)
-                            if (hits(x, top, foot, arm)) fails += "$tower en la estación de ${other.slot.id}"
+                            val raise = if (j == i) Layout.footDp(visual) else visuals(st, other).maxOf { Layout.footDp(it) }
+                            rect[0] = other.bx - half
+                            rect[1] = map.plazaTop - raise * wpd - half
+                            rect[2] = other.bx + half
+                            rect[3] = map.plazaTop + half
+                            if (hits(x, top, foot, arm)) fails += "$tower en el pie de ${other.slot.id}"
                         }
                         for (node in geos.nodes) {
-                            Layout.nodeStationRect(node.x, node.y, SkierSim.VISUAL_TRAM, wpd, rect)
-                            if (hits(x, top, foot, arm)) fails += "$tower en la estación de ${node.id}"
+                            rect[0] = node.x - half
+                            rect[1] = node.y - half
+                            rect[2] = node.x + half
+                            rect[3] = node.y + half
+                            if (hits(x, top, foot, arm)) fails += "$tower en el cuadrado de ${node.id}"
                         }
                     }
                 }
@@ -85,16 +91,15 @@ class LiftLookTest {
     }
 
     @Test
-    fun `la insignia de mejoras no tapa cables ni senales`() {
+    fun `la insignia de mejoras no tapa cables, senales ni colas`() {
         // La «+k» sale cuando el remonte ya tiene el mejor tipo de su estación: va al lado de su
-        // estación de arriba que elige Geo.badgeSide (la más ancha que puede haber, «+99»).
+        // punta de arriba que elige Geo.badgeSide (la más ancha que puede haber, «+99»).
         val fails = ArrayList<String>()
         for (st in Stations.all) {
             val map = st.map
             val geos = Geo.of(map)
-            val best = SkierSim.visualOf(st.liftTypes[st.maxLiftType])
-            val half = maxOf(Layout.stationHalfW(best), MountainRenderer.STATION_DP / 2f) + MountainRenderer.BADGE_GAP_DP
-            val up = maxOf(Layout.stationH(best), MountainRenderer.STATION_DP) / 2f
+            val half = MountainRenderer.BADGE_SIDE_DP + MountainRenderer.BADGE_GAP_DP
+            val up = MountainRenderer.BADGE_UP_DP
             for (zone in 1..st.lastZone) for ((w, h) in screens) {
                 val cam = Camera(map, zone).apply { fit(w, h) }
                 val wpd = 1f / cam.scale
@@ -113,6 +118,14 @@ class LiftLookTest {
                         val k = (lift.length / wpd).toInt() + 1
                         val hit = (0..k).any { i -> inRect(lift.x(i / k.toFloat()), lift.y(i / k.toFloat()), CABLE_DP * wpd) }
                         if (hit) fails += "$where tapa el cable de ${lift.slot.id}"
+                    }
+                    // Ni la fila de la cola de los remontes que salen del nodo, a su altura.
+                    for ((i, lift) in geos.lifts.withIndex()) {
+                        if (geos.liftBottomNode[i] != n) continue
+                        val k = DotRules.NODE_LINE_DP.toInt()
+                        val dot = MountainRenderer.DOT_RADIUS_DP * wpd
+                        val hit = (0..k).any { s -> inRect(node.x + lift.slot.queueDir * s * wpd, node.y, dot) }
+                        if (hit) fails += "$where tapa la cola de ${lift.slot.id}"
                     }
                     // Que roce la salida de una pista no estorba: la pastilla deja leer el número.
                     for (g in geos.slopes) {

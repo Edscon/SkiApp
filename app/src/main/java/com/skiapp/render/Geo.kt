@@ -143,9 +143,9 @@ class Geo private constructor(map: MountainMap) {
     private fun nodeOf(id: String): Int = nodeIndex[id] ?: -1
 
     /**
-     * De qué lado de la estación de cada nodo va la insignia «+k» (1, a la derecha; -1, a la
-     * izquierda): del que no sale casi en horizontal ningún cable ni ninguna pista, que la taparían.
-     * Si no cabe en la pantalla, el dibujo la pasa al otro lado.
+     * De qué lado de cada nodo va la insignia «+k» (1, a la derecha; -1, a la izquierda): del que no
+     * sale casi en horizontal ningún cable ni ninguna pista, que la taparían. Si no cabe en la
+     * pantalla, el dibujo la pasa al otro lado.
      */
     val badgeSide = IntArray(nodes.size) { n ->
         var right = 0

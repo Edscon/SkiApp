@@ -8,8 +8,8 @@ import kotlin.math.hypot
 
 /**
  * Cómo se ven las pistas, en cualquier estación y con cualquier zoom: la señal de salida con el
- * símbolo de la dificultad se ve entera (fuera de las estaciones y sin pisar otra señal) y la cinta
- * se estrecha en los extremos sin pasarse de su tope.
+ * símbolo de la dificultad se ve entera (fuera de los cuadrados de los nodos y sin pisar otra
+ * señal) y la cinta se estrecha en los extremos sin pasarse de su tope.
  */
 class SlopeLookTest {
 
@@ -39,12 +39,12 @@ class SlopeLookTest {
                 for ((id, x, y) in signs) {
                     check("$where: la señal de $id cae en la plaza", y + r < map.plazaTop)
                     for (node in geos.nodes) {
-                        // La estación más grande que puede haber en un nodo: la del teleférico.
-                        Layout.nodeStationRect(node.x, node.y, SkierSim.VISUAL_TRAM, wpd, rect)
-                        val cx = x.coerceIn(rect[0], rect[2])
-                        val cy = y.coerceIn(rect[1], rect[3])
+                        // El cuadrado del nodo.
+                        val half = MountainRenderer.STATION_DP / 2f * wpd
+                        val cx = x.coerceIn(node.x - half, node.x + half)
+                        val cy = y.coerceIn(node.y - half, node.y + half)
                         check(
-                            "$where: la señal de $id queda bajo la estación de ${node.id}",
+                            "$where: la señal de $id queda bajo el cuadrado de ${node.id}",
                             hypot(x - cx, y - cy) > r,
                         )
                     }
@@ -79,6 +79,4 @@ class SlopeLookTest {
         assertEquals(Layout.slopeHalfWidthDp(9), Layout.slopeHalfWidthDp(50), 0f)
         assertTrue(2f * Layout.slopeHalfWidthDp(50) <= 11f)
     }
-
-    private val rect = FloatArray(4)
 }

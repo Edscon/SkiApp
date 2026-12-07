@@ -1,21 +1,19 @@
 package com.skiapp.render
 
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /**
  * Medidas que comparten la simulación de los puntos, el dibujo y los tests: la plaza y su paseo,
- * los edificios, las estaciones, las colas en zigzag y el ancho de las pistas. Así los puntos van
- * exactamente por donde se dibuja.
+ * los edificios, el pie de los remontes, las colas en zigzag y el ancho de las pistas. Así los
+ * puntos van exactamente por donde se dibuja.
  *
  * Lo que tiene tamaño de pantalla va en dp, anclado a un punto del mapa, y se pasa a unidades de
  * mapa con `wpd` (unidades de mapa por dp). Con cualquier zoom se ve del mismo tamaño.
  *
  * La plaza es una franja de [PLAZA_DP] de alto bajo la línea `plazaTop` del mapa (la cámara la deja
- * siempre abajo). De arriba abajo: la puerta de las estaciones del pueblo (en la línea), su cola en
- * zigzag, el paseo ([WALK_DP]) y la fila de edificios ([ROW_DP]).
+ * siempre abajo). De arriba abajo: el arranque de la cola de cada remonte del pueblo (en la línea,
+ * bajo su cable), su zigzag, el paseo ([WALK_DP]) y la fila de edificios ([ROW_DP]).
  */
 object Layout {
     // ------------------------------------------------------------------ Plaza
@@ -43,81 +41,26 @@ object Layout {
     fun serviceY(spotY: Float, plazaTop: Float, wpd: Float): Float =
         if (spotY > plazaTop) rowY(plazaTop, wpd) else spotY
 
-    // ------------------------------------------------------------------ Estaciones
+    // ------------------------------------------------------------------ Remontes
 
-    /** ¿La estación de este tipo tapa a los que entran (silla, telecabina y teleférico)? */
-    fun hides(visual: Int): Boolean = visual >= SkierSim.VISUAL_CHAIR
-
-    /** Medio ancho de una estación (dp). La cinta y el telesquí no tienen edificio encima del paso. */
-    fun stationHalfW(visual: Int): Float = when (visual) {
-        SkierSim.VISUAL_CHAIR -> 10f
-        SkierSim.VISUAL_CABIN -> 12f
-        SkierSim.VISUAL_TRAM -> 13f
+    /**
+     * Cuánto sube el pie del cable de un remonte del pueblo sobre la línea de la plaza (dp). La cinta
+     * y el telesquí arrancan a ras de ella; las sillas y las cabinas, lo que cuelgan, para que la que
+     * sale no tape la cola. Ahí, en un cuadradito, se espera para subir.
+     */
+    fun footDp(visual: Int): Float = when (visual) {
+        SkierSim.VISUAL_CHAIR -> SkierSim.CHAIR_HANG_DP + 1f
+        SkierSim.VISUAL_CABIN -> SkierSim.CABIN_HANG_DP + SkierSim.CABIN_H_DP + 0.6f
+        SkierSim.VISUAL_TRAM -> SkierSim.TRAM_HANG_DP + SkierSim.TRAM_H_DP + 0.6f
         else -> 0f
     }
 
-    /** Alto de una estación (dp). */
-    fun stationH(visual: Int): Float = when (visual) {
-        SkierSim.VISUAL_CHAIR -> 13f
-        SkierSim.VISUAL_CABIN -> 15f
-        SkierSim.VISUAL_TRAM -> 17f
-        else -> 0f
-    }
-
-    /**
-     * Estación inferior de un remonte del pueblo: encima de la línea de la plaza, con la puerta en
-     * ella. Escribe izquierda, arriba, derecha y abajo en [out] (vacío si no tapa).
-     */
-    fun baseStationRect(bx: Float, visual: Int, plazaTop: Float, wpd: Float, out: FloatArray, o: Int = 0) {
-        val hw = stationHalfW(visual) * wpd
-        out[o] = bx - hw
-        out[o + 1] = plazaTop - stationH(visual) * wpd
-        out[o + 2] = bx + hw
-        out[o + 3] = plazaTop
-    }
-
-    /** Estación de un nodo de montaña, centrada en él (vacío si no tapa). */
-    fun nodeStationRect(cx: Float, cy: Float, visual: Int, wpd: Float, out: FloatArray, o: Int = 0) {
-        val hw = stationHalfW(visual) * wpd
-        val hh = stationH(visual) / 2f * wpd
-        out[o] = cx - hw
-        out[o + 1] = cy - hh
-        out[o + 2] = cx + hw
-        out[o + 3] = cy + hh
-    }
-
-    /** Caseta del telesquí en el pueblo: al lado del arranque, en el lado contrario al cable. */
-    fun tbarBaseHut(bx: Float, side: Int, plazaTop: Float, wpd: Float, out: FloatArray) {
-        val a = bx + side * HUT_GAP_DP * wpd
-        val b = bx + side * (HUT_GAP_DP + HUT_W_DP) * wpd
-        out[0] = min(a, b)
-        out[1] = plazaTop - HUT_H_DP * wpd
-        out[2] = max(a, b)
-        out[3] = plazaTop
-    }
-
-    /** Caseta del telesquí arriba: encima del nodo, donde no llegan ni el cable ni las pistas. */
-    fun tbarTopHut(cx: Float, cy: Float, wpd: Float, out: FloatArray) {
-        out[0] = cx - HUT_W_DP / 2f * wpd
-        out[1] = cy - (HUT_GAP_DP + HUT_H_DP) * wpd
-        out[2] = cx + HUT_W_DP / 2f * wpd
-        out[3] = cy - HUT_GAP_DP * wpd
-    }
-
-    const val HUT_W_DP = 9f
-    const val HUT_H_DP = 8f
-    const val HUT_GAP_DP = 3f
-
-    /**
-     * Donde arranca el cable en el pueblo: la cinta y el telesquí, a ras de la plaza (se sube
-     * andando desde la cola); los demás, a media altura de su estación (dentro, tapado).
-     */
-    fun cableBottomY(visual: Int, plazaTop: Float, wpd: Float): Float =
-        if (hides(visual)) plazaTop - stationH(visual) / 2f * wpd else plazaTop
+    /** Donde arranca el cable de un remonte del pueblo: en su pie, [footDp] sobre la plaza. */
+    fun cableBottomY(visual: Int, plazaTop: Float, wpd: Float): Float = plazaTop - footDp(visual) * wpd
 
     /**
      * Torres de un remonte: una cada [TOWER_EVERY_DP] como mucho, a [TOWER_MARGIN_DP] de cada punta
-     * del cable: así quedan fuera de la estación más grande con el cable a cualquier inclinación.
+     * del cable, lejos de donde se sube y se baja.
      */
     const val TOWER_EVERY_DP = 42f
     const val TOWER_MARGIN_DP = 24f
@@ -134,36 +77,24 @@ object Layout {
         return TOWER_MARGIN_DP + (lenDp - 2f * TOWER_MARGIN_DP) * f
     }
 
-    /**
-     * Cuánto se ve un punto en (x, y) junto a un rectángulo que tapa (izquierda, arriba, derecha y
-     * abajo en [r] desde [o]): 0 a 1 dp dentro, 1 a 2 dp fuera. Un rectángulo vacío no tapa.
-     */
-    fun outsideAlpha(x: Float, y: Float, r: FloatArray, o: Int, wpd: Float): Float {
-        if (r[o + 2] <= r[o]) return 1f
-        val qx = abs(x - (r[o] + r[o + 2]) / 2f) - (r[o + 2] - r[o]) / 2f
-        val qy = abs(y - (r[o + 1] + r[o + 3]) / 2f) - (r[o + 3] - r[o + 1]) / 2f
-        val ox = max(qx, 0f)
-        val oy = max(qy, 0f)
-        val d = sqrt(ox * ox + oy * oy) + min(max(qx, qy), 0f)
-        return smoothstep((d / wpd + 1f) / 3f)
-    }
-
     // ------------------------------------------------------------------ Colas
 
     /** Separación entre los de la cola (dp). */
     const val SLOT_DP = 5f
-    /** Medio ancho de los carriles del zigzag y de su valla (dp). */
+    /** Medio ancho de los carriles del zigzag (dp). */
     const val LANE_HALF_DP = 10f
-    const val FENCE_HALF_DP = 12.5f
-    /** Alto de los tres carriles y de la valla, bajo la línea de la plaza (dp). */
+    /** Alto de los tres carriles bajo la línea de la plaza (dp). */
     val LANE_Y_DP = floatArrayOf(3.75f, 9.25f, 14.75f)
-    const val FENCE_TOP_DP = 1f
-    const val FENCE_BOTTOM_DP = 17.5f
+    /** Sitio del zigzag bajo la línea de la plaza (dp): no se dibuja, pero nadie más pasa por él. */
+    const val ZIGZAG_HALF_DP = 12.5f
+    const val ZIGZAG_TOP_DP = 1f
+    const val ZIGZAG_BOTTOM_DP = 17.5f
 
     /**
-     * Recorrido de la cola de un remonte del pueblo (dp; x por el lado de la cola): de la puerta
-     * de la estación baja al primer carril, va y vuelve por los tres y sale por abajo al paseo, por
-     * donde sigue si no cabe. [BASE_PATH_S] es la distancia recorrida en cada vértice.
+     * Recorrido de la cola de un remonte del pueblo (dp; x por el lado de la cola): de la línea de la
+     * plaza bajo el cable baja al primer carril, va y vuelve por los tres y sale por abajo al paseo,
+     * por donde sigue si no cabe. Por encima de la línea (distancias negativas) sube al pie del cable.
+     * [BASE_PATH_S] es la distancia recorrida en cada vértice.
      */
     private val BASE_PATH_X = floatArrayOf(0f, 0f, 10f, 10f, -10f, -10f, 10f, 10f)
     private val BASE_PATH_Y = floatArrayOf(0f, 3.75f, 3.75f, 9.25f, 9.25f, 14.75f, 14.75f, WALK_DP)
@@ -172,40 +103,37 @@ object Layout {
     /** Donde la cola del pueblo sale al paseo: hasta aquí llegan andando los que vienen a hacerla. */
     val BASE_ENTRY_S: Float = BASE_PATH_S.last()
 
-    /** Huecos de la cola fuera de la estación: el zigzag, la salida y el paseo; en la montaña, la fila. */
+    /** Huecos de la cola detrás de los que van a subir: el zigzag, la salida y el paseo; en la montaña, la fila. */
     const val BASE_SLOTS = 21
     const val NODE_SLOTS = 6
 
-    /** Dentro de la estación se espera en fila hacia el embarque, hasta [INSIDE_DP] dp de la puerta. */
-    const val INSIDE_DP = 6f
+    /** Los que esperan juntos en el pie del cable para subir a la misma silla o cabina; 1 en la cinta y el telesquí. */
+    fun boardSlots(visual: Int, seats: Int): Int = if (visual >= SkierSim.VISUAL_CHAIR) seats else 1
 
-    /** Plazas de espera dentro de la estación (las de una silla o cabina); 1 si no hay edificio. */
-    fun insideSlots(visual: Int, seats: Int): Int = if (hides(visual)) seats else 1
-
-    fun queueCap(base: Boolean, inside: Int): Int = inside + if (base) BASE_SLOTS else NODE_SLOTS
+    fun queueCap(base: Boolean, board: Int): Int = board + if (base) BASE_SLOTS else NODE_SLOTS
 
     /**
-     * Dónde del recorrido (distancia en dp desde la puerta; negativo, dentro) espera el que va el
-     * [k]-ésimo en la cola. Los primeros [inside] esperan dentro; con cinta o telesquí, el primero
-     * espera en el arranque, en la puerta.
+     * Dónde del recorrido (dp desde su arranque) espera el que va el [k]-ésimo en la cola. Los
+     * primeros [board] esperan juntos en el pie del cable: en el pueblo, [foot] dp por encima de la
+     * línea de la plaza; en la montaña, en el nodo. Los demás, en fila detrás.
      */
-    fun slotS(k: Int, inside: Int, hides: Boolean, base: Boolean): Float = when {
-        k < inside -> if (hides) -INSIDE_DP + 0.7f * k else 0f
-        else -> (if (!base) 3f else if (hides) 3.75f else SLOT_DP) + SLOT_DP * (k - inside)
+    fun slotS(k: Int, board: Int, foot: Float, base: Boolean): Float = when {
+        k < board -> if (base) -foot else 0f
+        else -> (if (base) SLOT_DP else 3f) + SLOT_DP * (k - board)
     }
 
     /**
-     * Punto del recorrido de la cola a [s] dp de la puerta. En el pueblo, la puerta está en la línea
-     * de la plaza ([bx], `plazaTop`) y el recorrido es el zigzag; en un nodo de montaña ([cx], [cy]),
-     * la puerta está en el costado de su estación y la fila sale recta hacia [dir].
+     * Punto del recorrido de la cola a [s] dp de su arranque. En el pueblo arranca en la línea de la
+     * plaza bajo el cable ([bx], `plazaTop`), sube al pie del cable si [s] es negativa y si no sigue
+     * por el zigzag. En un nodo de montaña ([cx], [cy]) arranca en el nodo y sale recta hacia [dir].
      */
     fun queuePoint(
-        base: Boolean, bx: Float, cx: Float, cy: Float, dir: Int, visual: Int,
+        base: Boolean, bx: Float, cx: Float, cy: Float, dir: Int,
         plazaTop: Float, wpd: Float, s: Float, out: FloatArray,
     ) {
         if (!base) {
-            out[0] = cx + dir * (stationHalfW(visual) + s) * wpd
-            out[1] = cy + nodeLineDp(visual) * wpd
+            out[0] = cx + dir * s * wpd
+            out[1] = cy
             return
         }
         if (s <= 0f) {
@@ -225,12 +153,6 @@ object Layout {
         out[0] = bx + dir * (BASE_PATH_X[k - 1] + (BASE_PATH_X[k] - BASE_PATH_X[k - 1]) * f) * wpd
         out[1] = plazaTop + (BASE_PATH_Y[k - 1] + (BASE_PATH_Y[k] - BASE_PATH_Y[k - 1]) * f) * wpd
     }
-
-    /** En la montaña, la fila va a la altura del suelo de la estación (dp bajo su centro). */
-    fun nodeLineDp(visual: Int): Float = max(0f, stationH(visual) / 2f - 3f)
-
-    /** Cuánto se ve el que hace cola a [s] dp de la puerta: dentro de un edificio, nada. */
-    fun queueAlpha(s: Float, hides: Boolean): Float = if (!hides) 1f else smoothstep((s + 1f) / 3f)
 
     // ------------------------------------------------------------------ Pistas
 
@@ -257,8 +179,8 @@ object Layout {
 
     /**
      * Señal de salida de una pista: un disco de [SIGN_DP] dp sobre la pista, a [SIGN_AT_DP] dp de
-     * recorrido desde la estación de arriba o a [SIGN_AT_SHARE] de la pista si es más (así se aparta
-     * de los remontes que salen de esa estación), y nunca pasada [SIGN_MAX_SHARE].
+     * recorrido desde el nodo de arriba o a [SIGN_AT_SHARE] de la pista si es más (así se aparta de
+     * los remontes que salen de ese nodo), y nunca pasada [SIGN_MAX_SHARE].
      */
     const val SIGN_DP = 11f
     const val SIGN_AT_DP = 22f

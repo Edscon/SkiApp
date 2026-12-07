@@ -21,12 +21,12 @@ import kotlin.random.Random
  * Simulación visual de los esquiadores (los puntos). No decide nada de la economía: la representa.
  *
  * - Llegan al ritmo de la demanda dividida por la escala (1 punto = [scale] esquiadores). La escala
- *   se elige con los puntos que se verán, sin contar a los que van tapados (en una estación o en una
- *   cabina cerrada), medidos con lo que dura de verdad cada esquiador.
+ *   se elige con los puntos que se verán, sin contar a los que van tapados en una cabina cerrada,
+ *   medidos con lo que dura de verdad cada esquiador.
  * - Cada punto va siempre por un camino ([Layout]): sale por la puerta de la Taquilla, anda por el
- *   paseo de la plaza, hace la cola en el zigzag de su remonte, entra en la estación, sube, baja por
- *   una pista (en fila al empezar y al acabar) y repite. Al final se desvanece en el paseo. Nunca se
- *   mueve más rápido que su velocidad, y aparece y desaparece con un fundido.
+ *   paseo de la plaza, hace la cola en el zigzag de su remonte, espera en el pie del cable, sube,
+ *   baja por una pista (en fila al empezar y al acabar) y repite. Al final se desvanece en el paseo.
+ *   Nunca se mueve más rápido que su velocidad, y aparece y desaparece con un fundido.
  * - Las sillas y cabinas salen al ritmo que pide su remonte y se guardan una a una, así que sus
  *   pasajeros van siempre en ellas aunque cambie el ritmo.
  * - Si la economía dice que los remontes son el cuello de botella, cada remonte embarca solo la parte
@@ -44,19 +44,18 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     private val nodes = geo.nodes
     private val nLifts = lifts.size
     private val nSlopes = slopes.size
-    private val nNodes = nodes.size
 
     // ------------------------------------------------------------------ Pool de puntos
     val state = IntArray(N)
     val x = FloatArray(N)
     val y = FloatArray(N)
     val wait = FloatArray(N)
-    /** Cuánto se ve cada punto: 0 dentro de una estación o de una cabina cerrada. */
+    /** Cuánto se ve cada punto: 0 dentro de una cabina cerrada. */
     val alpha = FloatArray(N)
     val angry = BooleanArray(N)
     internal val liftOf = IntArray(N)
     internal val slopeOf = IntArray(N)
-    /** En la cola: por dónde va de su recorrido (dp desde la puerta de la estación; < 0, dentro). */
+    /** En la cola: por dónde va de su recorrido (dp desde su arranque; < 0, subiendo al pie del cable). */
     internal val pathS = FloatArray(N)
     private val t = FloatArray(N)
     private val speedMul = FloatArray(N)
@@ -73,7 +72,7 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     private val seatX = FloatArray(N)
     private val seatY = FloatArray(N)
     private val anchorDp = FloatArray(N)
-    /** Fundido propio: de 0 a 1 al salir de la Taquilla; de 1 a 0 al ir en una cabina cerrada. */
+    /** Fundido propio: de 0 a 1 al salir de la Taquilla o de una cabina cerrada; de 1 a 0 al subir a ella. */
     private val shown = FloatArray(N)
     /** Al irse: lo que le queda del fundido (de 1 a 0) y cómo se veía al empezar a irse. */
     private val fade = FloatArray(N)
@@ -99,8 +98,6 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     val liftVisual = IntArray(nLifts)
     /** ¿Sale de la plaza? Si no, de un nodo de montaña. */
     val fromBase = BooleanArray(nLifts) { geo.liftBottomNode[it] < 0 }
-    /** Lado de la caseta del telesquí en la plaza: el contrario al cable. */
-    val hutSide = IntArray(nLifts) { if (lifts[it].tx >= lifts[it].bx) -1 else 1 }
     private val queueDir = IntArray(nLifts) { lifts[it].slot.queueDir }
     private val credit = FloatArray(nLifts)
     /**
@@ -111,7 +108,7 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     private val arrivalRate = DoubleArray(nLifts)
     private val dotArrivals = IntArray(nLifts)
     private val dotRate = FloatArray(nLifts)
-    /** Avance de la próxima silla en la estación inferior, en fracción de recorrido. */
+    /** Avance de la próxima silla en el pie del cable, en fracción de recorrido. */
     val chairPhase = FloatArray(nLifts)
     /** Separación entre las sillas que salen, en fracción de recorrido (0 = sin construir). */
     val chairSpacing = FloatArray(nLifts)
@@ -120,9 +117,6 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     private val chairLoads = Array(nLifts) { IntArray(MAX_CHAIRS) }
     private val chairFirst = IntArray(nLifts)
     val chairCount = IntArray(nLifts)
-
-    /** Estación de cada nodo de montaña: el aspecto del remonte más grande que llega o sale (-1: nada). */
-    val nodeVisual = IntArray(nNodes)
 
     // ------------------------------------------------------------------ Pistas
     private val slopeLevel = IntArray(nSlopes)
@@ -156,9 +150,6 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     /** Unidades de mapa por dp con el zoom actual (0 hasta el primer paso). */
     private var wpd = 0f
     private var walkY = 0f
-    /** Estación inferior de cada remonte y estación de cada nodo, si tapan (izq., arriba, der., abajo). */
-    private val stationRect = FloatArray(nLifts * 4)
-    private val nodeRect = FloatArray(nNodes * 4)
     private val pt = FloatArray(2)
 
     // Para elegir rutas sin crear objetos.
@@ -182,14 +173,6 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
                 liftSeats[i] = visualSeats(liftVisual[i], type.seats)
                 liftSpeed[i] = type.speed
             }
-        }
-        for (n in 0 until nNodes) nodeVisual[n] = -1
-        for (i in 0 until nLifts) {
-            if (liftLevel[i] <= 0) continue
-            val top = geo.liftTopNode[i]
-            nodeVisual[top] = max(nodeVisual[top], liftVisual[i])
-            val bottom = geo.liftBottomNode[i]
-            if (bottom >= 0) nodeVisual[bottom] = max(nodeVisual[bottom], liftVisual[i])
         }
         for (j in 0 until nSlopes) {
             val slot = slopes[j].slot
@@ -260,7 +243,7 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
             updateScale()
         }
         time += dt
-        layoutGeometry()
+        walkY = Layout.walkY(map.plazaTop, wpd)
         spawnAcc += dt * demand / 60.0 / scale
         var budget = 4
         while (spawnAcc >= 1.0 && budget-- > 0) {
@@ -316,61 +299,28 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
             return n
         }
 
-    /** Las estaciones con el zoom de este paso (las que tapan a los que entran). */
-    private fun layoutGeometry() {
-        val plazaTop = map.plazaTop
-        walkY = Layout.walkY(plazaTop, wpd)
-        for (n in 0 until nNodes) {
-            val v = nodeVisual[n]
-            if (v >= 0 && Layout.hides(v)) Layout.nodeStationRect(nodes[n].x, nodes[n].y, v, wpd, nodeRect, n * 4)
-            else clearRect(nodeRect, n * 4)
-        }
-        for (i in 0 until nLifts) {
-            val o = i * 4
-            when {
-                liftLevel[i] <= 0 -> clearRect(stationRect, o)
-                !fromBase[i] -> System.arraycopy(nodeRect, geo.liftBottomNode[i] * 4, stationRect, o, 4)
-                Layout.hides(liftVisual[i]) -> Layout.baseStationRect(lifts[i].bx, liftVisual[i], plazaTop, wpd, stationRect, o)
-                else -> clearRect(stationRect, o)
-            }
-        }
-    }
+    // ------------------------------------------------------------------ Colas
 
-    private fun clearRect(r: FloatArray, o: Int) {
-        r[o] = 0f
-        r[o + 1] = 0f
-        r[o + 2] = 0f
-        r[o + 3] = 0f
-    }
-
-    private fun nodeAlpha(n: Int, px: Float, py: Float): Float =
-        if (n < 0) 1f else Layout.outsideAlpha(px, py, nodeRect, n * 4, wpd)
-
-    // ------------------------------------------------------------------ Colas y estaciones
-
-    /** Aspecto de la estación inferior del remonte [i]; en la montaña, la del nodo. */
-    fun stationVisual(i: Int): Int =
-        if (fromBase[i]) liftVisual[i] else max(liftVisual[i], nodeVisual[geo.liftBottomNode[i]])
-
-    private fun hidesAt(i: Int): Boolean = Layout.hides(stationVisual(i))
-
-    /** Plazas de espera dentro de la estación del remonte [i] (1 si se embarca al aire libre). */
-    fun insideSlots(i: Int): Int = Layout.insideSlots(stationVisual(i), max(1, liftSeats[i]))
+    /** Los que esperan juntos en el pie del cable del remonte [i] para subir a la misma silla o cabina. */
+    fun boardSlots(i: Int): Int = Layout.boardSlots(liftVisual[i], max(1, liftSeats[i]))
 
     /** Huecos de la cola del remonte [i]: si está llena, el que llega se va. */
-    fun queueCap(i: Int): Int = Layout.queueCap(fromBase[i], insideSlots(i))
+    fun queueCap(i: Int): Int = Layout.queueCap(fromBase[i], boardSlots(i))
 
-    /** Punto del recorrido de la cola del remonte [i] a [s] dp de la puerta, con el zoom [worldPerDp]. */
+    /** Punto del recorrido de la cola del remonte [i] a [s] dp de su arranque, con el zoom [worldPerDp]. */
     fun queuePoint(i: Int, s: Float, worldPerDp: Float, out: FloatArray) {
         val g = lifts[i]
-        Layout.queuePoint(fromBase[i], g.bx, g.bx, g.by, queueDir[i], stationVisual(i), map.plazaTop, worldPerDp, s, out)
+        Layout.queuePoint(fromBase[i], g.bx, g.bx, g.by, queueDir[i], map.plazaTop, worldPerDp, s, out)
     }
 
-    /** Donde arranca el cable del remonte [i]: en la plaza depende de su estación; en la montaña, en el nodo. */
+    /** Donde arranca el cable del remonte [i]: en la plaza, en su pie; en la montaña, en el nodo. */
     fun cableBottomY(i: Int, worldPerDp: Float): Float =
         if (fromBase[i]) Layout.cableBottomY(liftVisual[i], map.plazaTop, worldPerDp) else lifts[i].by
 
-    private fun tailS(i: Int): Float = Layout.slotS(queueLen[i], insideSlots(i), hidesAt(i), fromBase[i])
+    /** Cuánto sube el pie del cable del remonte [i] sobre la plaza (dp); 0 en la montaña. */
+    private fun footDp(i: Int): Float = if (fromBase[i]) Layout.footDp(liftVisual[i]) else 0f
+
+    private fun tailS(i: Int): Float = Layout.slotS(queueLen[i], boardSlots(i), footDp(i), fromBase[i])
 
     // ------------------------------------------------------------------ Llegadas
 
@@ -453,7 +403,7 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
 
     /**
      * En el nodo de montaña [n]: bajar por una pista o coger otro remonte (ponderado por capacidad).
-     * Sin pista ni remonte, se desvanece en la estación: nunca cruza la montaña andando.
+     * Sin pista ni remonte, se desvanece en el nodo: nunca cruza la montaña andando.
      */
     private fun continueFrom(d: Int, n: Int) {
         var c = 0
@@ -496,9 +446,8 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         if (candKind[pick] == SKI) {
             startSki(d, candIndex[pick])
         } else {
-            val i = candIndex[pick]
-            // Sale por la puerta de la estación hacia su sitio en la fila (dentro no se le ve).
-            enqueue(d, i, if (hidesAt(i)) -Layout.INSIDE_DP else 0f)
+            // Desde el nodo, a su sitio en la fila.
+            enqueue(d, candIndex[pick], 0f)
         }
     }
 
@@ -563,8 +512,8 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     private fun stepQueue(i: Int, dt: Float) {
         if (queueLen[i] == 0) return
         val q = queue[i]
-        val inside = insideSlots(i)
-        val hides = hidesAt(i)
+        val board = boardSlots(i)
+        val foot = footDp(i)
         val base = fromBase[i]
         val move = QUEUE_SPEED_DP * dt
         var k = 0
@@ -577,12 +526,14 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
                 startLeave(d, angry = true)
                 continue
             }
-            val ds = Layout.slotS(k, inside, hides, base) - pathS[d]
+            val ds = Layout.slotS(k, board, foot, base) - pathS[d]
             pathS[d] += if (abs(ds) <= move) ds else if (ds > 0f) move else -move
             queuePoint(i, pathS[d], wpd, pt)
             x[d] = pt[0]
             y[d] = pt[1]
-            alpha[d] = Layout.queueAlpha(pathS[d], hides)
+            // Quien sale de una cabina cerrada aparece poco a poco.
+            shown[d] = min(1f, shown[d] + dt / APPEAR_SECONDS)
+            alpha[d] = shown[d]
             k++
         }
     }
@@ -664,61 +615,52 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     fun chairLoad(i: Int, k: Int): Int = chairLoads[i][(chairFirst[i] + k) % MAX_CHAIRS]
 
     /**
-     * Sale una silla: suben los primeros de la cola que ya esperan en el embarque (dentro de la
-     * estación, o en el arranque de la cinta o del telesquí). Con los remontes como cuello de botella,
-     * solo los que permite su crédito.
+     * Sale una silla: suben los primeros de la cola que ya esperan en el pie del cable. Con los
+     * remontes como cuello de botella, solo los que permite su crédito.
      */
     private fun depart(i: Int, tStart: Float) {
         val q = queue[i]
-        val inside = insideSlots(i)
-        val hides = hidesAt(i)
+        val board = boardSlots(i)
+        val foot = footDp(i)
         val limited = liftsLimited()
-        var limit = min(liftSeats[i], inside)
+        var limit = min(liftSeats[i], board)
         if (limited) limit = min(limit, floor(credit[i]).toInt())
-        // Dentro de la estación sube el que ya no se ve; al aire libre, el que llega al embarque.
         var n = 0
         while (n < limit && n < queueLen[i]) {
-            val d = q[n]
-            if (if (hides) alpha[d] > 0f else pathS[d] > Layout.slotS(n, inside, false, fromBase[i]) + BOARD_DP) break
+            if (pathS[q[n]] > Layout.slotS(n, board, foot, fromBase[i]) + BOARD_DP) break
             n++
         }
         if (!pushChair(i, tStart, n)) return
         if (limited) credit[i] -= n
-        val closed = liftVisual[i] >= VISUAL_CABIN
         for (k in 0 until n) {
             val d = dequeue(i)
             state[d] = RIDE
             t[d] = tStart
             seat[d] = k
             seats[d] = liftSeats[i]
-            seatOffset(i, k, liftSeats[i], tStart)
+            seatOffset(i, k, liftSeats[i])
             seatX[d] = pt[0]
             seatY[d] = pt[1]
             anchorDp[d] = anchorTargetDp(i)
-            shown[d] = if (closed) 0f else 1f
             placeRider(d, i)
         }
     }
 
     /**
-     * Dónde va cada pasajero respecto del cable (dp) en [tt]: sentado en su silla, agarrado a la
-     * percha del telesquí (que coge y suelta a ras de suelo, en los extremos) o sobre la cinta.
+     * El sitio de cada pasajero respecto del cable (dp): sentado en su silla, agarrado a la percha del
+     * telesquí, sobre la cinta o dentro de su cabina.
      */
-    private fun seatOffset(i: Int, k: Int, n: Int, tt: Float) {
-        when (liftVisual[i]) {
+    private fun seatOffset(i: Int, k: Int, n: Int) {
+        pt[0] = 0f
+        pt[1] = when (liftVisual[i]) {
             VISUAL_CHAIR -> {
                 pt[0] = (k - (n - 1) / 2f) * CHAIR_SEAT_DP
-                pt[1] = CHAIR_HANG_DP - DOT_LIFT_DP
+                CHAIR_HANG_DP - DOT_LIFT_DP
             }
-            VISUAL_TBAR -> {
-                val lenDp = lifts[i].length / wpd
-                pt[0] = 0f
-                pt[1] = (TBAR_HANG_DP - DOT_LIFT_DP) * Layout.smoothstep(min(tt, 1f - tt) * lenDp / TBAR_GRAB_DP)
-            }
-            else -> {
-                pt[0] = 0f
-                pt[1] = 0f
-            }
+            VISUAL_TBAR -> TBAR_HANG_DP - DOT_LIFT_DP
+            VISUAL_CABIN -> CABIN_HANG_DP + CABIN_H_DP / 2f
+            VISUAL_TRAM -> TRAM_HANG_DP + TRAM_H_DP / 2f
+            else -> 0f
         }
     }
 
@@ -735,7 +677,7 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
             return
         }
         val m = SEAT_SPEED_DP * dt
-        seatOffset(i, seat[d], seats[d], t[d])
+        seatOffset(i, seat[d], seats[d])
         seatX[d] += (pt[0] - seatX[d]).coerceIn(-m, m)
         seatY[d] += (pt[1] - seatY[d]).coerceIn(-m, m)
         anchorDp[d] += (anchorTargetDp(i) - anchorDp[d]).coerceIn(-m, m)
@@ -747,21 +689,25 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         placeRider(d, i)
     }
 
+    /**
+     * En los extremos del cable el pasajero va en su pie, donde espera para subir o llega; en
+     * [BOARD_RAMP_DP] de recorrido pasa a su sitio y al acabar vuelve. Así ni sube ni baja de un salto.
+     */
     private fun placeRider(d: Int, i: Int) {
         val g = lifts[i]
         val by = if (fromBase[i]) map.plazaTop + anchorDp[d] * wpd else g.by
         val tt = t[d]
-        x[d] = g.bx + (g.tx - g.bx) * tt + seatX[d] * wpd
-        y[d] = by + (g.ty - by) * tt + seatY[d] * wpd
-        val bottom = Layout.outsideAlpha(x[d], y[d], stationRect, i * 4, wpd)
-        alpha[d] = shown[d] * min(bottom, nodeAlpha(geo.liftTopNode[i], x[d], y[d]))
+        val share = Layout.smoothstep(min(tt, 1f - tt) * g.length / wpd / BOARD_RAMP_DP)
+        x[d] = g.bx + (g.tx - g.bx) * tt + seatX[d] * share * wpd
+        y[d] = by + (g.ty - by) * tt + seatY[d] * share * wpd
+        alpha[d] = shown[d]
     }
 
     private fun arriveTop(d: Int, i: Int) {
         val n = geo.liftTopNode[i]
         x[d] = nodes[n].x
         y[d] = nodes[n].y
-        alpha[d] = shown[d] * nodeAlpha(n, x[d], y[d])
+        alpha[d] = shown[d]
         continueFrom(d, n)
     }
 
@@ -775,11 +721,11 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         val g = slopes[j]
         x[d] = g.x(0f)
         y[d] = g.y(0f)
-        alpha[d] = nodeAlpha(geo.slopeFromNode[j], x[d], y[d])
+        alpha[d] = shown[d]
     }
 
     /**
-     * Baja por el centro al salir de la estación, se abre poco a poco por su carril (con un vaivén
+     * Baja por el centro al salir del nodo, se abre poco a poco por su carril (con un vaivén
      * que sugiere los giros) y se vuelve a juntar al acabar. Nunca se sale de la pista, que también
      * se estrecha en los extremos.
      */
@@ -804,7 +750,9 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         val len = sqrt(ddx * ddx + ddy * ddy).coerceAtLeast(1e-5f)
         x[d] = g.x(tt) - ddy / len * off
         y[d] = g.y(tt) + ddx / len * off
-        alpha[d] = min(nodeAlpha(geo.slopeFromNode[j], x[d], y[d]), nodeAlpha(geo.slopeToNode[j], x[d], y[d]))
+        // Quien sale de una cabina cerrada aparece poco a poco.
+        shown[d] = min(1f, shown[d] + dt / APPEAR_SECONDS)
+        alpha[d] = shown[d]
     }
 
     private fun endSki(d: Int, j: Int) {
@@ -814,7 +762,6 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         y[d] = g.y(1f)
         val n = geo.slopeToNode[j]
         if (n >= 0) {
-            alpha[d] = nodeAlpha(n, x[d], y[d])
             continueFrom(d, n)
             return
         }
@@ -858,7 +805,7 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
 
     // ------------------------------------------------------------------ Irse
 
-    /** Se desvanece donde está, sin moverse. Si ya no se le ve (dentro de una estación), se va sin más. */
+    /** Se desvanece donde está, sin moverse. Si ya no se le ve (en una cabina cerrada), se va sin más. */
     private fun startLeave(d: Int, angry: Boolean) {
         this.angry[d] = angry
         if (alpha[d] <= 0f) {
@@ -902,19 +849,22 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         const val PATIENCE_LEAVE = 20f
         const val TAP_ROOM = 8
         const val FADE_SECONDS = 0.7f
-        /** Fundido al salir de la Taquilla y al quedar dentro de una cabina cerrada. */
+        /** Fundido al salir de la Taquilla o de una cabina cerrada, y al subir a ella. */
         const val APPEAR_SECONDS = 0.3f
         const val HIDE_SECONDS = 0.25f
         /** Medio ancho de la puerta de la Taquilla (dp). */
         const val DOOR_DP = 3f
         /** Un pasajero se acerca a su sitio en la silla a esta velocidad (dp/s) si el remonte cambia de tipo. */
         const val SEAT_SPEED_DP = 12f
-        /** En el telesquí se coge y se suelta la percha en estos dp de cada extremo. */
-        const val TBAR_GRAB_DP = 4f
+        /**
+         * Al subir y al bajar: en estos dp de cada extremo del cable el pasajero pasa del pie del
+         * cable a su sitio (la silla, la percha o la cabina) y vuelve.
+         */
+        const val BOARD_RAMP_DP = 8f
         /** Una pista saturada reparte a sus esquiadores en menos ancho; el ancho cambia a esta velocidad (dp/s). */
         const val SATURATED_SPREAD = 0.75f
         const val HALF_SPEED_DP = 2f
-        /** Para subir hay que estar en el embarque (con este margen, en dp). */
+        /** Para subir hay que estar en el pie del cable (con este margen, en dp). */
         const val BOARD_DP = 0.5f
         /** Reparto del medio ancho de la pista: su carril y el vaivén (suman menos de 1). */
         const val LANE_SHARE = 0.55f

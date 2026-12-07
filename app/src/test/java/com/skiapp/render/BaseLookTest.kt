@@ -7,14 +7,14 @@ import kotlin.math.abs
 
 /**
  * Cómo se ven la base y sus detalles, en cualquier estación y con cualquier zoom: los pinos nunca
- * pisan pistas, remontes, estaciones, edificios ni la plaza; los caminos que bajan del final de las
- * pistas no cruzan colas ni estaciones; las casitas del pueblo caben en su fila sin tocarse; y los
- * edificios de la montaña quedan lejos de pistas, remontes y estaciones.
+ * pisan pistas, remontes, colas, edificios ni la plaza; los caminos que bajan del final de las
+ * pistas no cruzan colas ni el pie de un remonte; las casitas del pueblo caben en su fila sin
+ * tocarse; y los edificios de la montaña quedan lejos de pistas, remontes y colas.
  */
 class BaseLookTest {
 
     @Test
-    fun `los pinos no pisan pistas, remontes, estaciones, edificios ni la plaza`() {
+    fun `los pinos no pisan pistas, remontes, colas, edificios ni la plaza`() {
         val fails = ArrayList<String>()
         for (st in Stations.all) {
             val rules = PineRules(st)
@@ -27,9 +27,9 @@ class BaseLookTest {
     }
 
     @Test
-    fun `los caminos de la plaza no cruzan colas ni estaciones`() {
+    fun `los caminos de la plaza no cruzan colas ni el pie de un remonte`() {
         // Del final de cada pista que acaba en el pueblo se baja en vertical al paseo. Ese camino no
-        // pasa por el zigzag ni por la estación de ningún remonte del pueblo, sea del tipo que sea.
+        // pasa por el zigzag ni por el cuadrado del pie de ningún remonte del pueblo.
         val fails = ArrayList<String>()
         for (st in Stations.all) {
             val map = st.map
@@ -37,7 +37,7 @@ class BaseLookTest {
             val rules = PineRules(st)
             for (wpd in rules.wpds) {
                 val path = MountainRenderer.PATH_DP / 2f * wpd
-                val keep = maxOf(Layout.FENCE_HALF_DP, Layout.stationHalfW(SkierSim.VISUAL_TRAM), Layout.HUT_GAP_DP + Layout.HUT_W_DP) * wpd
+                val keep = maxOf(Layout.ZIGZAG_HALF_DP, MountainRenderer.STATION_DP / 2f) * wpd
                 for (j in geo.slopes.indices) {
                     if (geo.slopeToNode[j] >= 0) continue
                     val x = geo.slopes[j].x(1f)
@@ -87,7 +87,7 @@ class BaseLookTest {
     }
 
     @Test
-    fun `los edificios de la montana quedan lejos de pistas, remontes y estaciones`() {
+    fun `los edificios de la montana quedan lejos de pistas, remontes y colas`() {
         val fails = ArrayList<String>()
         for (st in Stations.all) {
             val map = st.map
