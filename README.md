@@ -48,7 +48,8 @@ estación está a tope: vuelve a cobrar».
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
-tras ejecutar `./gradlew test -PuiTests`.)*
+tras ejecutar `./gradlew test -PuiTests`. Cómo se veía antes, en
+[Mejora visual](#mejora-visual).)*
 
 - Solo necesita internet para los anuncios: sin conexión el juego funciona igual y no salen los
   botones de anuncio. Sin cuentas ni analíticas propias.
@@ -231,15 +232,15 @@ app/src/main/java/com/skiapp/
 ├── data/                    Balance y guardado
 │   ├── Balance.kt           TODOS los números de balance
 │   ├── Station.kt           Las estaciones (`StationDef`): mapa, zonas y contenido de cada una
-│   ├── MountainMap.kt       Formato de los mapas (0–1): ranuras de remontes y pistas, grafo y relieve
+│   ├── MountainMap.kt       Formato de los mapas (0–1): ranuras de remontes y pistas, grafo, relieve y pinos
 │   ├── FirstMountain.kt     Mapa de la primera estación
 │   ├── GreatMountain.kt     Mapa de la Gran Estación
 │   ├── SaveCodec.kt         JSON ↔ GameState, con versión y migraciones
 │   └── SaveRepository.kt    DataStore: carga, guardado en segundo plano, archivo corrupto
 ├── render/                  Montaña y puntos
-│   ├── MountainRenderer.kt  Dibujo plano de relieve, pistas, remontes, edificios y puntos
+│   ├── MountainRenderer.kt  Dibujo plano de relieve, pinos, pistas, remontes, edificios y puntos
 │   ├── SkierSim.kt          Simulación visual de los puntos (pool fijo de 400)
-│   ├── Layout.kt            Medidas compartidas: plaza, paseo, estaciones, colas en zigzag, pistas y sus señales
+│   ├── Layout.kt            Medidas compartidas: plaza, paseo, estaciones, colas en zigzag, pistas y sus señales, casitas y pinos
 │   ├── Camera.kt            Encuadre por zona, zoom out al abrir zonas y llegada a una estación
 │   ├── Geo.kt               Geometría precalculada (curvas de las pistas muestreadas, longitudes)
 │   └── Palette.kt           Paleta del juego
@@ -597,6 +598,42 @@ Fuera de esta fase, la arquitectura admite sin rehacer nada:
 Objetivo: que la estación se vea bonita y viva, sin bugs en los esquiadores. Va por fases, cada
 una en su commit.
 
+**Antes y después.** A la izquierda, antes de la fase 0; a la derecha, al acabar. La leyenda de
+los puntos cambia porque antes se dibujaban de 2 a 5 veces menos de los previstos (fase 1); el
+juego es el mismo. Las 12 situaciones de `MountainScreenshotTest` están con el mismo nombre en
+`docs/img/antes/` y `docs/img/despues/`.
+
+<table>
+  <tr><th>Antes</th><th>Después</th></tr>
+  <tr>
+    <td><img src="docs/img/antes/inicio.png" width="360" alt="Antes, primera partida: la pista es una línea fina, la cinta no tiene caseta y la Taquilla es un cuadrado naranja"></td>
+    <td><img src="docs/img/despues/inicio.png" width="360" alt="Después, primera partida: la pista es una cinta con su señal, la cinta sale de una caseta con su pasillo, la Taquilla es una casita y hay pinos"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/antes/cumbre.png" width="360" alt="Antes, la primera estación entera: pistas sin señal, remontes sin estaciones y los servicios como cuadrados al pie de las pistas"></td>
+    <td><img src="docs/img/despues/cumbre.png" width="360" alt="Después, la primera estación entera: pistas con su señal, cada remonte con sus dos estaciones, pinos y los servicios en una fila de casitas"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/antes/gran_picos.png" width="360" alt="Antes, la Gran Estación entera: casi nadie en las pistas, y los servicios y las colas amontonados a su pie"></td>
+    <td><img src="docs/img/despues/gran_picos.png" width="360" alt="Después, la Gran Estación entera: esquiadores en la mayoría de las pistas, estaciones, colas en zigzag y la fila de casitas"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/antes/teleferico_cola.png" width="360" alt="Antes, la entrada del teleférico: la cola es un bloque de puntos encima de las casas"></td>
+    <td><img src="docs/img/despues/teleferico_cola.png" width="360" alt="Después, la entrada del teleférico: la cola entra en zigzag por la puerta de la estación y las casas tienen su fila"></td>
+  </tr>
+</table>
+
+- **Primera partida:** la pista pasa de línea a cinta con su señal (●). La cinta sale de una
+  caseta y su cola tiene pasillo, la Taquilla es una casita y hay pinos, también bajo el velo de la
+  Zona media.
+- **La primera estación entera:** cada remonte tiene sus dos estaciones y cada pista su señal
+  (■ ▲ ◆). Los servicios van en su fila de casitas y la plaza tiene caminos.
+- **La Gran Estación entera, a 360 dp:** antes casi nadie bajaba por las pistas, y los servicios y
+  las colas se amontonaban a su pie. Ahora se ven esquiadores en la mayoría de las pistas y cada
+  cosa tiene su sitio.
+- **La entrada del teleférico:** antes la cola era un bloque de puntos encima de las casas. Ahora
+  entra en zigzag por la puerta de la estación.
+
 **Fase 0, diagnóstico.** Las capturas de antes están en `docs/img/antes/`, una por situación de
 `MountainScreenshotTest`. Los 12 tests de «Esquiadores sin bugs» de `SkierSimTest` fallan con el
 código de esta fase, como se esperaba. Lo que fallaba:
@@ -697,12 +734,23 @@ la montaña hay pinos.
 - Dibujar no crea objetos en cada frame: los textos (insignias, rótulo de zona y leyenda) se miden
   una vez, el degradado del velo se crea una vez y los bucles van por índice.
 
-**Qué va a cambiar:**
+**Fase 5, repaso final.** Repaso con ojo de jugador, a 360 dp, de las 12 situaciones de
+`MountainScreenshotTest` y de las capturas de la galería, contra los criterios de aceptación:
 
-1. **Esquiadores.** Hecho en la fase 1.
-2. **Pistas.** Hecho en la fase 2.
-3. **Remontes.** Hecho en la fase 3.
-4. **Base.** Hecho en la fase 4.
+- Se reconocen las pistas (cintas con su señal), los remontes con sus dos estaciones, la entrada
+  del teleférico con su cola y los esquiadores bajando.
+- Ningún esquiador salta, atraviesa la montaña o los edificios, flota ni se hunde: lo comprueba
+  `SkierSimTest` en sus 12 situaciones, 2 min a 60 fps cada una.
+- La cola sigue diciendo cuánto se satura: llena el zigzag, sigue por el paseo, y los que esperan
+  se ponen naranjas y rojos.
+- En la Gran Estación se ven esquiadores en las pistas, también con la montaña entera:
+  `SkierSimTest` pide que, de media, más de la mitad de las abiertas tenga a alguien bajando.
+- La dificultad se distingue sin color, por el símbolo de la señal.
+- Pasan los 141 tests JVM y los 67 de interfaz. La economía no ha cambiado: de `Balance` solo
+  cambió `MAX_DOTS`, el tamaño del pool de puntos, y los tests de ritmo son los mismos.
+
+No hizo falta tocar el dibujo. La galería de arriba usa ya las capturas nuevas; las dos de la
+montaña entera, a 480 px, el ancho al que se muestran.
 
 ## Limitaciones conocidas
 
