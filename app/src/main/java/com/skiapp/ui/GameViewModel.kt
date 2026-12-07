@@ -204,8 +204,15 @@ class GameViewModel(
         _notices.value = _notices.value + n
     }
 
-    override fun setVibration(enabled: Boolean) {
-        val s = _state.value.copy(vibration = enabled)
+    override fun setVibration(enabled: Boolean) = setting { it.copy(vibration = enabled) }
+
+    override fun setNotify(enabled: Boolean) = setting { it.copy(notifyFull = enabled) }
+
+    override fun markNotifyAsked() = setting { it.copy(notifyAsked = true) }
+
+    /** Cambia un ajuste y lo guarda al momento. */
+    private inline fun setting(change: (GameState) -> GameState) {
+        val s = change(_state.value)
         publish(s)
         if (_ready.value) store.persist(s)
     }

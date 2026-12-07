@@ -4,6 +4,8 @@
 
     <!-- Solo para los anuncios recompensados: sin conexión el juego funciona igual. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Aviso local «Tu estación está a tope» (desde Android 13 se pide tras la primera vuelta). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".SkiApp"
@@ -28,6 +30,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- La alarma del aviso de estación a tope (solo la app la lanza). -->
+        <receiver
+            android:name=".notify.FullReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

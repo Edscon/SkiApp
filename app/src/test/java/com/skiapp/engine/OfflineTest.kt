@@ -37,6 +37,19 @@ class OfflineTest {
     }
 
     @Test
+    fun `el aviso de estacion a tope llega cuando se llena el tope`() {
+        assertEquals(start + 4L * 3600_000, GameEngine.offlineFullAt(running, start))
+        // Con la mejora, el tope tarda el doble en llenarse.
+        assertEquals(start + 8L * 3600_000, GameEngine.offlineFullAt(running.copy(upgrades = setOf("vigilancia")), start))
+    }
+
+    @Test
+    fun `no avisa con el aviso apagado ni sin nada que ganar`() {
+        assertNull(GameEngine.offlineFullAt(running.copy(notifyFull = false), start))
+        assertNull(GameEngine.offlineFullAt(GameEngine.newGame(start), start))
+    }
+
+    @Test
     fun `ignora tiempos negativos`() {
         val r = GameEngine.applyOffline(running, start - 3600_000)
         assertEquals(0.0, r.earned, 0.0)

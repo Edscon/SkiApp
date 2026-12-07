@@ -121,10 +121,12 @@ class GameEngineTest {
 
     @Test
     fun `reiniciar conserva los ajustes`() {
-        val s = fresh.copy(money = 1e9, vibration = false)
+        val s = fresh.copy(money = 1e9, vibration = false, notifyFull = false, notifyAsked = true)
         val r = GameEngine.reset(s, 1234L)
         assertEquals(0.0, r.money, 0.0)
         assertFalse(r.vibration)
+        assertFalse(r.notifyFull)
+        assertTrue(r.notifyAsked)
         assertEquals(1234L, r.lastSeenEpochMs)
     }
 }

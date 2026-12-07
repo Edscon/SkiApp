@@ -87,11 +87,12 @@ recoge el SDK de anuncios de Google en cuanto empieza a cargar anuncios (desde l
 
 ## Permisos
 
-Ninguno es peligroso, así que la app no pide ningún permiso al jugador:
+Solo uno se pide al jugador, el de los avisos, y solo desde Android 13:
 
 | Permiso | Quién lo añade y para qué |
 |---|---|
 | `INTERNET` | La app, para los anuncios |
+| `POST_NOTIFICATIONS` | La app, para el aviso «Tu estación está a tope». Se pide al cerrar el primer «Mientras no estabas…», nunca al abrir la app |
 | `ACCESS_NETWORK_STATE` | SDK de AdMob: saber si hay conexión |
 | `com.google.android.gms.permission.AD_ID` | SDK de AdMob: ID de publicidad |
 | `ACCESS_ADSERVICES_AD_ID`, `ACCESS_ADSERVICES_ATTRIBUTION`, `ACCESS_ADSERVICES_TOPICS` | SDK de AdMob: Privacy Sandbox de Android |

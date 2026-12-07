@@ -109,13 +109,16 @@ fun OfflineDialog(report: OfflineReport, onDouble: (() -> Unit)?, onDismiss: () 
 }
 
 /**
- * Ajustes: vibración, estadísticas, versión y reinicio (con confirmación). Con [onPrivacy], la
- * entrada «Privacidad de anuncios» para cambiar el consentimiento.
+ * Ajustes: vibración, aviso de estación a tope ([notify]: encendido y con permiso), estadísticas,
+ * versión y reinicio (con confirmación). Con [onPrivacy], la entrada «Privacidad de anuncios» para
+ * cambiar el consentimiento.
  */
 @Composable
 fun SettingsDialog(
     state: GameState,
     onVibration: (Boolean) -> Unit,
+    notify: Boolean,
+    onNotify: (Boolean) -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
     onPrivacy: (() -> Unit)? = null,
@@ -128,26 +131,8 @@ fun SettingsDialog(
         title = { Text(stringResource(R.string.settings_title), color = Palette.Ink) },
         text = {
             Column(Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .toggleable(value = state.vibration, role = Role.Switch, onValueChange = onVibration),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        stringResource(R.string.settings_vibration),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Palette.Ink,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Switch(
-                        checked = state.vibration,
-                        onCheckedChange = null,
-                        colors = SwitchDefaults.colors(checkedTrackColor = Palette.Blue),
-                    )
-                }
+                SwitchRow(stringResource(R.string.settings_vibration), state.vibration, onVibration)
+                SwitchRow(stringResource(R.string.settings_notify), notify, onNotify)
                 Text(
                     stringResource(R.string.settings_stats),
                     style = MaterialTheme.typography.labelLarge,
@@ -215,6 +200,31 @@ fun SettingsDialog(
                     Text(stringResource(R.string.cancel), color = Palette.Blue)
                 }
             },
+        )
+    }
+}
+
+/** Un ajuste que se enciende y se apaga: se puede tocar toda la fila. */
+@Composable
+private fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = Palette.Ink,
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedTrackColor = Palette.Blue),
         )
     }
 }

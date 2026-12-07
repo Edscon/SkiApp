@@ -151,6 +151,27 @@ class GameViewModelTest {
     }
 
     @Test
+    fun `los ajustes del aviso de estacion a tope se guardan al momento y sobreviven al reinicio`() = runTest(dispatcher) {
+        val store = MemoryStore(GameEngine.newGame(now).copy(money = 5_000.0))
+        val vm = newVm(store)
+        vm.onStart()
+        runCurrent()
+        try {
+            assertTrue(vm.state.value.notifyFull)
+            assertFalse(vm.state.value.notifyAsked)
+            vm.setNotify(false)
+            vm.markNotifyAsked()
+            assertFalse(store.saved!!.notifyFull)
+            assertTrue(store.saved!!.notifyAsked)
+            vm.resetGame()
+            assertFalse(vm.state.value.notifyFull)
+            assertTrue(vm.state.value.notifyAsked)
+        } finally {
+            vm.onStop()
+        }
+    }
+
+    @Test
     fun `abrir una zona avisa y apunta el record`() = runTest(dispatcher) {
         val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(money = Stations.first.zone(2).unlockCost + 10_000.0, playSeconds = 1_500.0)))
         vm.onStart()

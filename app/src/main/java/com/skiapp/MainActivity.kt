@@ -7,6 +7,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import com.skiapp.notify.FullReminder
 import com.skiapp.ui.GameRoute
 import com.skiapp.ui.GameViewModel
 import com.skiapp.ui.theme.SkiTheme
@@ -28,11 +29,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        FullReminder.cancel(this)
         vm.onStart()
     }
 
     override fun onStop() {
         vm.onStop()
+        // El aviso de estación a tope, para cuando se llene el tope offline.
+        FullReminder.schedule(this, vm.state.value, System.currentTimeMillis())
         super.onStop()
     }
 }

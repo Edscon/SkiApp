@@ -73,6 +73,9 @@ Turbo al volver = máx(0, Turbo que quedaba − ausencia)     ← la ausencia en
 
 «Doblar (ver anuncio)» suma otra vez `ganado`, una sola vez por aviso.
 
+El aviso «Tu estación está a tope» (se apaga en Ajustes) se programa al salir para `salida + tope`:
+desde ese momento ya no se gana nada más. Si no hay nada que ganar (ingresos 0), no se programa.
+
 **Temporadas y Cristales.** Con la última zona abierta se puede cerrar la temporada. La estación
 vuelve a empezar y se cobran:
 
@@ -372,7 +375,7 @@ Estación.
 | Autoguardado | cada 15 s y al pasar a segundo plano |
 | Forfait base · parte del toque | 5 € · 1 % de los ingresos/s |
 | Reputación | empieza en 2,5 ★, máx. 5 ★, τ = 20 s, multiplicador ×0,5–×1,5 |
-| Offline | tope 4 h; aviso a partir de 60 s de ausencia |
+| Offline | tope 4 h; «Mientras no estabas…» a partir de 60 s de ausencia; «Tu estación está a tope» al llenarse el tope |
 | Puntos (solo visual) | máx. 300, 3–6 bajadas por esquiador, escala 1 · 2 · 5 · 10 · 20 · 50…; en cola se vuelven naranjas a los 8 s y rojos a los 14 s, y se marchan a los 20 s |
 
 ---

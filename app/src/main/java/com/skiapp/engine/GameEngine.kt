@@ -63,11 +63,14 @@ data class OfflineReport(
  */
 object GameEngine {
 
-    fun newGame(nowMs: Long = 0L, vibration: Boolean = true): GameState =
-        GameState(lastSeenEpochMs = nowMs, vibration = vibration)
+    fun newGame(nowMs: Long = 0L): GameState = GameState(lastSeenEpochMs = nowMs)
 
     /** Borra la partida entera (Cristales y ventajas incluidos) conservando los ajustes. */
-    fun reset(s: GameState, nowMs: Long): GameState = newGame(nowMs, s.vibration)
+    fun reset(s: GameState, nowMs: Long): GameState = newGame(nowMs).withSettingsOf(s)
+
+    /** Los ajustes (vibración y avisos) sobreviven a todo: al cierre de temporada y al reinicio. */
+    private fun GameState.withSettingsOf(old: GameState): GameState =
+        copy(vibration = old.vibration, notifyFull = old.notifyFull, notifyAsked = old.notifyAsked)
 
     // ------------------------------------------------------------------ Tiempo
 
@@ -120,6 +123,17 @@ object GameEngine {
     fun catchCloud(s: GameState, random: Random = Random.Default): GameState? {
         if (!s.weather.cloud) return null
         return s.copy(weather = Weather(nextCloudIn = nextCloudDelay(s, random), snowLeft = Balance.SNOW_SECONDS))
+    }
+
+    /**
+     * Cuándo se llenará el tope offline si la app se cierra en [nowMs], para el aviso «Tu estación está
+     * a tope». Null si no hay que avisar: aviso apagado o nada que ganar todavía.
+     */
+    fun offlineFullAt(s: GameState, nowMs: Long): Long? {
+        if (!s.notifyFull) return null
+        val eco = Economy.of(s)
+        if (eco.incomePerSecond <= 0.0) return null
+        return nowMs + (eco.offlineCapHours * 3_600_000.0).toLong()
     }
 
     /**
@@ -381,11 +395,11 @@ object GameEngine {
         )
         // En una estación nueva, sus zonas se descubren de nuevo.
         val revealed = if (next == null) s.revealed else s.revealed.filterNot { it.startsWith(Unlocks.ZONE_PREFIX) }.toSet()
-        return newSeason(progress, revealed, s.vibration, nowMs)
+        return newSeason(progress, revealed, nowMs).withSettingsOf(s)
     }
 
     /** Una temporada recién empezada en la estación de [progress], con lo que dan las ventajas. */
-    fun newSeason(progress: Progress, revealed: Set<String>, vibration: Boolean, nowMs: Long): GameState {
+    fun newSeason(progress: Progress, revealed: Set<String>, nowMs: Long): GameState {
         val map = Stations.get(progress.station).map
         var s = GameState(
             progress = progress,
@@ -393,7 +407,6 @@ object GameEngine {
             lifts = mapOf(map.startLift to 1),
             slopes = mapOf(map.startSlope to 1),
             lastSeenEpochMs = nowMs,
-            vibration = vibration,
         )
         for (perk in Balance.perks) {
             if (!progress.hasPerk(perk.id)) continue

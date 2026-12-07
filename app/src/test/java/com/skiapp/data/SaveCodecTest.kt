@@ -47,6 +47,9 @@ class SaveCodecTest {
         assertEquals(setOf("tpv", "engrase"), s.upgrades)
         assertEquals(1_700_000_000_000L, s.lastSeenEpochMs)
         assertEquals(false, s.vibration)
+        // Los ajustes nuevos llegan con su valor por defecto: aviso encendido y permiso sin pedir.
+        assertEquals(true, s.notifyFull)
+        assertEquals(false, s.notifyAsked)
         // Sigue en la primera estación, en su primera temporada y sin Cristales.
         assertEquals(1, s.progress.station)
         assertEquals(0, s.progress.seasons)

@@ -25,6 +25,9 @@ Desde la Zona media hay **anuncios recompensados**, siempre opcionales: el **Tur
 durante 1 h por anuncio, hasta 4 h, también con la app cerrada), doblar lo ganado mientras no
 estabas y +25 % de Cristales al cerrar la temporada. No hay banners ni anuncios que salgan solos.
 
+Si lo permites, el móvil te avisa cuando la estación llega al tope de lo que gana sin ti: «Tu
+estación está a tope: vuelve a cobrar».
+
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
   <img src="docs/img/cuello_botella.png" width="240" alt="Cuello de botella en los remontes: cola naranja y roja">
@@ -115,14 +118,14 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 117 tests JVM, rápidos y sin emulador:
+Son 120 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
 | `engine/CostsTest` | Costes geométricos, compra ×10 y Máx (serie geométrica) y bordes de lo asequible |
 | `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos |
 | `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick y reinicio |
-| `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos y cuándo se avisa |
+| `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos, cuándo se avisa y a qué hora sale «Tu estación está a tope» (nunca con el aviso apagado ni sin nada que ganar) |
 | `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
 | `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía |
 | `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
@@ -136,19 +139,22 @@ Son 117 tests JVM, rápidos y sin emulador:
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
 | `render/SkierSimTest` | La cola de puntos crece con cuello de botella y se vacía al mejorar el remonte; el pool nunca se desborda |
-| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h y el +25 % de Cristales |
+| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales y los ajustes del aviso de estación a tope |
 
 ```bash
 ./gradlew test -PuiTests
 ```
 
-Añade 55 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 63 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
 las fichas, el aviso offline, los ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas,
 estrenar la Gran Estación y la lista de logros) y tocar la nube de nevada. Los anuncios se prueban
 con un `AdService` falso: no salen antes de la Zona media, sus botones solo se ven con un anuncio
 cargado y el premio solo llega si se ve entero. Y que todo lo que se toca mida al menos 48 dp, en
-todas las pantallas y en la montaña (`MountainTouchTest`). También guardan capturas
+todas las pantallas y en la montaña (`MountainTouchTest`). El aviso de estación a tope se prueba
+con la alarma y las notificaciones de Robolectric (`FullReminderTest`): se programa al salir, se
+cancela al volver y sin permiso no sale; su permiso se pide al cerrar el primer «Mientras no
+estabas…». También guardan capturas
 en `app/screenshots/`, entre ellas la llegada a la Gran Estación y sus zonas con estados sacados de
 la partida del bot. Son más lentos y la primera vez descargan la imagen de Android de Robolectric,
 así que solo se compilan con `-PuiTests`.
@@ -207,6 +213,8 @@ app/src/main/java/com/skiapp/
 ├── ads/                     Anuncios recompensados
 │   ├── AdService.kt         La interfaz (¿hay anuncio? / mostrar → premio), NoAds y RewardGate
 │   └── AdMobAds.kt          AdMob con el consentimiento de UMP
+├── notify/
+│   └── FullReminder.kt      Aviso local «Tu estación está a tope»: alarma, aviso y permiso
 ├── engine/                  Lógica y fórmulas en Kotlin puro (sin Android)
 │   ├── GameState.kt         Estado serializable e inmutable de la partida
 │   ├── GameEngine.kt        tick(dt), toque, presupuestos, compras, zonas, nevadas, premios de anuncio y offline
@@ -269,7 +277,8 @@ cambio.
 | `revealed` | Pestañas y tarjetas ya desveladas (no vuelven a ocultarse, ni al cerrar la temporada; al estrenar una estación solo se olvidan sus zonas) |
 | `progress` | Lo que dura toda la partida (`Progress`, abajo) |
 | `lastSeenEpochMs` | Última vez que se vio la partida, para el progreso offline |
-| `vibration` | Ajuste de vibración |
+| `vibration`, `notifyFull` | Ajustes: vibración y aviso de estación a tope |
+| `notifyAsked` | Si ya se pidió el permiso de los avisos (se pide una sola vez) |
 
 Todo lo de arriba hasta `weather` es de la temporada en curso: al cerrarla vuelve a empezar.
 **`Progress`** se conserva:
@@ -322,6 +331,10 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
 - **Guardado y offline.** Se guarda cada 15 s y al pasar a segundo plano (`onStop`). Al volver
   (`onStart`), una vez cargada la partida, se suma lo ganado fuera y aparece «Mientras no
   estabas…». Hasta que la carga termina no se guarda nada, para no pisar la partida buena.
+- **Aviso de estación a tope.** Al pasar a segundo plano, `MainActivity` programa una alarma
+  inexacta de `AlarmManager` para la hora que da `GameEngine.offlineFullAt`. Al volver, la cancela y
+  quita el aviso si ya había salido. La alarma la recibe `FullReceiver`, que saca el aviso si hay
+  permiso. Sin servidor.
 - **Anuncios.** La pantalla habla con un `AdService`: `ready` dice si hay un anuncio cargado (si no,
   no hay botón) y `show` lo enseña. El premio llega solo cuando el SDK lo confirma, y una sola vez
   (`RewardGate`). Entonces la pantalla llama a `GameActions` (`grantTurbo`, `doubleOffline`,
@@ -355,9 +368,9 @@ cambian algo visible.
 - El panel de compras tiene altura fija: cambiar de pestaña no mueve la montaña.
 - Tocar la Taquilla siempre vende, así que no tiene ficha. Los remontes, pistas, edificios y el
   cartel de la zona siguiente sí abren su ficha.
-- Los ajustes van en un diálogo (engranaje del HUD) con vibración, estadísticas, versión y
-  «Reiniciar partida» con confirmación. Reiniciar crea la pantalla de nuevo (simulación, cámara y
-  pestañas desde cero) y conserva el ajuste de vibración.
+- Los ajustes van en un diálogo (engranaje del HUD) con vibración, aviso de estación a tope,
+  estadísticas, versión y «Reiniciar partida» con confirmación. Reiniciar crea la pantalla de nuevo
+  (simulación, cámara y pestañas desde cero) y conserva los ajustes.
 - El aviso offline solo aparece si la ausencia pasa de 60 s y se ganó algo; las ausencias más
   cortas se suman sin avisar.
 - La escala de los puntos se elige con los esquiadores atendidos, de modo que la montaña no pase de
@@ -502,6 +515,31 @@ cambian algo visible.
   con el Turbo va un 46 % más rápido. No hizo falta tocar ningún número.
 - Versión 0.2.0 (`versionCode` 2).
 
+**Aviso de estación a tope** (opcional)
+
+- Sale una vez por ausencia, cuando se llena el tope offline (4 h, o más con la mejora y la
+  ventaja). Si vuelves antes, no sale; si vuelves después, desaparece al abrir la app.
+- Es una alarma inexacta: Android puede retrasarla un poco para ahorrar batería, pero así no hace
+  falta el permiso de alarmas exactas. Si el móvil se reinicia, ese aviso se pierde; el siguiente se
+  programa la próxima vez que salgas de la app.
+- El permiso (Android 13 o más) se pide una sola vez, al cerrar el primer «Mientras no estabas…», y
+  nunca al abrir la app. Si lo niegas, el aviso se queda apagado. Encenderlo en Ajustes lo vuelve a
+  pedir; si Android ya no deja pedirlo (tras dos negativas), hay que darlo en los ajustes de Android.
+  El interruptor solo sale encendido si el aviso puede llegar.
+- Antes de Android 13 no hay permiso que pedir: el aviso viene encendido y se apaga en Ajustes.
+- Tocar el aviso vuelve a la partida, igual que el icono de la app.
+- Los ajustes, el aviso incluido, sobreviven al cierre de temporada y al reinicio.
+
+**«Sin anuncios»** (opcional, no se ha hecho)
+
+- Una compra con Google Play Billing necesita un producto creado en Play Console y una cuenta de
+  prueba para comprobar la compra y que se restaure al reinstalar. Aquí no hay forma de probarla, y
+  meterla sin probar iría contra «simple mejor que complejo y mal».
+- Cuando se quiera, encaja sin rehacer nada: una interfaz `Store` (¿está comprado? / comprar), como
+  `AdService`, con una versión falsa para los tests. Si está comprado, la pantalla da el premio sin
+  enseñar el anuncio. La compra se consulta al abrir la app, así que se restaura sola, y hay que
+  declararla en Play Console (también en el cuestionario de clasificación).
+
 **Técnica**
 
 - El Kotlin integrado de AGP 9 sustituye al plugin `kotlin-android`.
@@ -532,6 +570,10 @@ Se hace por partes, cada una en su commit:
   AdMob y el consentimiento de UMP.
 - [x] **Pulido y publicación**: zonas de toque de 48 dp también en la montaña, versión 0.2.0, la
   guía para Play Console y un borrador de la política de privacidad.
+- [x] **Aviso de estación a tope** (opcional): «Tu estación está a tope: vuelve a cobrar» cuando se
+  llena el tope offline, con el permiso pedido tras la primera vuelta y un interruptor en Ajustes.
+- [ ] **«Sin anuncios»** (opcional): no se ha hecho. Los motivos, y cómo encajaría, están en
+  [Decisiones y desviaciones](#decisiones-y-desviaciones).
 
 Fuera de esta fase, la arquitectura admite sin rehacer nada:
 
@@ -556,4 +598,7 @@ Fuera de esta fase, la arquitectura admite sin rehacer nada:
   premios se prueba con un `AdService` falso. Conviene probarla en un móvil con la versión de
   depuración (anuncios de prueba) y, para ver el formulario de consentimiento, desde la UE o con la
   geografía de depuración de UMP.
+- **El aviso de estación a tope, sin probar en un móvil.** La alarma, el aviso y su permiso se
+  prueban con Robolectric. Conviene comprobar en un móvil que llega, y el permiso con Android 13 o
+  más.
 - El APK de publicación sale sin firmar.

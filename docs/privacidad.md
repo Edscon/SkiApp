@@ -19,6 +19,9 @@ Google AdMob, que recoge algunos datos del dispositivo.
 la app, en tu móvil. No nos llegan. Si tienes activada la copia de seguridad de Android, la partida
 puede incluirse en ella; esa copia la gestiona Google en tu cuenta.
 
+**Avisos.** Si los permites, el móvil te avisa cuando tu estación llega al tope de lo que gana sin
+ti. Lo programa el propio móvil: no sale ningún dato. Se apagan en Ajustes.
+
 **Anuncios (Google AdMob).** A partir de la Zona media, la app carga anuncios recompensados de
 Google AdMob. Para enseñarlos, medirlos y evitar fraudes, el SDK de Google puede recoger:
 

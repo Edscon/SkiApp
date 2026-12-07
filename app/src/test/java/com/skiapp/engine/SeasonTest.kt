@@ -27,6 +27,8 @@ class SeasonTest {
         revealed = setOf("gen:taquillero", "gen:cartel", "tab:lifts", "zone:2", "zone:3"),
         progress = Progress(seasons = 2, crystals = 7, crystalsEarned = 40, perks = setOf("capital"), records = mapOf("1:2" to 1500.0)),
         vibration = false,
+        notifyFull = false,
+        notifyAsked = true,
     )
 
     @Test
@@ -80,7 +82,10 @@ class SeasonTest {
         assertEquals(setOf("capital"), p.perks)
         assertEquals(1500.0, p.records["1:2"]!!, 0.0)
         assertEquals(summit.revealed, s.revealed)
+        // Los ajustes, también.
         assertFalse(s.vibration)
+        assertFalse(s.notifyFull)
+        assertTrue(s.notifyAsked)
         assertEquals(99_000L, s.lastSeenEpochMs)
         // Y las estadísticas de toda la partida siguen sumando.
         assertEquals(summit.lifetimeEarned, s.lifetimeEarned, 0.0)
@@ -104,7 +109,7 @@ class SeasonTest {
     @Test
     fun `las ventajas de inicio actuan al empezar la temporada`() {
         val all = Progress(perks = Balance.perks.map { it.id }.toSet())
-        val s = GameEngine.newSeason(all, setOf("gen:taquillero"), vibration = true, nowMs = 0L)
+        val s = GameEngine.newSeason(all, setOf("gen:taquillero"), nowMs = 0L)
         assertEquals(50_000.0, s.money, 0.0)
         assertEquals(10, s.generatorCount("taquillero"))
         assertEquals(3, s.liftLevel(FirstMountain.map.startLift)) // dos tipos más: Telesilla 2
@@ -136,6 +141,8 @@ class SeasonTest {
         val r = GameEngine.reset(summit, 5L)
         assertEquals(Progress(), r.progress)
         assertFalse(r.vibration)
+        assertFalse(r.notifyFull)
+        assertTrue(r.notifyAsked)
         assertNotNull(r.lifts[FirstMountain.map.startLift])
     }
 }

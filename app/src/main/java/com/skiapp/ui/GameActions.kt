@@ -38,6 +38,10 @@ interface GameActions {
 
     /** Ajuste: vibrar al tocar y al comprar. */
     fun setVibration(enabled: Boolean)
+    /** Ajuste: avisar cuando, con la app cerrada, la estación llegue al tope offline. */
+    fun setNotify(enabled: Boolean)
+    /** Ya se ha pedido el permiso de los avisos (tras la primera vuelta): no se vuelve a pedir solo. */
+    fun markNotifyAsked()
     /** Borra la partida (conserva los ajustes). */
     fun resetGame()
     /** Cierra el aviso «Mientras no estabas…». */

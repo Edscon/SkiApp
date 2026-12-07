@@ -1,5 +1,7 @@
 package com.skiapp.ui
 
+import android.Manifest
+import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -7,6 +9,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasClickAction
@@ -51,6 +55,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -122,6 +127,12 @@ class GameScreenTest {
         override fun dismissNotice() = Unit
         override fun setVibration(enabled: Boolean) {
             state = state.copy(vibration = enabled)
+        }
+        override fun setNotify(enabled: Boolean) {
+            state = state.copy(notifyFull = enabled)
+        }
+        override fun markNotifyAsked() {
+            state = state.copy(notifyAsked = true)
         }
 
         override fun resetGame() {
@@ -324,6 +335,44 @@ class GameScreenTest {
         compose.onNodeWithText(context.getString(R.string.offline_ok)).performClick()
         assertNull(game.offline)
         compose.onNodeWithText(context.getString(R.string.offline_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `tras la primera vuelta se pide el permiso de los avisos, una sola vez`() {
+        // Al abrir la app no se pide nada.
+        val game = FakeGame(zoneReady(), offlineReport())
+        show(game)
+        assertFalse(game.state.notifyAsked)
+        // Al cerrar el primer «Mientras no estabas…», sí.
+        compose.onNodeWithText(context.getString(R.string.offline_ok)).performClick()
+        assertTrue(game.state.notifyAsked)
+    }
+
+    @Test
+    fun `con permiso, el aviso de estacion a tope se apaga en ajustes`() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val game = FakeGame(zoneReady())
+        show(game)
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        val toggle = compose.onNodeWithText(context.getString(R.string.settings_notify))
+        toggle.assertIsOn()
+        toggle.performClick()
+        assertFalse(game.state.notifyFull)
+        toggle.assertIsOff()
+        toggle.performClick()
+        assertTrue(game.state.notifyFull)
+    }
+
+    @Test
+    fun `sin permiso, el aviso de estacion a tope sale apagado`() {
+        val game = FakeGame(zoneReady())
+        show(game)
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        // Encenderlo pide el permiso a Android: hasta que lo dé, sigue apagado.
+        val toggle = compose.onNodeWithText(context.getString(R.string.settings_notify))
+        toggle.assertIsOff()
+        toggle.performClick()
+        toggle.assertIsOff()
     }
 
     @Test

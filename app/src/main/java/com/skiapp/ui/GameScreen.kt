@@ -1,8 +1,11 @@
 package com.skiapp.ui
 
+import android.Manifest
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -50,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -72,6 +76,7 @@ import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
 import com.skiapp.engine.Unlocks
+import com.skiapp.notify.FullReminder
 import com.skiapp.render.Palette
 import com.skiapp.render.Selection
 import com.skiapp.render.SkierSim
@@ -148,6 +153,13 @@ fun GameScreen(
     val canWatch = adsOn && adReady && activity != null
     // El premio solo llega si el SDK confirma la recompensa (AdService.show).
     val watch: (() -> Unit) -> Unit = { onReward -> if (activity != null) ads.show(activity, onReward) }
+
+    // El aviso de estación a tope necesita permiso desde Android 13. Se pide tras la primera vuelta
+    // (al cerrar el primer «Mientras no estabas…») o al activarlo en Ajustes, nunca al abrir la app.
+    val context = LocalContext.current
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        actions.setNotify(granted)
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Sky)) {
         // La lista ocupa una altura fija: cambiar de pestaña no mueve la montaña.
@@ -236,6 +248,14 @@ fun GameScreen(
         SettingsDialog(
             state = state,
             onVibration = actions::setVibration,
+            notify = state.notifyFull && !FullReminder.needsPermission(context),
+            onNotify = { on ->
+                if (on && FullReminder.needsPermission(context)) {
+                    askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    actions.setNotify(on)
+                }
+            },
             onPrivacy = if (adsOn && privacy && activity != null) ({ ads.showPrivacyOptions(activity) }) else null,
             onReset = {
                 showSettings = false
@@ -251,7 +271,15 @@ fun GameScreen(
         OfflineDialog(
             report = offline,
             onDouble = if (canWatch && !offline.doubled) ({ watch { if (actions.doubleOffline()) onBought() } }) else null,
-            onDismiss = actions::dismissOffline,
+            onDismiss = {
+                actions.dismissOffline()
+                if (!state.notifyAsked) {
+                    actions.markNotifyAsked()
+                    if (state.notifyFull && FullReminder.needsPermission(context)) {
+                        askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            },
         )
     }
 }
