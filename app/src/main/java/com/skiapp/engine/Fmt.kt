@@ -70,6 +70,18 @@ object Fmt {
     /** Un multiplicador, con hasta dos decimales: ×1,38 · ×3 · ×0,5. */
     fun factor(value: Double): String = "×" + trimmed(value, 2)
 
+    /**
+     * Lo que sube algo, en tanto por ciento (la capacidad de la estación, en la ficha): +16 % · +1.500 % ·
+     * +7,5 % · +0,4 % · +0 %. Por debajo del 10 % lleva un decimal, y lo que no llega al 0,1 % es
+     * «+<0,1 %»: así una subida pequeña no parece nada.
+     */
+    fun gain(fraction: Double): String = when {
+        fraction.isNaN() || fraction <= Preview.MIN_GAIN -> "+0 %"
+        fraction < 0.001 -> "+<0,1 %"
+        fraction < 0.1 -> "+" + trimmed(fraction * 100.0, 1) + " %"
+        else -> "+" + whole(fraction * 100.0) + " %"
+    }
+
     fun perSecond(value: Double): String = compact(value) + " €/s"
 
     fun skiersPerMin(value: Double): String = compact(value) + " esq/min"

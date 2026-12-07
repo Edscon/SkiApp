@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -45,6 +46,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +73,8 @@ import com.skiapp.data.UpgradeDef
 import com.skiapp.data.ZoneDef
 import com.skiapp.engine.Availability
 import com.skiapp.engine.BuyMode
+import com.skiapp.engine.CapacityKind
+import com.skiapp.engine.CapacityOffer
 import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
@@ -92,9 +96,19 @@ enum class ShopTab(val key: String?, @StringRes val label: Int, val icon: ImageV
     fun isRevealed(s: GameState): Boolean = key == null || s.isRevealed(key)
 }
 
+/** La pestaña con la tarjeta de una compra de capacidad. */
+val CapacityKind.tab: ShopTab
+    get() = when (this) {
+        CapacityKind.LIFT -> ShopTab.LIFTS
+        CapacityKind.SLOPE -> ShopTab.SLOPES
+        CapacityKind.UPGRADE -> ShopTab.UPGRADES
+    }
+
 /**
  * Panel inferior plegable. Plegado solo muestra las pestañas (la montaña gana sitio);
  * desplegado, una línea de resumen con el selector ×1 / ×10 / Máx y la lista de tarjetas.
+ * La tarjeta de [best] (la mejor opción para la capacidad) lleva la estrella. Con [focus], la lista
+ * de su pestaña baja hasta esa tarjeta y avisa con [onFocused].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,6 +125,9 @@ fun ShopPanel(
     actions: GameActions,
     onBought: () -> Unit,
     modifier: Modifier = Modifier,
+    best: CapacityOffer? = null,
+    focus: CapacityOffer? = null,
+    onFocused: () -> Unit = {},
 ) {
     val tabs = ShopTab.entries.filter { it.isRevealed(state) }
     val current = if (tab in tabs) tab else ShopTab.FLOW
@@ -150,13 +167,21 @@ fun ShopPanel(
                 Column(Modifier.fillMaxWidth().height(contentHeight)) {
                     TabHeader(current, state, eco, mode, onMode)
                     key(current) {
-                        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
+                        val list = rememberLazyListState()
+                        val target = focus?.takeIf { it.kind.tab == current }
+                        LaunchedEffect(target) {
+                            if (target == null) return@LaunchedEffect
+                            val i = itemIndex(current, state, target.id)
+                            if (i >= 0) list.animateScrollToItem(i)
+                            onFocused()
+                        }
+                        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 8.dp)) {
                             when (current) {
                                 ShopTab.FLOW -> flowItems(state, eco, mode, actions, onBought)
-                                ShopTab.LIFTS -> liftItems(state, eco, actions, onBought)
-                                ShopTab.SLOPES -> slopeItems(state, eco, mode, actions, onBought)
+                                ShopTab.LIFTS -> liftItems(state, eco, best, actions, onBought)
+                                ShopTab.SLOPES -> slopeItems(state, eco, mode, best, actions, onBought)
                                 ShopTab.SERVICES -> serviceItems(state, eco, mode, actions, onBought)
-                                ShopTab.UPGRADES -> upgradeItems(state, actions, onBought)
+                                ShopTab.UPGRADES -> upgradeItems(state, best, actions, onBought)
                             }
                         }
                     }
@@ -311,18 +336,37 @@ private fun GeneratorCard(state: GameState, eco: Economy, def: GeneratorDef, mod
 
 // ---------------------------------------------------------------------------------- Remontes
 
-private fun LazyListScope.liftItems(state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit) {
-    // La zona siguiente encabeza la lista de remontes en cuanto se acerca su precio.
-    val next = GameEngine.nextZone(state)
-    if (next != null && state.isRevealed(Unlocks.zoneKey(next.zone))) {
-        item(key = "zone") { ZoneCard(state, eco, next, actions, onBought) }
-    }
-    val slots = state.station.map.lifts.filter { it.zone <= state.zone + 1 }
-    items(slots, key = { it.id }) { slot -> LiftCard(state, eco, slot, actions, onBought) }
+/** La zona siguiente, si encabeza la lista de remontes (en cuanto se acerca su precio). */
+private fun zoneCard(s: GameState): ZoneDef? = GameEngine.nextZone(s)?.takeIf { s.isRevealed(Unlocks.zoneKey(it.zone)) }
+
+/** Los remontes de la lista: los de las zonas abiertas y, bloqueados, los de la siguiente. */
+private fun liftSlots(s: GameState): List<LiftSlot> = s.station.map.lifts.filter { it.zone <= s.zone + 1 }
+
+/** Las pistas de la lista, igual que los remontes. */
+private fun slopeSlots(s: GameState): List<SlopeSlot> = s.station.map.slopes.filter { it.zone <= s.zone + 1 }
+
+/** Las mejoras a la venta, de la más barata a la más cara. */
+private fun visibleUpgrades(s: GameState): List<UpgradeDef> =
+    s.station.upgrades.filter { GameEngine.upgradeVisible(s, it) }.sortedBy { it.cost }
+
+/** Si [this] es la compra [id] de la clase [kind] (la de la estrella). */
+private fun CapacityOffer?.isFor(kind: CapacityKind, id: String): Boolean = this != null && this.kind == kind && this.id == id
+
+/** Posición de la tarjeta [id] en la lista de [tab]; -1 si no está. */
+private fun itemIndex(tab: ShopTab, s: GameState, id: String): Int = when (tab) {
+    ShopTab.LIFTS -> liftSlots(s).indexOfFirst { it.id == id }.let { if (it < 0) -1 else it + (if (zoneCard(s) != null) 1 else 0) }
+    ShopTab.SLOPES -> slopeSlots(s).indexOfFirst { it.id == id }
+    ShopTab.UPGRADES -> visibleUpgrades(s).indexOfFirst { it.id == id }
+    ShopTab.FLOW, ShopTab.SERVICES -> -1
+}
+
+private fun LazyListScope.liftItems(state: GameState, eco: Economy, best: CapacityOffer?, actions: GameActions, onBought: () -> Unit) {
+    zoneCard(state)?.let { next -> item(key = "zone") { ZoneCard(state, eco, next, actions, onBought) } }
+    items(liftSlots(state), key = { it.id }) { slot -> LiftCard(state, eco, slot, best.isFor(CapacityKind.LIFT, slot.id), actions, onBought) }
 }
 
 @Composable
-private fun LiftCard(state: GameState, eco: Economy, slot: LiftSlot, actions: GameActions, onBought: () -> Unit) {
+private fun LiftCard(state: GameState, eco: Economy, slot: LiftSlot, best: Boolean, actions: GameActions, onBought: () -> Unit) {
     val level = state.liftLevel(slot.id)
     val availability = GameEngine.liftAvailability(state, slot.id)
     val q = GameEngine.quoteLift(state, slot.id)
@@ -364,6 +408,7 @@ private fun LiftCard(state: GameState, eco: Economy, slot: LiftSlot, actions: Ga
         affordable = q.affordable,
         locked = availability != Availability.OK,
         onBuy = { if (actions.buyLift(slot.id)) onBought() },
+        best = best,
     )
 }
 
@@ -392,13 +437,29 @@ private fun ZoneCard(state: GameState, eco: Economy, next: ZoneDef, actions: Gam
 
 // ---------------------------------------------------------------------------------- Pistas
 
-private fun LazyListScope.slopeItems(state: GameState, eco: Economy, mode: BuyMode, actions: GameActions, onBought: () -> Unit) {
-    val slots = state.station.map.slopes.filter { it.zone <= state.zone + 1 }
-    items(slots, key = { it.id }) { slot -> SlopeCard(state, eco, slot, mode, actions, onBought) }
+private fun LazyListScope.slopeItems(
+    state: GameState,
+    eco: Economy,
+    mode: BuyMode,
+    best: CapacityOffer?,
+    actions: GameActions,
+    onBought: () -> Unit,
+) {
+    items(slopeSlots(state), key = { it.id }) { slot ->
+        SlopeCard(state, eco, slot, mode, best.isFor(CapacityKind.SLOPE, slot.id), actions, onBought)
+    }
 }
 
 @Composable
-private fun SlopeCard(state: GameState, eco: Economy, slot: SlopeSlot, mode: BuyMode, actions: GameActions, onBought: () -> Unit) {
+private fun SlopeCard(
+    state: GameState,
+    eco: Economy,
+    slot: SlopeSlot,
+    mode: BuyMode,
+    best: Boolean,
+    actions: GameActions,
+    onBought: () -> Unit,
+) {
     val level = state.slopeLevel(slot.id)
     val availability = GameEngine.slopeAvailability(state, slot.id)
     val q = GameEngine.quoteSlope(state, slot.id, mode)
@@ -437,6 +498,7 @@ private fun SlopeCard(state: GameState, eco: Economy, slot: SlopeSlot, mode: Buy
         affordable = q.affordable,
         locked = availability != Availability.OK,
         onBuy = { if (actions.buySlope(slot.id, mode)) onBought() },
+        best = best,
     )
 }
 
@@ -475,8 +537,8 @@ private fun ServiceCard(state: GameState, eco: Economy, def: ServiceDef, mode: B
 
 // ---------------------------------------------------------------------------------- Mejoras
 
-private fun LazyListScope.upgradeItems(state: GameState, actions: GameActions, onBought: () -> Unit) {
-    val visible = state.station.upgrades.filter { GameEngine.upgradeVisible(state, it) }.sortedBy { it.cost }
+private fun LazyListScope.upgradeItems(state: GameState, best: CapacityOffer?, actions: GameActions, onBought: () -> Unit) {
+    val visible = visibleUpgrades(state)
     if (visible.isEmpty()) {
         item {
             Text(
@@ -487,11 +549,11 @@ private fun LazyListScope.upgradeItems(state: GameState, actions: GameActions, o
             )
         }
     }
-    items(visible, key = { it.id }) { def -> UpgradeCard(state, def, actions, onBought) }
+    items(visible, key = { it.id }) { def -> UpgradeCard(state, def, best.isFor(CapacityKind.UPGRADE, def.id), actions, onBought) }
 }
 
 @Composable
-private fun UpgradeCard(state: GameState, def: UpgradeDef, actions: GameActions, onBought: () -> Unit) {
+private fun UpgradeCard(state: GameState, def: UpgradeDef, best: Boolean, actions: GameActions, onBought: () -> Unit) {
     val cost = GameEngine.upgradeCost(state, def)
     OfferCard(
         icon = upgradeIcon(def),
@@ -506,5 +568,6 @@ private fun UpgradeCard(state: GameState, def: UpgradeDef, actions: GameActions,
         money = state.money,
         affordable = state.money >= cost,
         onBuy = { if (actions.buyUpgrade(def.id)) onBought() },
+        best = best,
     )
 }

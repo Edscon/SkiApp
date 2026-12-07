@@ -71,10 +71,12 @@ import com.skiapp.data.Balance
 import com.skiapp.data.StationDef
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
+import com.skiapp.engine.CapacityOffer
 import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
+import com.skiapp.engine.Preview
 import com.skiapp.engine.Unlocks
 import com.skiapp.notify.FullReminder
 import com.skiapp.render.Palette
@@ -133,6 +135,9 @@ fun GameScreen(
     var showTurbo by rememberSaveable { mutableStateOf(false) }
     // El pop-up del HUD abierto (dinero, esquiadores o estrella), si hay uno.
     var info by rememberSaveable { mutableStateOf<HudInfo?>(null) }
+    // La mejor opción para la capacidad (la de la estrella) y la tarjeta a la que bajar la lista.
+    val best = remember(state, eco, mode) { Preview.bestCapacityOffer(state, eco, mode) }
+    var focus by remember { mutableStateOf<CapacityOffer?>(null) }
     val sim = remember { SkierSim(state.station) }
     val view = LocalView.current
     val onBought = {
@@ -197,9 +202,11 @@ fun GameScreen(
                 )
                 BottleneckChip(
                     bottleneck = eco.bottleneck,
+                    // Abre la pestaña de la mejor opción y baja hasta ella (si no hay, la del cuello).
                     onOpen = {
-                        tab = it
+                        tab = best?.kind?.tab ?: it
                         expanded = true
+                        focus = best
                     },
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 8.dp),
                 )
@@ -223,6 +230,9 @@ fun GameScreen(
                 actions = actions,
                 onBought = onBought,
                 modifier = Modifier.fillMaxWidth(),
+                best = best,
+                focus = focus,
+                onFocused = { focus = null },
             )
         }
     }
@@ -385,7 +395,8 @@ private const val NOTICE_MILLIS = 3_500L
 
 /**
  * Aviso «Cuello de botella: Remontes / Pistas» sobre la montaña, con icono y texto (no solo
- * color). Al tocarlo abre la pestaña que lo arregla.
+ * color). Al tocarlo, [onOpen] recibe la pestaña del cuello; la pantalla abre la de la mejor
+ * opción para la capacidad, si la hay, y baja la lista hasta ella.
  */
 @Composable
 private fun BottleneckChip(bottleneck: Bottleneck, onOpen: (ShopTab) -> Unit, modifier: Modifier = Modifier) {

@@ -1,7 +1,20 @@
 package com.skiapp.engine
 
 import com.skiapp.data.Balance
+import com.skiapp.data.Effect
 import com.skiapp.data.SlopeSlot
+import com.skiapp.data.UpgradeDef
+import kotlin.math.max
+
+/** Compras que pueden subir la capacidad: remontes, pistas y mejoras de capacidad. */
+enum class CapacityKind { LIFT, SLOPE, UPGRADE }
+
+/**
+ * Una compra que se puede hacer ya, con lo que cuesta y cuánto sube la capacidad de la estación
+ * ([gain]: 0,16 = +16 %). Como la capacidad es la menor de remontes y pistas, mejorar el lado que
+ * sobra no la sube: da 0.
+ */
+data class CapacityOffer(val kind: CapacityKind, val id: String, val cost: Double, val gain: Double)
 
 /**
  * Lo que cambiaría una compra, para enseñarlo en las tarjetas antes de comprar.
@@ -37,6 +50,74 @@ object Preview {
         val level = s.slopeLevel(id)
         return Slopes.capacity(st, slot, level, eco.modifiers) to Slopes.capacity(st, slot, level + qty, eco.modifiers)
     }
+
+    /**
+     * Lo que sube la capacidad de la estación comprar [id] tal y como lo ofrece su tarjeta (una
+     * pista, en el modo [mode]); null si ahora no se puede comprar (bloqueado, ya comprado o no es
+     * una mejora de capacidad). Se compra de verdad sobre una copia con el dinero justo: un remonte
+     * nuevo abre también su pista principal, igual que al comprarlo.
+     */
+    fun capacityOffer(s: GameState, eco: Economy, kind: CapacityKind, id: String, mode: BuyMode = BuyMode.ONE): CapacityOffer? {
+        val now = eco.capacity
+        if (now <= 0.0) return null
+        val cost: Double
+        val after: GameState?
+        when (kind) {
+            CapacityKind.LIFT -> {
+                cost = GameEngine.quoteLift(s, id).cost
+                after = GameEngine.buyLift(s.copy(money = cost), id)
+            }
+            CapacityKind.SLOPE -> {
+                cost = GameEngine.quoteSlope(s, id, mode).cost
+                after = GameEngine.buySlope(s.copy(money = cost), id, mode)
+            }
+            CapacityKind.UPGRADE -> {
+                val u = s.station.upgrade(id)
+                if (u == null || !raisesCapacity(u)) return null
+                cost = GameEngine.upgradeCost(s, u)
+                after = GameEngine.buyUpgrade(s.copy(money = cost), id)
+            }
+        }
+        if (after == null) return null
+        return CapacityOffer(kind, id, cost, max(0.0, Economy.of(after).capacity / now - 1.0))
+    }
+
+    /**
+     * [capacityOffer] de cada tarjeta que hoy sube capacidad: remontes, pistas (en el modo [mode]) y
+     * mejoras de capacidad, de las pestañas ya desveladas.
+     */
+    fun capacityOffers(s: GameState, eco: Economy, mode: BuyMode): List<CapacityOffer> {
+        val st = s.station
+        val out = ArrayList<CapacityOffer>()
+        if (s.isRevealed(Unlocks.TAB_LIFTS)) {
+            for (slot in st.map.lifts) capacityOffer(s, eco, CapacityKind.LIFT, slot.id)?.let { out += it }
+        }
+        if (s.isRevealed(Unlocks.TAB_SLOPES)) {
+            for (slot in st.map.slopes) capacityOffer(s, eco, CapacityKind.SLOPE, slot.id, mode)?.let { out += it }
+        }
+        if (s.isRevealed(Unlocks.TAB_UPGRADES)) {
+            for (u in st.upgrades) if (raisesCapacity(u)) capacityOffer(s, eco, CapacityKind.UPGRADE, u.id)?.let { out += it }
+        }
+        return out
+    }
+
+    /**
+     * La mejor opción para la capacidad: la que más la sube por cada €. Solo si la demanda pasa de
+     * la capacidad (si no, más capacidad no trae más esquiadores) y si alguna la sube.
+     */
+    fun bestCapacityOffer(offers: List<CapacityOffer>, eco: Economy): CapacityOffer? {
+        if (eco.demand <= eco.capacity) return null
+        return offers.filter { it.gain > MIN_GAIN && it.cost > 0.0 }.maxByOrNull { it.gain / it.cost }
+    }
+
+    /** La mejor opción de [s] con el modo de compra [mode]; sin calcular nada si no faltan plazas. */
+    fun bestCapacityOffer(s: GameState, eco: Economy, mode: BuyMode): CapacityOffer? =
+        if (eco.demand <= eco.capacity) null else bestCapacityOffer(capacityOffers(s, eco, mode), eco)
+
+    /** Por debajo de esto, la compra no sube la capacidad (ruido de redondeo). */
+    const val MIN_GAIN = 1e-9
+
+    private fun raisesCapacity(u: UpgradeDef) = u.effect is Effect.LiftCapacityMult || u.effect is Effect.SlopeCapacityMult
 
     /** Próximo hito (×2) de un generador con [count] unidades; null si ya los tiene todos. */
     fun nextMilestone(count: Int): Int? = Balance.MILESTONES.firstOrNull { it > count }

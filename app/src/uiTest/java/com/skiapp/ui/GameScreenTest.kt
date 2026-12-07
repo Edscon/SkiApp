@@ -11,18 +11,22 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -37,11 +41,13 @@ import com.skiapp.data.Stations
 import com.skiapp.engine.Achievements
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
+import com.skiapp.engine.CapacityKind
 import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
+import com.skiapp.engine.Preview
 import com.skiapp.engine.Progress
 import com.skiapp.engine.Unlocks
 import com.skiapp.engine.Weather
@@ -200,6 +206,17 @@ class GameScreenTest {
         ),
     )
 
+    /** Zona media con más demanda de la que caben en las pistas (la de la captura de Pistas). */
+    private fun slopesShort() = revealed(
+        GameEngine.newGame().copy(
+            zone = 2, money = 42_000.0, totalEarned = 260_000.0, taps = 900, reputation = 3.8,
+            generators = mapOf("taquillero" to 25, "cartel" to 12, "web" to 2),
+            lifts = mapOf("debutantes" to 3, "prado" to 2, "collado" to 2, "bosque" to 1),
+            slopes = mapOf("conejo" to 4, "ardilla" to 2, "prado" to 3, "mirador" to 1, "pinar" to 2, "collado" to 1, "bosque" to 1),
+            services = mapOf("cafeteria" to 12, "alquiler" to 3),
+        ),
+    )
+
     /** Final de la zona 1: la Zona media ya está a tiro (y sobran 4.000 €). */
     private fun zoneReady() = revealed(
         GameEngine.newGame().copy(
@@ -288,16 +305,49 @@ class GameScreenTest {
         assertEquals(Bottleneck.LIFTS, Economy.of(game.state).bottleneck)
         show(game)
 
+        // La mejor opción es construir El Prado, que trae su pista: el aviso abre Remontes y baja
+        // hasta su tarjeta, la de la estrella.
+        assertEquals("prado", Preview.bestCapacityOffer(game.state, Economy.of(game.state), BuyMode.ONE)?.id)
         compose.onNodeWithText(context.getString(R.string.bottleneck_lifts)).performClick()
         tabNode(ShopTab.LIFTS).assertIsSelected()
+        compose.onNodeWithContentDescription(context.getString(R.string.card_best)).assertExists()
 
-        // Mejorar la cinta a telesquí: ahora sobra remonte y faltan pistas.
+        // Mejorar la cinta a telesquí (arriba de la lista): ahora sobra remonte y faltan pistas.
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
         compose.onNodeWithText(context.getString(R.string.action_upgrade)).performClick()
         assertEquals(2, game.state.liftLevel("debutantes"))
         assertEquals(Bottleneck.SLOPES, Economy.of(game.state).bottleneck)
         compose.onNodeWithText(context.getString(R.string.bottleneck_lifts)).assertDoesNotExist()
+        // El aviso de las pistas abre la pestaña de la mejor opción para ellas.
+        val best = Preview.bestCapacityOffer(game.state, Economy.of(game.state), BuyMode.ONE)
+        compose.onNodeWithText(context.getString(R.string.bottleneck_slopes)).performClick()
+        tabNode(best?.kind?.tab ?: ShopTab.SLOPES).assertIsSelected()
+    }
+
+    @Test
+    fun `la mejor opcion para la capacidad lleva la estrella y el aviso lleva a ella`() {
+        val game = FakeGame(slopesShort())
+        // Faltan pistas. Conejo sube más (+6,8 %), pero Ardilla da más por cada €: 165 € frente a 799 €.
+        val best = Preview.bestCapacityOffer(game.state, Economy.of(game.state), BuyMode.ONE)!!
+        assertEquals(CapacityKind.SLOPE to "ardilla", best.kind to best.id)
+        show(game)
+        val star = context.getString(R.string.card_best)
+        // En Afluencia no hay estrella: los generadores traen gente, no capacidad.
+        compose.onNodeWithContentDescription(star).assertDoesNotExist()
+
         compose.onNodeWithText(context.getString(R.string.bottleneck_slopes)).performClick()
         tabNode(ShopTab.SLOPES).assertIsSelected()
+        // Una sola estrella, en la esquina del icono de Ardilla: a su altura y a la izquierda del nombre.
+        compose.onAllNodesWithContentDescription(star).assertCountEquals(1)
+        val mark = compose.onNodeWithContentDescription(star).fetchSemanticsNode().boundsInRoot
+        val card = compose.onNode(hasText("Ardilla")).fetchSemanticsNode().boundsInRoot
+        assertTrue("$mark / $card", mark.bottom > card.top && mark.top < card.bottom && mark.right < card.left)
+
+        // Comprada, la estrella pasa a la siguiente mejor opción.
+        assertTrue(game.buySlope("ardilla", BuyMode.ONE))
+        compose.waitForIdle()
+        val next = Preview.bestCapacityOffer(game.state, Economy.of(game.state), BuyMode.ONE)
+        compose.onAllNodesWithContentDescription(star).assertCountEquals(if (next?.kind == CapacityKind.SLOPE) 1 else 0)
     }
 
     @Test
@@ -307,6 +357,9 @@ class GameScreenTest {
         show(game, selection = Selection.Lift("debutantes"))
 
         compose.onNodeWithText(context.getString(R.string.lift_status_busy)).assertExists()
+        // Cuánto sube la capacidad de la estación: de 10 a 12 esq/min, lo que dejan las pistas.
+        compose.onNodeWithText(context.getString(R.string.detail_station_capacity)).assertExists()
+        compose.onNodeWithText(Fmt.gain(0.2)).assertExists()
         val upgrade = context.getString(R.string.detail_button, context.getString(R.string.action_upgrade), Fmt.money(cost))
         compose.onNodeWithText(upgrade).performClick()
         assertEquals(2, game.state.liftLevel("debutantes"))
@@ -510,21 +563,7 @@ class GameScreenTest {
     )
 
     @Test
-    fun capturaPistas() = shot(
-        "pantalla_03_pistas",
-        FakeGame(
-            revealed(
-                GameEngine.newGame().copy(
-                    zone = 2, money = 42_000.0, totalEarned = 260_000.0, taps = 900, reputation = 3.8,
-                    generators = mapOf("taquillero" to 25, "cartel" to 12, "web" to 2),
-                    lifts = mapOf("debutantes" to 3, "prado" to 2, "collado" to 2, "bosque" to 1),
-                    slopes = mapOf("conejo" to 4, "ardilla" to 2, "prado" to 3, "mirador" to 1, "pinar" to 2, "collado" to 1, "bosque" to 1),
-                    services = mapOf("cafeteria" to 12, "alquiler" to 3),
-                ),
-            ),
-        ),
-        ShopTab.SLOPES,
-    )
+    fun capturaPistas() = shot("pantalla_03_pistas", FakeGame(slopesShort()), ShopTab.SLOPES)
 
     @Test
     fun capturaMejoras() = shot(

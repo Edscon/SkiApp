@@ -69,6 +69,19 @@ class FmtTest {
     }
 
     @Test
+    fun `lo que sube la capacidad de la estacion, en la ficha`() {
+        assertEquals("+0 %", Fmt.gain(0.0))
+        assertEquals("+0 %", Fmt.gain(1e-12))
+        assertEquals("+<0,1 %", Fmt.gain(0.0004))
+        assertEquals("+0,4 %", Fmt.gain(0.004))
+        assertEquals("+7,5 %", Fmt.gain(0.075))
+        assertEquals("+7 %", Fmt.gain(0.07))
+        assertEquals("+16 %", Fmt.gain(0.16))
+        assertEquals("+20 %", Fmt.gain(0.2))
+        assertEquals("+1.500 %", Fmt.gain(15.0))
+    }
+
+    @Test
     fun `unidades y duraciones`() {
         assertEquals("1,2 K €", Fmt.money(1_200.0))
         assertEquals("82 %", Fmt.percent(0.82))

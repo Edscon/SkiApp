@@ -22,6 +22,8 @@ object Palette {
     /** Texto secundario: contraste ≥ 4,5:1 sobre blanco, cielo y gris claro. */
     val Muted = Color(0xFF56647A)
     val Green = Color(0xFF2E9E5B)
+    /** Verde oscurecido para texto pequeño: contraste ≥ 4,5:1 sobre blanco. */
+    val GreenText = Color(0xFF1E7A44)
     val Blue = Color(0xFF2F6FDB)
     val Red = Color(0xFFD64545)
     val Black = Color(0xFF1F1F1F)
@@ -31,6 +33,8 @@ object Palette {
     val AccentText = Color(0xFFB45309)
     /** Fondo naranja suave (lo que ya se puede pagar). */
     val AccentSoft = Color(0xFFFFE6C7)
+    /** La estrella de la mejor opción: algo más oscura que [Accent], contraste ≥ 3:1 sobre blanco. */
+    val Star = Color(0xFFDE7300)
     val Alert = Color(0xFFE53935)
     val Cable = Color(0xFF4A5568)
     val Conveyor = Color(0xFFC9D3DF)

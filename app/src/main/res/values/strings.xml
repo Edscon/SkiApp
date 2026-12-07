@@ -200,6 +200,8 @@
     <string name="effect_spend">+%1$s € por esquiador</string>
     <string name="effect_capacity">%1$s → %2$s esq/min</string>
     <string name="effect_capacity_new">Capacidad %1$s esq/min</string>
+    <!-- La estrella en el icono de la mejor opción para la capacidad (lo que lee TalkBack) -->
+    <string name="card_best">Mejor opción: la que más capacidad da por su precio</string>
     <string name="effect_upgrade_to">→ %1$s</string>
     <string name="buy_quantity">%1$s ×%2$d</string>
     <string name="action_build">Construir</string>
@@ -233,6 +235,7 @@
     <string name="detail_zone_ticket">Precio del forfait</string>
     <string name="detail_zone_new">Remontes nuevos</string>
     <string name="detail_next">Siguiente</string>
+    <string name="detail_station_capacity">Capacidad de la estación</string>
     <string name="detail_change">%1$s → %2$s</string>
     <string name="detail_button">%1$s · %2$s</string>
     <string name="detail_lift_desc">Sube a los esquiadores. Si no da abasto, se forma cola en la base y la satisfacción baja.</string>

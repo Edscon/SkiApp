@@ -31,6 +31,9 @@ estación está a tope: vuelve a cobrar».
 Al tocar el dinero, los esquiadores o la estrella de arriba, un pop-up explica la cifra: su valor
 exacto y de dónde sale.
 
+Cuando la demanda pasa de la capacidad, una estrella en la esquina del icono marca la compra que más
+capacidad da por su precio, y el aviso «Cuello de botella» lleva hasta ella.
+
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
   <img src="docs/img/cuello_botella.png" width="240" alt="Cuello de botella en los remontes: cola naranja y roja">
@@ -53,6 +56,10 @@ exacto y de dónde sale.
   <img src="docs/img/info_reputacion.png" width="240" alt="Pop-up de la estrella: 4,40 ★ de 5, para qué sirve, cuánto multiplica ahora la demanda, la satisfacción y hacia dónde va (4,51 ★)">
   <img src="docs/img/info_dinero.png" width="240" alt="Pop-up del dinero: 2.100.000.000 € y los ingresos por segundo, factor a factor: atendidos, forfait, servicios × satisfacción, Cristales y logros, Turbo">
   <img src="docs/img/info_esquiadores.png" width="240" alt="Pop-up de los esquiadores: 375 esq/min, la demanda (afluencia × reputación × variedad) frente a la capacidad de remontes y pistas">
+</p>
+<p>
+  <img src="docs/img/mejor_opcion.png" width="240" alt="Pestaña Pistas cuando faltan pistas: una estrella naranja en la esquina del icono de Ardilla, la compra que más capacidad da por su precio (165 €)">
+  <img src="docs/img/ficha_pista.png" width="240" alt="Ficha de la pista Conejo: capacidad, estado, siguiente nivel y «Capacidad de la estación +60 %», cuánto la sube mejorarla">
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
@@ -127,7 +134,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 144 tests JVM, rápidos y sin emulador:
+Son 149 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -135,8 +142,8 @@ Son 144 tests JVM, rápidos y sin emulador:
 | `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos; y que las cuentas de los pop-ups del HUD dan justo sus cifras |
 | `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick y reinicio |
 | `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos, cuándo se avisa y a qué hora sale «Tu estación está a tope» (nunca con el aviso apagado ni sin nada que ganar) |
-| `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), las cifras exactas (104.321) y los multiplicadores (×1,38) de los pop-ups, duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
-| `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía |
+| `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), las cifras exactas (104.321) y los multiplicadores (×1,38) de los pop-ups, lo que sube la capacidad en la ficha (+2,7 %), duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
+| `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía; cuánto sube la capacidad de la estación cada compra (construir un remonte cuenta la pista que abre; con ×1, ×10 y Máx) y que la estrella vaya a la que más da por cada €, solo si falta capacidad |
 | `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
 | `engine/GreatStationTest` | Cuándo se puede estrenar la Gran Estación, qué se conserva al mudarse, que allí se siguen cerrando temporadas, sus tablas propias (teleférico, contenido nuevo) y el snowpark como quinto color |
 | `engine/WeatherTest` | Nevadas: la primera nube a los 8 min de juego, el azar entre 8 y 15 min (la mitad con la ventaja), el ×3 de ingresos y toques durante 1 min, que fuera de la app ni nieva ni pasan nubes (tampoco con el reloj hacia atrás) y que cada temporada empieza en calma |
@@ -157,20 +164,21 @@ Son 144 tests JVM, rápidos y sin emulador:
 ./gradlew test -PuiTests
 ```
 
-Añade 71 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
-un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
-las fichas, el aviso offline, los ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas,
-estrenar la Gran Estación y la lista de logros), tocar la nube de nevada y los pop-ups de las cifras
-del HUD. Los anuncios se prueban con un `AdService` falso: no salen antes de la Zona media, sus
-botones solo se ven con un anuncio cargado y el premio solo llega si se ve entero. Y que todo lo que
-se toca mida al menos 48 dp, en todas las pantallas (también los pop-ups) y en la montaña
-(`MountainTouchTest`). El aviso de estación a tope se prueba con la alarma y las notificaciones de
-Robolectric (`FullReminderTest`): se programa al salir, se cancela al volver y sin permiso no sale;
-su permiso se pide al cerrar el primer «Mientras no estabas…». También guardan capturas en
-`app/screenshots/`, entre ellas la llegada a la Gran Estación y sus cuatro zonas con estados sacados
-de la partida del bot, los dos cuellos de botella, una mejora a mitad y un primer plano de la
-entrada del teleférico con cola. Son más lentos y la primera vez descargan la imagen de Android de
-Robolectric, así que solo se compilan con `-PuiTests`.
+Añade 72 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
+(que lleva a la mejor opción) y la estrella de esa tarjeta, las fichas, el aviso offline, los
+ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas, estrenar la Gran Estación y la
+lista de logros), tocar la nube de nevada y los pop-ups de las cifras del HUD. Los anuncios se
+prueban con un `AdService` falso: no salen antes de la Zona media, sus botones solo se ven con un
+anuncio cargado y el premio solo llega si se ve entero. Y que todo lo que se toca mida al menos 48
+dp, en todas las pantallas (también los pop-ups) y en la montaña (`MountainTouchTest`). El aviso de
+estación a tope se prueba con la alarma y las notificaciones de Robolectric (`FullReminderTest`): se
+programa al salir, se cancela al volver y sin permiso no sale; su permiso se pide al cerrar el
+primer «Mientras no estabas…». También guardan capturas en `app/screenshots/`, entre ellas la
+llegada a la Gran Estación y sus cuatro zonas con estados sacados de la partida del bot, los dos
+cuellos de botella, una mejora a mitad y un primer plano de la entrada del teleférico con cola. Son
+más lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan
+con `-PuiTests`.
 
 ## Ajustar el balance
 
@@ -235,7 +243,7 @@ app/src/main/java/com/skiapp/
 │   ├── Costs.kt             Costes geométricos y compra múltiple
 │   ├── Unlocks.kt           Desbloqueo progresivo de pestañas y tarjetas
 │   ├── Achievements.kt      Logros: cuánto falta para cada uno y cuáles se acaban de conseguir
-│   ├── Preview.kt           «Qué cambiaría si compro esto» para las tarjetas y fichas
+│   ├── Preview.kt           «Qué cambiaría si compro esto» para las tarjetas y fichas, y la mejor opción para la capacidad
 │   └── Fmt.kt               Números compactos en español (1,2 K · 3,4 M · 5,6 B…)
 ├── data/                    Balance y guardado
 │   ├── Balance.kt           TODOS los números de balance
@@ -262,7 +270,7 @@ app/src/main/java/com/skiapp/
     ├── WeatherLayer.kt      La nube de nevada que cruza la pantalla y los copos mientras nieva
     ├── AdViews.kt           Botón y diálogo del Turbo, y los botones de «ver anuncio»
     ├── ShopPanel.kt         Panel plegable con pestañas y selector ×1 / ×10 / Máx
-    ├── OfferCard.kt         Tarjeta de compra con barra de progreso hasta poder pagarla
+    ├── OfferCard.kt         Tarjeta de compra con barra de progreso hasta poder pagarla y la estrella de la mejor opción
     ├── DetailSheet.kt       Ficha de remonte, pista, edificio o zona
     ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, Gran Estación, logros, tienda y récords
     ├── Dialogs.kt           «Mientras no estabas…» (con «Doblar») y Ajustes
@@ -381,11 +389,15 @@ cambian algo visible.
 **Interfaz**
 
 - El aviso «Cuello de botella» flota sobre la montaña, arriba a la derecha, en vez de ir dentro del
-  HUD. Así, al aparecer y desaparecer, no mueve la montaña ni el panel.
+  HUD. Así, al aparecer y desaparecer, no mueve la montaña ni el panel. Al tocarlo, abre la pestaña
+  de la mejor opción para la capacidad y baja la lista hasta ella.
 - El panel de compras tiene altura fija: cambiar de pestaña no mueve la montaña. Su lista mide un
   30 % del alto de la pantalla (entre 170 y 280 dp).
 - Las cifras del HUD se tocan: el dinero, los esquiadores y la estrella abren un pop-up con la cifra
   exacta y de dónde sale (ver «Pop-ups del HUD»).
+- La compra que más capacidad da por su precio lleva una estrella en la esquina del icono, y la
+  ficha de cada remonte y pista dice cuánto sube la capacidad de la estación (ver «Estrella en la
+  mejor opción»).
 - Tocar la Taquilla siempre vende, así que no tiene ficha. Los remontes, pistas, edificios y el
   cartel de la zona siguiente sí abren su ficha.
 - Los ajustes van en un diálogo (engranaje del HUD) con vibración, aviso de estación a tope,
@@ -838,6 +850,35 @@ momento:
 - Las cuentas son las mismas que usa la economía. `EconomyTest` comprueba, en tres partidas (la
   nueva, una con 20 Taquilleros y otra con todos los multiplicadores), que las filas dan justo las
   cifras del HUD y que la reputación va hacia satisfacción × 5.
+
+La economía y el ritmo no cambian.
+
+**Estrella en la mejor opción.** El jugador contó que, al subir la afluencia, la demanda pasa de
+largo a la capacidad y cuesta saber qué comprar para cubrirla, y pidió una señal de cuánto mejora
+cada compra. Tras ver capturas de varias versiones (el porcentaje bajo el botón, en una o en dos
+líneas, la tarjeta coloreada…), eligió la más sencilla:
+
+- Solo cuando la demanda pasa de la capacidad, la mejor compra lleva una **estrella** naranja en la
+  esquina de arriba a la izquierda del icono. La tarjeta no cambia de color ni lleva cifras.
+- La mejor es la que más sube la capacidad de la estación (la menor de remontes y pistas) **por
+  cada €**, entre los remontes, las pistas y las mejoras a la venta en las pestañas que ya se ven.
+  Cuenta el precio: mejorar Conejo la sube un 6,8 % por 799 €, y Ardilla, un 2,7 % por 165 €; por
+  cada €, Ardilla da casi el doble y se lleva la estrella. Puede marcar algo que aún no se puede
+  pagar si compensa esperar: al empezar, construir El Prado (+180 % por 420 €) antes que mejorar la
+  cinta (+20 % por 120 €). La barra de la tarjeta dice cuánto falta.
+- Cada compra se prueba con el motor de verdad, como si se comprara: construir un remonte cuenta la
+  pista que abre, una mejora de los remontes no suma nada si faltan pistas, y en las pistas se
+  respeta ×1, ×10 o Máx.
+- El aviso «Cuello de botella» abre la pestaña de la estrella y baja la lista hasta su tarjeta.
+  Antes abría la del cuello; ahora «Pistas» puede llevar a una mejora o a un remonte que trae su
+  pista.
+- Los porcentajes se quedan en la ficha: la de cada remonte y pista dice «Capacidad de la estación
+  +2,7 %», cuánto la sube esa compra.
+- La estrella va sobre un círculo blanco que la despega del icono, con un contraste de más de 3:1, y
+  TalkBack lee «Mejor opción: la que más capacidad da por su precio».
+- `PreviewTest` comprueba que cada cifra es justo lo que da la compra (con ×1, ×10 y Máx) y que la
+  estrella sigue al precio; `GameScreenTest`, que hay una sola estrella, en la tarjeta de Ardilla,
+  que el aviso lleva hasta ella y que se mueve al comprarla.
 
 La economía y el ritmo no cambian.
 

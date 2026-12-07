@@ -43,6 +43,8 @@ import com.skiapp.R
 import com.skiapp.engine.Availability
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Bottleneck
+import com.skiapp.engine.CapacityKind
+import com.skiapp.engine.CapacityOffer
 import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
@@ -133,6 +135,7 @@ private fun LiftDetail(id: String, state: GameState, eco: Economy, sim: SkierSim
         next = stringResource(R.string.note_join, next, stringResource(R.string.includes_slope, stringResource(ContentNames.slope(slot.mainSlope))))
     }
     InfoRow(stringResource(R.string.detail_next), next)
+    StationCapacityRow(Preview.capacityOffer(state, eco, CapacityKind.LIFT, id))
     val blocked = when (availability) {
         Availability.ZONE_LOCKED -> stringResource(R.string.requires_zone, stringResource(ContentNames.zone(st, slot.zone)))
         Availability.NEEDS_LIFT -> stringResource(R.string.requires_lift, stringResource(ContentNames.lift(slot.requiresLift ?: id)))
@@ -180,6 +183,7 @@ private fun SlopeDetail(id: String, state: GameState, eco: Economy, actions: Gam
     val variety = Preview.varietyGain(state, slot)
     if (variety > 0) next = stringResource(R.string.note_join, next, stringResource(R.string.variety_new, Fmt.percent(variety)))
     InfoRow(stringResource(R.string.detail_next), next)
+    StationCapacityRow(Preview.capacityOffer(state, eco, CapacityKind.SLOPE, id, BuyMode.ONE))
     val blocked = when (availability) {
         Availability.ZONE_LOCKED -> stringResource(R.string.requires_zone, stringResource(ContentNames.zone(st, slot.zone)))
         Availability.NEEDS_LIFT -> {
@@ -297,6 +301,17 @@ internal fun InfoRow(label: String, value: String, valueColor: Color = Palette.I
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     }
+}
+
+/**
+ * Cuánto sube la capacidad de la estación la compra de la ficha, como en las tarjetas: en verde si
+ * la sube, en gris si sobra ese lado. Nada si ahora no se puede comprar.
+ */
+@Composable
+private fun StationCapacityRow(offer: CapacityOffer?) {
+    if (offer == null) return
+    val up = offer.gain > Preview.MIN_GAIN
+    InfoRow(stringResource(R.string.detail_station_capacity), Fmt.gain(offer.gain), if (up) Palette.GreenText else Palette.Muted)
 }
 
 /** Barra de progreso hasta poder pagarlo y botón ancho «Mejorar · 120 €». */
