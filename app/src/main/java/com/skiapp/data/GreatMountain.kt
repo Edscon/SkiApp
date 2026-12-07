@@ -113,8 +113,8 @@ object GreatMountain {
             "escuela" to P(0.300f, 0.958f),
             "tienda" to P(0.700f, 0.958f),
             "apres" to P(0.205f, 0.958f),
-            "restaurante" to P(0.603f, 0.405f),
-            "balneario" to P(0.505f, 0.650f),
+            "restaurante" to P(0.625f, 0.462f),
+            "balneario" to P(0.505f, 0.660f),
             "helisqui" to P(0.740f, 0.210f),
         ),
         behind = listOf(
@@ -137,6 +137,21 @@ object GreatMountain {
             floatArrayOf(0.020f, 0.470f, 0.980f, 0.990f),
             floatArrayOf(-0.020f, 0.220f, 1.020f, 0.990f),
             floatArrayOf(-0.030f, 0.030f, 1.030f, 0.990f),
+        ),
+        // Pinos (solo decorativos), de atrás adelante. Los sacó una vez un script con las reglas de
+        // `PineRules` (los tests de la base) y se quedan fijos.
+        pines = listOf(
+            P(0.878f, 0.514f), P(0.908f, 0.516f), P(0.140f, 0.517f), P(0.121f, 0.521f), P(0.082f, 0.524f),
+            P(0.113f, 0.540f), P(0.440f, 0.564f), P(0.354f, 0.564f), P(0.643f, 0.567f), P(0.670f, 0.567f),
+            P(0.464f, 0.570f), P(0.331f, 0.574f), P(0.691f, 0.584f), P(0.394f, 0.586f), P(0.050f, 0.586f),
+            P(0.029f, 0.587f), P(0.362f, 0.590f), P(0.479f, 0.590f), P(0.667f, 0.596f), P(0.019f, 0.601f),
+            P(0.336f, 0.602f), P(0.650f, 0.603f), P(0.447f, 0.615f), P(-0.005f, 0.620f), P(0.386f, 0.620f),
+            P(0.346f, 0.621f), P(0.323f, 0.622f), P(0.497f, 0.622f), P(0.370f, 0.628f), P(0.410f, 0.633f),
+            P(-0.017f, 0.638f), P(0.252f, 0.644f), P(0.033f, 0.644f), P(0.285f, 0.646f), P(0.059f, 0.648f),
+            P(-0.001f, 0.667f), P(0.068f, 0.668f), P(0.043f, 0.694f), P(0.003f, 0.696f), P(0.281f, 0.706f),
+            P(0.474f, 0.726f), P(0.745f, 0.727f), P(0.372f, 0.729f), P(0.018f, 0.732f), P(0.491f, 0.733f),
+            P(0.434f, 0.740f), P(0.467f, 0.746f), P(-0.012f, 0.746f), P(0.027f, 0.765f), P(0.001f, 0.772f),
+            P(-0.002f, 0.791f), P(0.017f, 0.796f), P(0.751f, 0.844f),
         ),
     )
 

@@ -80,6 +80,11 @@ class MountainMap(
     private val labels: List<P>,
     /** Rectángulo (izq, arriba, der, abajo) que enseña la cámara con cada zona abierta (zona − 1). */
     private val cameras: List<FloatArray>,
+    /**
+     * Pinos (solo decorativos): el pie de cada uno. Son fijos y nunca pisan pistas, remontes,
+     * estaciones, edificios ni la plaza, con ningún zoom (lo comprueba `BaseLookTest`).
+     */
+    val pines: List<P> = emptyList(),
 ) {
     private val liftById = lifts.associateBy { it.id }
     private val slopeById = slopes.associateBy { it.id }

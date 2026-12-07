@@ -9,7 +9,8 @@ import kotlin.math.hypot
 
 /**
  * Cómo se ven los remontes, en cualquier estación y con cualquier zoom: dos sillas o cabinas
- * seguidas no se pisan, y las torres quedan fuera de las estaciones y de la plaza.
+ * seguidas no se pisan, las torres quedan fuera de las estaciones y de la plaza, y la insignia «+k»
+ * no tapa cables ni señales.
  */
 class LiftLookTest {
 
@@ -83,9 +84,62 @@ class LiftLookTest {
         assertTrue(fails.distinct().joinToString("\n"), fails.isEmpty())
     }
 
+    @Test
+    fun `la insignia de mejoras no tapa cables ni senales`() {
+        // La «+k» sale cuando el remonte ya tiene el mejor tipo de su estación: va al lado de su
+        // estación de arriba que elige Geo.badgeSide (la más ancha que puede haber, «+99»).
+        val fails = ArrayList<String>()
+        for (st in Stations.all) {
+            val map = st.map
+            val geos = Geo.of(map)
+            val best = SkierSim.visualOf(st.liftTypes[st.maxLiftType])
+            val half = maxOf(Layout.stationHalfW(best), MountainRenderer.STATION_DP / 2f) + MountainRenderer.BADGE_GAP_DP
+            val up = maxOf(Layout.stationH(best), MountainRenderer.STATION_DP) / 2f
+            for (zone in 1..st.lastZone) for ((w, h) in screens) {
+                val cam = Camera(map, zone).apply { fit(w, h) }
+                val wpd = 1f / cam.scale
+                for (n in geos.nodes.indices) {
+                    if (geos.liftTopNode.none { it == n }) continue
+                    val node = geos.nodes[n]
+                    val side = geos.badgeSide[n]
+                    val near = node.x + side * half * wpd
+                    val far = node.x + side * (half + BADGE_W_DP) * wpd
+                    rect[0] = minOf(near, far)
+                    rect[2] = maxOf(near, far)
+                    rect[1] = node.y - up * wpd
+                    rect[3] = rect[1] + BADGE_H_DP * wpd
+                    val where = "${st.id}, zona $zone, $w×$h dp: la insignia de ${node.id}"
+                    for (lift in geos.lifts) {
+                        val k = (lift.length / wpd).toInt() + 1
+                        val hit = (0..k).any { i -> inRect(lift.x(i / k.toFloat()), lift.y(i / k.toFloat()), CABLE_DP * wpd) }
+                        if (hit) fails += "$where tapa el cable de ${lift.slot.id}"
+                    }
+                    // Que roce la salida de una pista no estorba: la pastilla deja leer el número.
+                    for (g in geos.slopes) {
+                        val t = g.tAt(Layout.signAtDp(g.length / wpd) * wpd)
+                        if (inRect(g.x(t), g.y(t), Layout.SIGN_DP / 2f * wpd)) fails += "$where tapa la señal de ${g.slot.id}"
+                    }
+                }
+            }
+        }
+        assertTrue(fails.distinct().joinToString("\n"), fails.isEmpty())
+    }
+
+    /** Si un círculo de radio [r] en (x, y) toca el rectángulo de trabajo. */
+    private fun inRect(x: Float, y: Float, r: Float): Boolean =
+        x + r > rect[0] && x - r < rect[2] && y + r > rect[1] && y - r < rect[3]
+
     /** Los aspectos que puede tener un remonte, de su tipo mínimo al máximo de su estación. */
     private fun visuals(st: StationDef, lift: Geo.LiftGeo): Set<Int> =
         (lift.slot.minType..st.maxLiftType).map { SkierSim.visualOf(st.liftTypes[it]) }.toSet()
+
+    private companion object {
+        /** La insignia «+k» más ancha («+99») y su alto (dp). */
+        const val BADGE_W_DP = 20f
+        const val BADGE_H_DP = 11f
+        /** Medio grueso del cable más grueso (el doble del teleférico, dp). */
+        const val CABLE_DP = 2.1f
+    }
 
     /** Si una torre (poste de [top] a [foot] en x, con su brazo) toca el rectángulo de trabajo. */
     private fun hits(x: Float, top: Float, foot: Float, arm: Float): Boolean =

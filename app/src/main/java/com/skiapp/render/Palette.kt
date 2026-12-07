@@ -43,6 +43,11 @@ object Palette {
     val Dashed = Color(0xFFAFBCCC)
     val DashedFaint = Color(0xFFC9D3DF)
     val Building = Color(0xFF5B6B82)
+    /** Tejado de las casitas de los servicios (el de la Taquilla es [AccentText]). */
+    val HouseRoof = Color(0xFF8A4A3C)
+    /** Pinos: copa y tronco. */
+    val Pine = Color(0xFF3D6B58)
+    val Trunk = Color(0xFF6B5444)
     /** Snowpark: morado. */
     val Park = Color(0xFF8E44AD)
     val ParkShadow = Color(0xFF5E2B74)

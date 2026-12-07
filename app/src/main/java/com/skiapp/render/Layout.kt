@@ -23,13 +23,14 @@ object Layout {
     const val PLAZA_DP = 45f
     /** El paseo: por aquí se anda de una punta a otra del pueblo. */
     const val WALK_DP = 21f
-    /** Centro de la fila de edificios (Taquilla y servicios). */
-    const val ROW_DP = 33f
+    /** Centro de la fila de edificios (Taquilla y servicios): bajo el paseo, sin tocar a quien anda por él. */
+    const val ROW_DP = 33.5f
 
-    const val BUILDING_W_DP = 18f
-    const val BUILDING_H_DP = 14f
-    const val TICKET_W_DP = 24f
-    const val TICKET_H_DP = 18f
+    /** Casitas de los servicios y de la Taquilla, con su tejado: todo su dibujo cabe aquí (dp). */
+    const val BUILDING_W_DP = 20f
+    const val BUILDING_H_DP = 16f
+    const val TICKET_W_DP = 26f
+    const val TICKET_H_DP = 20f
 
     fun walkY(plazaTop: Float, wpd: Float): Float = plazaTop + WALK_DP * wpd
 
@@ -270,5 +271,20 @@ object Layout {
     fun smoothstep(v: Float): Float {
         val c = v.coerceIn(0f, 1f)
         return c * c * (3f - 2f * c)
+    }
+
+    // ------------------------------------------------------------------ Pinos
+
+    /** Ancho y alto de un pino de tamaño 1 (dp), del pie a la punta. */
+    const val PINE_W_DP = 7f
+    const val PINE_H_DP = 10f
+    /** El pino más grande (tamaño máximo de [pineScale]). */
+    const val PINE_MAX_SCALE = 1.15f
+
+    /** Tamaño del pino [k] del mapa: tres tamaños que se alternan, para que el bosque no parezca un patrón. */
+    fun pineScale(k: Int): Float = when (k % 3) {
+        0 -> 1f
+        1 -> 0.85f
+        else -> PINE_MAX_SCALE
     }
 }

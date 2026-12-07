@@ -77,10 +77,11 @@ class MountainRenderer(private val density: Float) {
     private fun dp(v: Float) = v * density
 
     private val selectHalo = Palette.Ink.copy(alpha = 0.16f)
+    private val badgeBack = Palette.Snow.copy(alpha = 0.8f)
     private val fog = Palette.Sky.copy(alpha = 0.62f)
     private val fogClear = Palette.Sky.copy(alpha = 0f)
+    /** Degradado del borde del velo, de alto fijo: se crea una vez y se dibuja desplazado. */
     private var fogBrush: Brush? = null
-    private var fogBrushBottom = Float.NaN
 
     private val path = Path()
     private val mountainPath = Path()
@@ -89,19 +90,30 @@ class MountainRenderer(private val density: Float) {
     private val dashed = PathEffect.dashPathEffect(floatArrayOf(dp(5f), dp(4f)))
     private val dashedFine = PathEffect.dashPathEffect(floatArrayOf(dp(2.5f), dp(3.5f)))
     private val white = ColorFilter.tint(Color.White)
+    private val tintReady = ColorFilter.tint(Palette.AccentText)
+    private val tintLocked = ColorFilter.tint(Palette.Muted)
     /** Trazos ya creados, por grosor, discontinuidad y punta (sin cajas: no crea objetos al dibujar). */
     private val strokes = SparseArray<Stroke>()
 
     private val labelStyle = TextStyle(fontSize = 12.sp, color = Palette.Ink, fontWeight = FontWeight.Medium)
     private val legendStyle = TextStyle(fontSize = 11.sp, color = Palette.Muted)
-    private val badgeStyle = TextStyle(fontSize = 9.sp, color = Palette.Cable, fontWeight = FontWeight.Bold)
+    private val badgeStyle = TextStyle(fontSize = 8.sp, color = Palette.Muted, fontWeight = FontWeight.Medium)
+
+    /**
+     * Textos ya medidos (no se miden en cada frame): las insignias «+k» por valor, el rótulo de la
+     * zona y la leyenda. Si cambia el medidor (otra escala de letra), se vuelven a medir.
+     */
+    private var measurer: TextMeasurer? = null
+    private val badgeLayouts = SparseArray<TextLayoutResult>()
+    private var labelText: String? = null
+    private var labelLayout: TextLayoutResult? = null
+    private var legendLayout: TextLayoutResult? = null
 
     /** Último rectángulo del rótulo de zona, para el toque (izq, arriba, der, abajo). */
     private val zoneRect = FloatArray(4)
     private var zoneRectValid = false
 
     private var cachedLegendScale = -1.0
-    private var cachedLegend = ""
 
     /** Aspecto de cada remonte y de la estación de cada nodo en este frame; rectángulo de trabajo. */
     private var liftVis = IntArray(0)
@@ -136,6 +148,14 @@ class MountainRenderer(private val density: Float) {
         val geos = Geo.of(map)
         cam.fit(size.width, size.height, density)
         val time = sim.time
+        if (text !== measurer) {
+            measurer = text
+            badgeLayouts.clear()
+            labelText = null
+            labelLayout = null
+            legendLayout = null
+            cachedLegendScale = -1.0
+        }
 
         // --- Fondo ---
         drawRect(Palette.Sky)
@@ -143,6 +163,8 @@ class MountainRenderer(private val density: Float) {
         polygon(mountainPath, map.mountain, cam)
         drawPath(mountainPath, Palette.Snow)
         shapes(map.onMountain, cam)
+        // Los pinos de la montaña van bajo el velo; los de la colina del primer plano, encima de ella.
+        pines(map, geos, cam, inFront = false)
         // Velo sobre la parte de montaña que aún no está abierta (en la llegada a una estación
         // se levanta un momento para enseñarla entera).
         val reveal = cam.reveal
@@ -155,15 +177,13 @@ class MountainRenderer(private val density: Float) {
                 val solid = (bottom - band).coerceIn(0f, size.height)
                 if (solid > 0f) drawRect(fog, Offset.Zero, Size(size.width, solid), alpha = alpha)
                 if (bottom - band < size.height && bottom > 0f) {
-                    if (bottom != fogBrushBottom) {
-                        fogBrushBottom = bottom
-                        fogBrush = Brush.verticalGradient(listOf(fog, fogClear), startY = bottom - band, endY = bottom)
-                    }
-                    drawRect(fogBrush!!, Offset(0f, bottom - band), Size(size.width, band), alpha = alpha)
+                    val brush = fogBrush ?: Brush.verticalGradient(listOf(fog, fogClear), startY = 0f, endY = band).also { fogBrush = it }
+                    translate(0f, bottom - band) { drawRect(brush, Offset.Zero, Size(size.width, band), alpha = alpha) }
                 }
             }
         }
         shapes(map.front, cam)
+        pines(map, geos, cam, inFront = true)
         val wpd = density / cam.scale
         val plazaTop = cam.sy(map.plazaTop)
         drawRect(Palette.Plaza, Offset(0f, plazaTop), Size(size.width, size.height - plazaTop))
@@ -171,11 +191,20 @@ class MountainRenderer(private val density: Float) {
         // El paseo: por aquí se anda de la Taquilla a las colas y del final de las pistas a los remontes.
         val walk = plazaTop + dp(Layout.WALK_DP)
         drawLine(Palette.Walkway, Offset(0f, walk), Offset(size.width, walk), dp(WALKWAY_DP))
+        // Y los caminos que bajan al paseo desde el final de cada pista (la cinta tapa su arranque).
+        for (j in geos.slopes.indices) {
+            val geo = geos.slopes[j]
+            if (geos.slopeToNode[j] >= 0 || s.slopeLevel(geo.slot.id) <= 0) continue
+            val end = Geo.RIBBON_SAMPLES
+            val x = cam.sx(geo.px[end])
+            drawLine(Palette.Walkway, Offset(x, cam.sy(geo.py[end])), Offset(x, walk), dp(PATH_DP))
+        }
         nodeVisuals(s, geos)
 
         // --- Pistas ---
         val sel = ui.selection
-        for ((j, geo) in geos.slopes.withIndex()) {
+        for (j in geos.slopes.indices) {
+            val geo = geos.slopes[j]
             val slot = geo.slot
             val level = s.slopeLevel(slot.id)
             val visible = level > 0 || slot.zone <= s.zone + 1 || reveal > 0f
@@ -212,7 +241,8 @@ class MountainRenderer(private val density: Float) {
         }
 
         // --- Remontes ---
-        for ((i, geo) in geos.lifts.withIndex()) {
+        for (i in geos.lifts.indices) {
+            val geo = geos.lifts[i]
             val slot = geo.slot
             val level = s.liftLevel(slot.id)
             if (level <= 0 && slot.zone > s.zone + 1 && reveal <= 0f) continue
@@ -241,7 +271,8 @@ class MountainRenderer(private val density: Float) {
 
         // --- Estaciones y colas ---
         // Encima de los cables: las sillas y cabinas entran en ellas, y los que esperan dentro no se ven.
-        for ((i, geo) in geos.lifts.withIndex()) {
+        for (i in geos.lifts.indices) {
+            val geo = geos.lifts[i]
             val visual = liftVis[i]
             if (visual < 0 || geos.liftBottomNode[i] >= 0) continue
             maze(geo.bx, geo.slot.queueDir, plazaTop, cam)
@@ -257,7 +288,8 @@ class MountainRenderer(private val density: Float) {
                 else -> conveyorEntrance(cam.sx(geo.bx), plazaTop)
             }
         }
-        for ((n, node) in geos.nodes.withIndex()) {
+        for (n in geos.nodes.indices) {
+            val node = geos.nodes[n]
             val visual = nodeVis[n]
             when {
                 visual < 0 -> continue
@@ -279,31 +311,26 @@ class MountainRenderer(private val density: Float) {
             val geo = geos.slopes[j]
             if (s.slopeLevel(geo.slot.id) > 0) startSign(geo, cam, wpd)
         }
-        // Las insignias «+k» van en una segunda pasada para que ninguna cabina vecina las tape.
-        for (geo in geos.lifts) {
+        // Las insignias «+k» (mejoras por encima del mejor tipo de remonte), discretas, al lado de la
+        // estación de arriba. Van en una segunda pasada para que ninguna cabina vecina las tape.
+        for (i in geos.lifts.indices) {
+            val geo = geos.lifts[i]
             val level = s.liftLevel(geo.slot.id)
             if (level <= 0) continue
             val extra = Lifts.extra(st, Lifts.typeIndex(geo.slot, level))
-            if (extra <= 0) continue
-            val tp = Offset(cam.sx(geo.tx), cam.sy(geo.ty))
-            val lay = text.measure("+$extra", badgeStyle)
-            val pad = dp(3f)
-            val topLeft = Offset(tp.x + dp(6f), tp.y - lay.size.height - dp(2f))
-            drawRoundRect(
-                Palette.Snow.copy(alpha = 0.9f), topLeft - Offset(pad, 0f),
-                Size(lay.size.width + pad * 2, lay.size.height.toFloat()), CornerRadius(dp(4f)),
-            )
-            drawText(lay, topLeft = topLeft)
+            val top = geos.liftTopNode[i]
+            if (extra > 0) badge(text, extra, geo, nodeVis[top], geos.badgeSide[top], cam)
         }
 
-        // --- Edificios ---
-        for (def in st.services) {
+        // --- Edificios: casitas con tejado y el icono de lo que son en la fachada ---
+        for (k in st.services.indices) {
+            val def = st.services[k]
             if (s.serviceCount(def.id) <= 0) continue
             val c = serviceCenter(cam, map, def.id) ?: continue
             val selected = sel is Selection.Service && sel.id == def.id
-            building(
-                c, dp(Layout.BUILDING_W_DP), dp(Layout.BUILDING_H_DP), Palette.Building,
-                icons.services[def.id], dp(11f), selected,
+            house(
+                c, dp(Layout.BUILDING_W_DP), dp(Layout.BUILDING_H_DP), Palette.Building, Palette.HouseRoof,
+                icons.services[def.id], selected,
             )
         }
         val tc = ticketCenter(cam, map)
@@ -314,9 +341,9 @@ class MountainRenderer(private val density: Float) {
             val p = (time * 0.9f) % 1f
             drawCircle(Palette.Accent.copy(alpha = 0.45f * (1f - p)), dp(16f) + dp(16f) * p, tc, style = stroke(dp(2f)))
         }
-        building(
-            tc, dp(Layout.TICKET_W_DP) * bounce, dp(Layout.TICKET_H_DP) * bounce, Palette.Accent, icons.ticket,
-            dp(14f) * bounce, sel is Selection.TicketOffice,
+        house(
+            tc, dp(Layout.TICKET_W_DP) * bounce, dp(Layout.TICKET_H_DP) * bounce, Palette.Accent, Palette.AccentText,
+            icons.ticket, sel is Selection.TicketOffice,
         )
 
         // --- Esquiadores ---
@@ -346,7 +373,11 @@ class MountainRenderer(private val density: Float) {
         val label = ui.zoneLabel
         if (label != null && s.zone < st.lastZone) {
             val pos = map.zoneLabelPos(s.zone + 1)
-            val lay = text.measure(label, labelStyle)
+            if (label != labelText) {
+                labelText = label
+                labelLayout = text.measure(label, labelStyle)
+            }
+            val lay = labelLayout!!
             val icon = dp(14f)
             val padH = dp(10f)
             val w = lay.size.width + icon + dp(6f) + padH * 2
@@ -364,8 +395,7 @@ class MountainRenderer(private val density: Float) {
                 drawRoundRect(edge, Offset(left, top), Size(w, h), CornerRadius(h / 2f), style = stroke(dp(if (ready) 2f else 1f)))
                 translate(left + padH, cy - icon / 2f) {
                     val painter = if (ready) icons.unlock else icons.lock
-                    val tint = if (ready) Palette.AccentText else Palette.Muted
-                    with(painter) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(tint)) }
+                    with(painter) { draw(Size(icon, icon), colorFilter = if (ready) tintReady else tintLocked) }
                 }
                 drawText(lay, topLeft = Offset(left + padH + icon + dp(6f), cy - lay.size.height / 2f))
                 // El cartel mide menos de 48 dp de alto: la zona de toque se amplía, el dibujo no.
@@ -381,9 +411,9 @@ class MountainRenderer(private val density: Float) {
         if (sim.scale > 1.0) {
             if (sim.scale != cachedLegendScale) {
                 cachedLegendScale = sim.scale
-                cachedLegend = ui.legend(sim.scale)
+                legendLayout = text.measure(ui.legend(sim.scale), legendStyle)
             }
-            val lay = text.measure(cachedLegend, legendStyle)
+            val lay = legendLayout!!
             val x0 = dp(14f)
             val y0 = dp(10f)
             drawRoundRect(
@@ -556,7 +586,8 @@ class MountainRenderer(private val density: Float) {
 
     /** Relieve decorativo: cada forma con su relleno (el lago, además, con su orilla). */
     private fun DrawScope.shapes(list: List<com.skiapp.data.Shape>, cam: Camera) {
-        for (shape in list) {
+        for (k in list.indices) {
+            val shape = list[k]
             polygon(path, shape.points, cam)
             drawPath(path, fillColor(shape.fill))
             if (shape.fill == Fill.LAKE) drawPath(path, Palette.LakeEdge, style = stroke(dp(1.5f)))
@@ -572,10 +603,6 @@ class MountainRenderer(private val density: Float) {
         Fill.LAKE -> Palette.Lake
     }
 
-    /**
-     * Estación que tapa a los que entran ([rect], en unidades de mapa): caja con tejado y, en el
-     * pueblo, la puerta abajo, hacia su cola.
-     */
     /**
      * Edificio de una estación en [rect] (unidades de mapa), todo dentro de él: tejado a dos aguas y,
      * según el tipo, la polea de la telesilla, donde da la vuelta el cable ([cableY], en pantalla), o
@@ -665,7 +692,8 @@ class MountainRenderer(private val density: Float) {
         val top = plazaTop + dp(Layout.FENCE_TOP_DP)
         drawRect(Palette.Walkway, Offset(x0 - half, top), Size(2f * half, dp(Layout.FENCE_BOTTOM_DP - Layout.FENCE_TOP_DP)))
         val w = dp(1.3f)
-        for (k in MAZE.indices step 4) {
+        for (m in 0 until MAZE.size / 4) {
+            val k = 4 * m
             drawLine(
                 Palette.Fence,
                 Offset(x0 + dir * dp(MAZE[k]), plazaTop + dp(MAZE[k + 1])),
@@ -675,8 +703,8 @@ class MountainRenderer(private val density: Float) {
         }
         // Los postes, en las puntas de cada valla.
         val post = dp(1.1f)
-        for (k in MAZE.indices step 2) {
-            drawCircle(Palette.Post, post, Offset(x0 + dir * dp(MAZE[k]), plazaTop + dp(MAZE[k + 1])))
+        for (m in 0 until MAZE.size / 2) {
+            drawCircle(Palette.Post, post, Offset(x0 + dir * dp(MAZE[2 * m]), plazaTop + dp(MAZE[2 * m + 1])))
         }
     }
 
@@ -685,7 +713,8 @@ class MountainRenderer(private val density: Float) {
         if (liftVis.size != geos.lifts.size) liftVis = IntArray(geos.lifts.size)
         if (nodeVis.size != geos.nodes.size) nodeVis = IntArray(geos.nodes.size)
         nodeVis.fill(-1)
-        for ((i, g) in geos.lifts.withIndex()) {
+        for (i in geos.lifts.indices) {
+            val g = geos.lifts[i]
             val level = s.liftLevel(g.slot.id)
             if (level <= 0) {
                 liftVis[i] = -1
@@ -705,7 +734,7 @@ class MountainRenderer(private val density: Float) {
         if (geos.liftBottomNode[i] >= 0) geos.lifts[i].by else Layout.cableBottomY(liftVis[i], map.plazaTop, wpd)
 
     private fun DrawScope.station(c: Offset, color: Color, hollow: Boolean) {
-        val s = dp(6f)
+        val s = dp(STATION_DP)
         if (hollow) {
             drawRoundRect(color, Offset(c.x - s / 2, c.y - s / 2), Size(s, s), CornerRadius(dp(1.5f)), style = stroke(dp(1.2f)))
         } else {
@@ -713,24 +742,90 @@ class MountainRenderer(private val density: Float) {
         }
     }
 
-    private fun DrawScope.building(c: Offset, w: Float, h: Float, color: Color, icon: Painter?, iconSize: Float, selected: Boolean) {
+    /**
+     * Casita plana, toda dentro de su rectángulo ([w] × [h] centrado en [c]): tejado a dos aguas que
+     * sobresale por los lados y, en la fachada, el icono en blanco de lo que es.
+     */
+    private fun DrawScope.house(c: Offset, w: Float, h: Float, wall: Color, roof: Color, icon: Painter?, selected: Boolean) {
+        val l = c.x - w / 2f
+        val t = c.y - h / 2f
         if (selected) {
-            drawRoundRect(
-                selectHalo, Offset(c.x - w / 2 - dp(4f), c.y - h / 2 - dp(4f)),
-                Size(w + dp(8f), h + dp(8f)), CornerRadius(dp(7f)),
-            )
+            drawRoundRect(selectHalo, Offset(l - dp(4f), t - dp(4f)), Size(w + dp(8f), h + dp(8f)), CornerRadius(dp(7f)))
         }
-        drawRoundRect(color, Offset(c.x - w / 2, c.y - h / 2), Size(w, h), CornerRadius(dp(4f)))
+        val roofH = h * HOUSE_ROOF
+        val eave = w * HOUSE_EAVE
+        val wallH = h - roofH
+        drawRect(wall, Offset(l + eave, t + roofH), Size(w - 2f * eave, wallH))
+        shape.reset()
+        shape.moveTo(l, t + roofH)
+        shape.lineTo(c.x, t)
+        shape.lineTo(l + w, t + roofH)
+        shape.close()
+        drawPath(shape, roof)
         if (icon != null) {
-            translate(c.x - iconSize / 2, c.y - iconSize / 2) {
-                with(icon) { draw(Size(iconSize, iconSize), colorFilter = white) }
+            val size = wallH - dp(1f)
+            translate(c.x - size / 2f, t + roofH + (wallH - size) / 2f) {
+                with(icon) { draw(Size(size, size), colorFilter = white) }
             }
         }
     }
 
+    /**
+     * Pinos del mapa ([inFront]: los de la colina del primer plano o los demás): dos pisos de copa
+     * y un tronco corto, con el pie en su punto. Todas las copas van en un solo trazado.
+     */
+    private fun DrawScope.pines(map: MountainMap, geos: Geo, cam: Camera, inFront: Boolean) {
+        val pines = map.pines
+        if (pines.isEmpty()) return
+        shape.reset()
+        var any = false
+        for (k in pines.indices) {
+            if (geos.pineInFront[k] != inFront) continue
+            any = true
+            val p = pines[k]
+            val x = cam.sx(p.x)
+            val y = cam.sy(p.y)
+            val sc = Layout.pineScale(k)
+            val hw = dp(Layout.PINE_W_DP / 2f) * sc
+            val h = dp(Layout.PINE_H_DP) * sc
+            val trunk = h * PINE_TRUNK
+            drawRect(Palette.Trunk, Offset(x - dp(0.7f) * sc, y - trunk - dp(0.5f)), Size(dp(1.4f) * sc, trunk + dp(0.5f)))
+            shape.moveTo(x - hw, y - trunk)
+            shape.lineTo(x + hw, y - trunk)
+            shape.lineTo(x, y - h * PINE_LOW_TOP)
+            shape.close()
+            shape.moveTo(x - hw * PINE_UP_W, y - h * PINE_UP_BASE)
+            shape.lineTo(x + hw * PINE_UP_W, y - h * PINE_UP_BASE)
+            shape.lineTo(x, y - h)
+            shape.close()
+        }
+        if (any) drawPath(shape, Palette.Pine)
+    }
+
+    /**
+     * Insignia «+k» de un remonte: texto pequeño y gris sobre una pastilla blanca suave, arriba a un
+     * lado de su estación de arriba ([side]; al otro si en ese no cabe en la pantalla).
+     */
+    private fun DrawScope.badge(text: TextMeasurer, extra: Int, geo: Geo.LiftGeo, visual: Int, side: Int, cam: Camera) {
+        val lay = badgeLayouts.get(extra) ?: text.measure("+$extra", badgeStyle).also { badgeLayouts.put(extra, it) }
+        val w = lay.size.width + 2f * dp(BADGE_PAD_DP)
+        val h = lay.size.height.toFloat()
+        // Junto al edificio de la estación (o al cuadrado del nodo), alineada con su tejado.
+        val half = dp(max(Layout.stationHalfW(visual), STATION_DP / 2f))
+        val up = dp(max(Layout.stationH(visual), STATION_DP) / 2f)
+        val cx = cam.sx(geo.tx)
+        val top = cam.sy(geo.ty) - up
+        val right = cx + half + dp(BADGE_GAP_DP)
+        val left = cx - half - dp(BADGE_GAP_DP) - w
+        val x = if (side > 0) (if (right + w > size.width) left else right) else (if (left < 0f) right else left)
+        drawRoundRect(badgeBack, Offset(x, top), Size(w, h), CornerRadius(h / 2f))
+        drawText(lay, topLeft = Offset(x + dp(BADGE_PAD_DP), top))
+    }
+
     private fun polygon(p: Path, pts: List<P>, cam: Camera) {
         p.reset()
-        for ((k, pt) in pts.withIndex()) {
+        for (k in pts.indices) {
+            val pt = pts[k]
             val x = cam.sx(pt.x)
             val y = cam.sy(pt.y)
             if (k == 0) p.moveTo(x, y) else p.lineTo(x, y)
@@ -943,6 +1038,24 @@ class MountainRenderer(private val density: Float) {
         const val ARCH_HALF_DP = 6.5f
         const val ARCH_H_DP = 8f
         const val ARCH_DOOR_DP = 7f
+        /** Lado del cuadrado de una estación sin edificio (la de la cinta) o aún sin construir (dp). */
+        const val STATION_DP = 6f
+        /** Ancho de los caminos que bajan del final de las pistas al paseo (dp). */
+        const val PATH_DP = 5f
+        /** Casitas: alto del tejado (parte del alto) y alero a cada lado (parte del ancho). */
+        const val HOUSE_ROOF = 0.28f
+        const val HOUSE_EAVE = 0.1f
+        /**
+         * Pinos, en partes de su alto: el tronco; el piso de abajo, de la base del tronco a su punta;
+         * el de arriba, de su base (con su ancho, en partes del de abajo) a la punta del pino.
+         */
+        private const val PINE_TRUNK = 0.15f
+        private const val PINE_LOW_TOP = 0.68f
+        private const val PINE_UP_BASE = 0.45f
+        private const val PINE_UP_W = 0.75f
+        /** Insignias «+k»: margen del texto y separación de la estación (dp). */
+        const val BADGE_PAD_DP = 2.5f
+        const val BADGE_GAP_DP = 1.5f
         /** Medio brazo de las torres de los remontes (dp). */
         const val TOWER_ARM_DP = 2.5f
         /** Alto de las torres bajo el cable (dp): las del telesquí, bajas; las de cabinas, más altas. */

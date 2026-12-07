@@ -118,7 +118,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 136 tests JVM, rápidos y sin emulador:
+Son 141 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -140,7 +140,8 @@ Son 136 tests JVM, rápidos y sin emulador:
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
 | `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio o una estación ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda |
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en ninguna estación, edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
-| `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte), y las torres quedan fuera de las estaciones y de la plaza con cada zona y en dos pantallas |
+| `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de las estaciones y de la plaza, y la insignia «+k» no tapa cables ni señales, con cada zona y en dos pantallas |
+| `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga y sus torres), estaciones (con su insignia), edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni estaciones; las casitas del pueblo caben en su fila sin tocarse ni tocar a quien anda por el paseo; y los edificios de la montaña quedan lejos de pistas, remontes y estaciones |
 | `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales y los ajustes del aviso de estación a tope |
 
 ```bash
@@ -673,13 +674,35 @@ siguen sin entrar en ellas.
 - Cabinas más pequeñas: la de telecabina pasa de 11 × 8 a 8,5 × 6,5 dp y la del teleférico, de
   17 × 12 a 13 × 9,5. En su ventana se ve una cabeza por cada pasajero.
 
+**Fase 4, la base y los detalles.** La plaza tiene sus caminos, los servicios son casitas y en
+la montaña hay pinos.
+
+- Caminos: además del paseo, desde el final de cada pista abierta baja un camino hasta él. Es por
+  donde ya andaban los esquiadores.
+- Casitas: los servicios y la Taquilla son casitas planas con tejado a dos aguas y su icono en la
+  fachada. Las de los servicios tienen tejado de teja; la Taquilla es naranja, con el tejado más
+  oscuro. Crecen un poco para que el icono se siga leyendo: 20 × 16 dp los servicios y 26 × 20 la
+  Taquilla. La fila baja medio dp para no tocar a quien anda por el paseo. Se tocan igual, a 24 dp
+  de su centro.
+- Pinos: 65 en la primera estación y 53 en la Gran Estación, en grupos y con claros, solo en la
+  parte baja de la montaña. Son fijos: un script los sacó una vez con las reglas de `PineRules`, y
+  `BaseLookTest` comprueba que ninguno pisa pistas, remontes, estaciones, edificios ni la plaza
+  con ningún zoom. Los de las zonas cerradas quedan bajo el velo; los de la colina del primer
+  plano, no.
+- Insignias «+k»: texto pequeño y gris sobre una pastilla blanca suave, al lado de la estación de
+  arriba. Van del lado del que no sale casi en horizontal ningún cable ni pista. En el Pico Norte
+  van a la izquierda, para no tapar el cable del teleférico.
+- Mapas: los dos restaurantes y el balneario se apartan unos dp de los remontes y de la insignia
+  del Hielo.
+- Dibujar no crea objetos en cada frame: los textos (insignias, rótulo de zona y leyenda) se miden
+  una vez, el degradado del velo se crea una vez y los bucles van por índice.
+
 **Qué va a cambiar:**
 
 1. **Esquiadores.** Hecho en la fase 1.
 2. **Pistas.** Hecho en la fase 2.
 3. **Remontes.** Hecho en la fase 3.
-4. **Base.** La plaza pasa a ser una franja de alto fijo con su paseo, casitas con tejado y pinos.
-   Las insignias se vuelven discretas.
+4. **Base.** Hecho en la fase 4.
 
 ## Limitaciones conocidas
 

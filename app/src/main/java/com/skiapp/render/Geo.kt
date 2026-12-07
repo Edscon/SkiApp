@@ -2,6 +2,7 @@ package com.skiapp.render
 
 import com.skiapp.data.LiftSlot
 import com.skiapp.data.MountainMap
+import com.skiapp.data.P
 import com.skiapp.data.SlopeSlot
 import kotlin.math.sqrt
 
@@ -141,6 +142,43 @@ class Geo private constructor(map: MountainMap) {
 
     private fun nodeOf(id: String): Int = nodeIndex[id] ?: -1
 
+    /**
+     * De qué lado de la estación de cada nodo va la insignia «+k» (1, a la derecha; -1, a la
+     * izquierda): del que no sale casi en horizontal ningún cable ni ninguna pista, que la taparían.
+     * Si no cabe en la pantalla, el dibujo la pasa al otro lado.
+     */
+    val badgeSide = IntArray(nodes.size) { n ->
+        var right = 0
+        var left = 0
+        fun look(dx: Float, dy: Float) {
+            val len = sqrt(dx * dx + dy * dy)
+            if (len < 1e-6f) return
+            // De 35° por encima a 15° por debajo de la horizontal (y crece hacia abajo).
+            val sin = dy / len
+            if (sin > -0.57f && sin < 0.26f) if (dx > 0f) right++ else left++
+        }
+        for (i in lifts.indices) {
+            val g = lifts[i]
+            if (liftTopNode[i] == n) look(g.bx - g.tx, g.by - g.ty)
+            if (liftBottomNode[i] == n) look(g.tx - g.bx, g.ty - g.by)
+        }
+        for (j in slopes.indices) {
+            val slot = slopes[j].slot
+            if (slopeFromNode[j] == n) look(slot.c1.x - slot.p0.x, slot.c1.y - slot.p0.y)
+            if (slopeToNode[j] == n) look(slot.c2.x - slot.p3.x, slot.c2.y - slot.p3.y)
+        }
+        if (left < right) -1 else 1
+    }
+
+    /**
+     * Si cada pino está en la colina del primer plano: esos se dibujan encima de ella (y nunca se
+     * velan); los demás, bajo el velo de las zonas cerradas.
+     */
+    val pineInFront = BooleanArray(map.pines.size) { k ->
+        val p = map.pines[k]
+        map.front.any { inPolygon(it.points, p.x, p.y) }
+    }
+
     companion object {
         /** Tramos con los que se dibuja cada pista. */
         const val RIBBON_SAMPLES = 40
@@ -148,5 +186,18 @@ class Geo private constructor(map: MountainMap) {
         private val cache = HashMap<MountainMap, Geo>()
 
         fun of(map: MountainMap): Geo = synchronized(cache) { cache.getOrPut(map) { Geo(map) } }
+
+        /** Si (x, y) cae dentro del polígono [pts] (regla par-impar). */
+        fun inPolygon(pts: List<P>, x: Float, y: Float): Boolean {
+            var inside = false
+            var j = pts.size - 1
+            for (i in pts.indices) {
+                val a = pts[i]
+                val b = pts[j]
+                if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside
+                j = i
+            }
+            return inside
+        }
     }
 }
