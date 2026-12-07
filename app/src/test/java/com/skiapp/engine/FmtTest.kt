@@ -57,5 +57,11 @@ class FmtTest {
         assertEquals("45 min", Fmt.duration(45 * 60.0))
         assertEquals("4 h", Fmt.duration(4 * 3600.0))
         assertEquals("30 s", Fmt.duration(30.0))
+        // Cuenta atrás del Turbo: h:mm, con el minuto empezado contado entero.
+        assertEquals("4:00", Fmt.clock(4 * 3600.0))
+        assertEquals("3:59", Fmt.clock(4 * 3600.0 - 61.0))
+        assertEquals("0:01", Fmt.clock(0.4))
+        assertEquals("0:00", Fmt.clock(0.0))
+        assertEquals("0:00", Fmt.clock(Double.NaN))
     }
 }

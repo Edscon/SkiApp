@@ -92,7 +92,7 @@ clave (`apksigner`) o añade un `signingConfig` en `app/build.gradle.kts`.
 ./gradlew test
 ```
 
-Son 97 tests JVM, rápidos y sin emulador:
+Son 117 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -100,27 +100,31 @@ Son 97 tests JVM, rápidos y sin emulador:
 | `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos |
 | `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick y reinicio |
 | `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos y cuándo se avisa |
-| `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), duraciones y extremos |
+| `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
 | `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía |
 | `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
 | `engine/GreatStationTest` | Cuándo se puede estrenar la Gran Estación, qué se conserva al mudarse, que allí se siguen cerrando temporadas, sus tablas propias (teleférico, contenido nuevo) y el snowpark como quinto color |
 | `engine/WeatherTest` | Nevadas: la primera nube a los 8 min de juego, el azar entre 8 y 15 min (la mitad con la ventaja), el ×3 de ingresos y toques durante 1 min, que fuera de la app ni nieva ni pasan nubes (tampoco con el reloj hacia atrás) y que cada temporada empieza en calma |
+| `engine/AdRewardsTest` | Premios de anuncio: salen al abrir la Zona media; el Turbo suma 1 h por anuncio hasta 4 h, dobla ingresos y toques (×6 con nevada), se gasta jugando y con la app cerrada (la ausencia se parte donde acaba, también pasado el tope), no cambia con el reloj hacia atrás y sigue al cerrar la temporada; el +25 % de Cristales y «Doblar» |
 | `engine/AchievementsTest` | Que haya unos 30 logros, su bonus (que se suma al de los Cristales), que el tick los apunte una sola vez, el progreso de cada tipo de objetivo (abrir una zona o mudarse no cuentan hasta hacerlo), los 3 más cercanos y que se conserven al cerrar la temporada y al mudarse |
-| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo) |
+| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo). Con el Turbo siempre activo tiene que ir al menos un 20 % más rápido |
 | `data/MountainMapTest` | Que cada mapa sea coherente: ids únicos, cada pista sale de un remonte y lleva a algún sitio, la cadena de requisitos, un sitio para cada servicio y todo dentro de la pantalla |
-| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe y devuelve a la calma una nube o una nevada imposibles |
+| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe, devuelve a la calma una nube o una nevada imposibles y recorta un Turbo imposible |
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
+| `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
 | `render/SkierSimTest` | La cola de puntos crece con cuello de botella y se vacía al mejorar el remonte; el pool nunca se desborda |
-| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno) y la nevada al tocar la nube |
+| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h y el +25 % de Cristales |
 
 ```bash
 ./gradlew test -PuiTests
 ```
 
-Añade 41 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 51 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
 las fichas, el aviso offline, los ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas,
-estrenar la Gran Estación y la lista de logros) y tocar la nube de nevada. También guardan capturas
+estrenar la Gran Estación y la lista de logros) y tocar la nube de nevada. Los anuncios se prueban
+con un `AdService` falso: no salen antes de la Zona media, sus botones solo se ven con un anuncio
+cargado y el premio solo llega si se ve entero. También guardan capturas
 en `app/screenshots/`, entre ellas la llegada a la Gran Estación y sus zonas con estados sacados de
 la partida del bot. Son más lentos y la primera vez descargan la imagen de Android de Robolectric,
 así que solo se compilan con `-PuiTests`.
@@ -161,8 +165,12 @@ Y cuando juega la partida entera, con temporadas, logros y Gran Estación:
 | Varios logros en la primera hora | 12 (el último logro llega a las 16 h 5 min) |
 | Ningún rato de más de 25 min sin nada útil que comprar | 19,2 min |
 
-La tabla completa de temporadas está en [docs/balance.md §4](docs/balance.md#la-partida-entera), y
-cuándo llega cada logro, en [§2](docs/balance.md#logros).
+Con el perfil «Turbo siempre activo» (un anuncio cada vez que cabe otra hora de Turbo), el bot llega
+a todo a las 8 h 41 min, un 46 % antes, viendo 12 anuncios. El objetivo es ir al menos un 20 % más
+rápido sin que el Turbo haga falta para ningún hito.
+
+La tabla completa de temporadas está en [docs/balance.md §4](docs/balance.md#la-partida-entera), con
+y sin Turbo, y cuándo llega cada logro, en [§2](docs/balance.md#logros).
 
 ---
 
@@ -171,9 +179,11 @@ cuándo llega cada logro, en [§2](docs/balance.md#logros).
 ```
 app/src/main/java/com/skiapp/
 ├── MainActivity.kt          Única Activity: tema, pantalla y ciclo de vida (onStart/onStop → ViewModel)
+├── ads/
+│   └── AdService.kt         Anuncios recompensados: la interfaz (¿hay anuncio? / mostrar → premio), NoAds y RewardGate
 ├── engine/                  Lógica y fórmulas en Kotlin puro (sin Android)
 │   ├── GameState.kt         Estado serializable e inmutable de la partida
-│   ├── GameEngine.kt        tick(dt), toque, presupuestos, compras, zonas, nevadas y progreso offline
+│   ├── GameEngine.kt        tick(dt), toque, presupuestos, compras, zonas, nevadas, premios de anuncio y offline
 │   ├── Economy.kt           Foto derivada del estado: demanda, capacidad, satisfacción, ingresos…
 │   ├── Costs.kt             Costes geométricos y compra múltiple
 │   ├── Unlocks.kt           Desbloqueo progresivo de pestañas y tarjetas
@@ -201,15 +211,17 @@ app/src/main/java/com/skiapp/
     ├── Hud.kt               Dinero, €/s, esq/min, reputación y barra demanda/capacidad
     ├── MountainView.kt      Canvas con bucle de frames, toques y texto flotante «+5 €»
     ├── WeatherLayer.kt      La nube de nevada que cruza la pantalla y los copos mientras nieva
+    ├── AdViews.kt           Botón y diálogo del Turbo, y los botones de «ver anuncio»
     ├── ShopPanel.kt         Panel plegable con pestañas y selector ×1 / ×10 / Máx
     ├── OfferCard.kt         Tarjeta de compra con barra de progreso hasta poder pagarla
     ├── DetailSheet.kt       Ficha de remonte, pista, edificio o zona
     ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, Gran Estación, logros, tienda y récords
-    ├── Dialogs.kt           «Mientras no estabas…» y Ajustes
+    ├── Dialogs.kt           «Mientras no estabas…» (con «Doblar») y Ajustes
     └── …                    Textos, iconos propios y tema
 ```
 
-Los tests están en `app/src/test` (JVM) y `app/src/uiTest` (solo con `-PuiTests`).
+Los tests están en `app/src/test` (JVM, con el `AdService` falso) y `app/src/uiTest` (solo con
+`-PuiTests`).
 
 ## Modelo de datos
 
@@ -242,6 +254,7 @@ Todo lo de arriba hasta `weather` es de la temporada en curso: al cerrarla vuelv
 | `perks` | Ventajas compradas en la tienda |
 | `achievements`, `achievementsSeen` | Logros conseguidos (ids) y cuántos se han visto ya en Progreso: el punto del HUD avisa de los nuevos |
 | `records` | Mejor tiempo de temporada en abrir cada zona, con clave `"estación:zona"` |
+| `turboSeconds` | Segundos de Turbo que quedan (0–4 h): el tick los gasta y, con la app cerrada, el tiempo fuera |
 | `pastEarned`, `pastSkiers`, `pastTaps`, `pastSeconds` | Lo acumulado en temporadas cerradas, para las estadísticas de toda la partida |
 
 Los mapas usan **ids de texto**, no posiciones, así que añadir contenido no rompe las partidas
@@ -281,6 +294,10 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
 - **Guardado y offline.** Se guarda cada 15 s y al pasar a segundo plano (`onStop`). Al volver
   (`onStart`), una vez cargada la partida, se suma lo ganado fuera y aparece «Mientras no
   estabas…». Hasta que la carga termina no se guarda nada, para no pisar la partida buena.
+- **Anuncios.** La pantalla habla con un `AdService`: `ready` dice si hay un anuncio cargado (si no,
+  no hay botón) y `show` lo enseña. El premio llega solo cuando el SDK lo confirma, y una sola vez
+  (`RewardGate`). Entonces la pantalla llama a `GameActions` (`grantTurbo`, `doubleOffline`,
+  `closeSeason(adBonus = true)`), que lo aplica con funciones puras de `GameEngine`.
 
 ---
 
@@ -395,6 +412,28 @@ cambian algo visible.
 - En el HUD, si la fila de cifras no cabe (pantalla estrecha, letra grande o nevada), se recorta con
   «…» la de esquiadores, que también sale en la barra de debajo. Así el HUD nunca cambia de altura.
 
+**Anuncios** (detalles en [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado))
+
+- Solo hay anuncios recompensados, y siempre los pide el jugador. Salen en tres sitios: el Turbo del
+  HUD, «Doblar (ver anuncio)» en «Mientras no estabas…» y +25 % de Cristales al cerrar la temporada
+  (también al estrenar la Gran Estación). No hay intersticiales, banners ni anuncios que salgan solos.
+- Aparecen al abrir la Zona media por primera vez. Antes no hay botones ni se pide el
+  consentimiento.
+- Un botón de anuncio solo se ve si hay un anuncio cargado. Si el anuncio falla o se cierra antes de
+  tiempo, no pasa nada: no hay premio y el diálogo sigue abierto. Con el premio, el diálogo se cierra.
+- El Turbo da ×2 de ingresos y toques durante 1 h por anuncio, hasta 4 h. Otro anuncio solo cabe con
+  3 h o menos, para no perder parte del premio. En el HUD, el botón Turbo enseña «×2» o la cuenta
+  atrás (h:mm), y el €/s ya incluye el ×2.
+- El Turbo se guarda como los segundos que quedan. Jugando lo gasta el tick y, con la app cerrada,
+  el tiempo fuera: lo ganado offline va a ×2 hasta que se acaba y después al ritmo normal. Con el
+  reloj hacia atrás no se gasta nada, igual que el offline no cobra nada. Se conserva al cerrar la
+  temporada y al mudarse.
+- «Doblar» vale una vez por aviso. Si vuelves a salir con el aviso abierto, lo nuevo se suma pero ya
+  no se puede doblar.
+- El +25 % se aplica a la fórmula de los Cristales antes de redondear hacia abajo.
+- Con el Turbo siempre activo, el bot llega a todo un 46 % antes (8 h 41 min frente a 16 h 6 min).
+  Sin anuncios cumple todos los hitos, así que el Turbo no hace falta para ninguno.
+
 **Técnica**
 
 - El Kotlin integrado de AGP 9 sustituye al plugin `kotlin-android`.
@@ -418,7 +457,9 @@ Se hace por partes, cada una en su commit:
 - [x] **Logros**: 30 logros con +1 % de ingresos cada uno, aviso al conseguirlos y lista en Progreso
   con los más cercanos primero.
 - [x] **Nevadas**: cada 8–15 min de juego cruza una nube; tocarla da 1 min de ingresos ×3.
-- [ ] **Anuncios recompensados**, siempre opcionales.
+- [ ] **Anuncios recompensados**, siempre opcionales. Ya están el motor, la interfaz y los tests con
+  un `AdService` falso; la app aún usa `NoAds` (sin botones de anuncio) hasta conectar AdMob y el
+  consentimiento (UMP).
 
 Fuera de esta fase, la arquitectura admite sin rehacer nada:
 

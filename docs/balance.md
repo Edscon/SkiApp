@@ -29,8 +29,10 @@ satisfacción    = 1                si ocupación' ≤ 1
                   y nunca menos que el suelo de las mejoras (Cañones de nieve: 60 %)
 mult_permanente = 1 + 2 % × Cristales ganados en total + 1 % × logros   (gastarlos no lo baja)
 mult_nevada     = ×3 mientras nieva (1 min tras tocar la nube); ×1 si no
-ingresos (€/s)  = atendidos / 60 × (forfait + gasto × satisfacción) × mult_permanente × mult_nevada
-toque (€)       = forfait × mult_toque × mult_permanente × mult_nevada + parte_toque × ingresos/s
+mult_turbo      = ×2 mientras quede Turbo (1 h por anuncio visto, hasta 4 h); ×1 si no
+mult_ingresos   = mult_permanente × mult_nevada × mult_turbo        (todo pasa por Modifiers.of)
+ingresos (€/s)  = atendidos / 60 × (forfait + gasto × satisfacción) × mult_ingresos
+toque (€)       = forfait × mult_toque × mult_ingresos + parte_toque × ingresos/s
                                                                        (parte_toque = 1 % + mejoras)
 cuello botella  = ninguno si ocupación ≤ 1; si no, el menor de remontes / pistas
 ```
@@ -60,13 +62,25 @@ snowpark, solo está en la Gran Estación.
 negativos (cambios de hora) cuentan como 0. El aviso «Mientras no estabas…» solo sale si la ausencia
 pasa de 60 s y se ganó algo. Si hay dos ausencias seguidas sin cerrar el aviso, se suman.
 
+Fuera de la app no nieva, pero el Turbo sí corre, así que la ausencia se parte donde se acaba:
+
+```
+contado = mín(ausencia, tope)
+con_turbo = mín(Turbo que quedaba, contado)
+ganado = ingresos/s con Turbo × con_turbo + ingresos/s sin Turbo × (contado − con_turbo)
+Turbo al volver = máx(0, Turbo que quedaba − ausencia)     ← la ausencia entera, aunque pase del tope
+```
+
+«Doblar (ver anuncio)» suma otra vez `ganado`, una sola vez por aviso.
+
 **Temporadas y Cristales.** Con la última zona abierta se puede cerrar la temporada. La estación
 vuelve a empezar y se cobran:
 
 ```
-Cristales = ⌊ 7 × (ganado en la temporada / base)^(1/8) × mult_prensa ⌋
+Cristales = ⌊ 7 × (ganado en la temporada / base)^(1/8) × mult_prensa × mult_anuncio ⌋
             (base = 1 B € en la primera estación y 1 T € en la Gran Estación;
-             mult_prensa = ×1,1 con la ventaja Prensa especializada)
+             mult_prensa = ×1,1 con la ventaja Prensa especializada;
+             mult_anuncio = ×1,25 si se cierra viendo un anuncio)
 ```
 
 En la primera estación:
@@ -333,6 +347,23 @@ abierta. Fuera de la app no nieva (el progreso offline va sin el ×3) y la nube 
 que cambiar la hora del móvil no hace nada. Si la nube se escapa, la siguiente se sortea igual que
 si se hubiera tocado.
 
+### Anuncios recompensados
+
+Siempre opcionales y solo si hay un anuncio cargado. Salen desde la primera vez que se abre la Zona
+media (`Unlocks.ADS`); antes no se pide ni el consentimiento.
+
+| Constante | Valor |
+|---|---|
+| Turbo por anuncio (`TURBO_SECONDS`) | 1 h |
+| Tope del Turbo (`TURBO_MAX_SECONDS`) | 4 h: se puede ver otro anuncio cuando quedan 3 h o menos |
+| Ingresos y toques con Turbo (`TURBO_MULT`) | ×2 (×6 si además nieva) |
+| «Doblar» lo ganado fuera | ×2, una vez por aviso |
+| Cristales al cerrar viendo un anuncio (`AD_CRYSTAL_MULT`) | ×1,25 sobre la fórmula, redondeado hacia abajo |
+
+El Turbo se guarda como los segundos que quedan (`Progress.turboSeconds`). Jugando lo gasta el
+tick; con la app cerrada, la ausencia (ver §1). Sigue al cerrar la temporada y al estrenar la Gran
+Estación.
+
 ### Otras constantes
 
 | Constante | Valor |
@@ -360,6 +391,7 @@ Lo desvelado se guarda en la partida y ya no desaparece.
 | Cada servicio | su zona está abierta, tienes al menos 1 del anterior y has ganado el 35 % de su coste |
 | Pestaña Mejoras | alguna mejora cumple sus requisitos |
 | Tarjeta de la zona siguiente (en Remontes) | has ganado el 25 % de su coste (el cartel del mapa se ve siempre) |
+| Anuncios (Turbo, «Doblar», +25 % de Cristales) | abres la Zona media por primera vez o ya has cerrado una temporada; los botones, solo con un anuncio cargado |
 
 ---
 
@@ -470,6 +502,26 @@ La primera temporada en la Gran Estación solo depende de lo que se lleva al mud
 20 logros, +200 %, y las ventajas compradas), porque allí se empieza de cero. Por eso es la
 referencia para ajustar sus zonas (ver §6).
 
+### Con el Turbo siempre activo
+
+El tercer test (`con el Turbo siempre activo la partida va al menos un 20 % mas rapida`) juega la
+misma partida, pero viendo un anuncio de Turbo cada vez que cabe otra hora: 4 seguidos al abrir la
+Zona media y después uno por hora. Tiene que llegar a todo al menos un 20 % antes. Que el Turbo no
+sea imprescindible para ningún hito lo demuestra el bot sin anuncios, que los cumple todos.
+
+| Hito | Sin anuncios | Turbo siempre activo |
+|---|---:|---:|
+| Zona media (sale el Turbo) | 23,5 min | 23,5 min |
+| Cumbre, primera temporada | 1 h 36 min | 61 min |
+| Cierre de la primera temporada | 2 h 27 min, 26 Cristales | 1 h 31 min, 28 Cristales |
+| Estreno de la Gran Estación | 5 h 49 min | 3 h 15 min |
+| Primera temporada allí, hasta los Picos | 2 h 6 min | 64 min |
+| Todo completo | 16 h 6 min | **8 h 41 min (−46 %)** |
+| Anuncios de Turbo vistos | — | 12 |
+
+Las dos partidas cierran el mismo número de temporadas (4 en la primera estación y 7 en la Gran
+Estación) y con parecidos Cristales cada una: el Turbo no cambia qué se hace, solo lo comprime.
+
 ---
 
 ## 5. Cómo ajustar
@@ -510,6 +562,7 @@ Qué tocar según lo que quieras cambiar:
 | Que los logros pesen más o menos | `ACHIEVEMENT_BONUS` (+1 % de ingresos por logro) |
 | Qué logros hay y su objetivo | `Balance.achievements`; cada tipo de objetivo (`Goal`) se mide en `Achievements.progress` |
 | Que las nevadas pesen más o menos | `SNOW_MULT` y `SNOW_SECONDS` (lo que dan), `CLOUD_MIN_SECONDS` y `CLOUD_MAX_SECONDS` (cada cuánto pasan) |
+| Que los anuncios den más o menos | `TURBO_MULT`, `TURBO_SECONDS` y `TURBO_MAX_SECONDS` (el test del perfil Turbo exige ≥ 20 % más rápido), `AD_CRYSTAL_MULT` |
 
 **Ahorro antes de cada zona.** El bot deja de comprar cuando abrir la zona siguiente se amortiza
 antes que cualquier otra cosa. A partir de ahí, el rato de ahorro es más o menos
@@ -639,3 +692,24 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   completo a las 19 h 22 min, con un rato más largo de 23,5 min. Es un 20 % más lento y todo sigue
   dentro de los rangos salvo el primer cierre, 6 min por encima de las 3 h. Tocar las nubes compensa,
   y perderlas no deja la partida atascada.
+- **Los anuncios salen al abrir la Zona media** (o en cualquier temporada después de cerrar la
+  primera): el bot llega a los 23,5 min. Hasta entonces no hay botones de anuncio ni se pide el
+  consentimiento, así que la primera vez que se abre la app solo se juega.
+- **El Turbo se guarda como los segundos que quedan, no como una hora de fin.** El enunciado sugería
+  `grantTurbo(state, nowMs)`. Con los segundos que quedan es más simple: el tick los gasta mientras se
+  juega, y el progreso offline resta la ausencia con el mismo reloj con el que ya cobra. Así aguanta
+  los cambios de hora igual que el offline: con el reloj hacia atrás no se gasta ni se cobra nada, y
+  adelantarlo gasta Turbo a cambio de, como mucho, el tope offline. Por eso `grantTurbo` no necesita
+  la hora.
+- **Otra hora solo si cabe entera.** Ver un anuncio con 3 h 30 min y quedarse en 4 h haría perder
+  media hora del premio. Con más de 3 h, el diálogo no ofrece el anuncio y dice cuándo se podrá.
+- **El Turbo se conserva al cerrar la temporada y al mudarse**: es tiempo que ya se ha ganado
+  viendo anuncios.
+- **Turbo y nevada se multiplican** (×6 con los dos). Los dos pasan por `Modifiers.of`, como los
+  Cristales y los logros.
+- **Lo que da el Turbo.** Se pedía ×2 y que el bot con Turbo fuera al menos un 20 % más rápido: va
+  un 46 % más rápido (8 h 41 min frente a 16 h 6 min). Se deja así, porque el bot sin anuncios
+  cumple todos los hitos y el Turbo no hace falta para ninguno.
+- **+25 % de Cristales**: se aplica a la fórmula antes de redondear hacia abajo, y se ofrece en el
+  diálogo de cerrar la temporada y en el de estrenar la Gran Estación. Como cerrar es una vez por
+  temporada, el premio también.

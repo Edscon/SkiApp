@@ -289,6 +289,26 @@
     <string name="hud_snow">×%1$s</string>
     <string name="hud_snow_cd">Nevada: ingresos ×%1$s</string>
 
+    <!-- Anuncios recompensados -->
+    <string name="turbo_offer">×%1$s</string>
+    <string name="turbo_offer_cd">Turbo: ingresos ×%1$s viendo un anuncio</string>
+    <string name="turbo_active_cd">Turbo activo: ingresos ×%1$s, quedan %2$s</string>
+    <string name="turbo_title">Turbo ×%1$s</string>
+    <string name="turbo_body">Ingresos ×%1$s durante %2$s por cada anuncio que veas. Se acumula hasta %3$s y sigue corriendo con la app cerrada.</string>
+    <string name="turbo_left">Quedan %1$s</string>
+    <string name="turbo_watch">Ver anuncio: +%1$s</string>
+    <string name="turbo_full">Podrás sumar otra hora cuando queden menos de %1$s.</string>
+    <string name="turbo_no_ad">Ahora no hay anuncios disponibles.</string>
+    <string name="not_now">Ahora no</string>
+    <string name="offline_double">Doblar (ver anuncio)</string>
+    <string name="offline_doubled">Doblado con el anuncio</string>
+    <plurals name="season_ad">
+        <item quantity="one">Ver anuncio: +%1$s Cristal</item>
+        <item quantity="many">Ver anuncio: +%1$s Cristales</item>
+        <item quantity="other">Ver anuncio: +%1$s Cristales</item>
+    </plurals>
+    <string name="settings_ad_privacy">Privacidad de anuncios</string>
+
     <!-- Logros -->
     <string name="achievements_title">Logros: %1$d de %2$d</string>
     <string name="achievements_desc">Cada logro da +%1$s de ingresos para siempre.</string>

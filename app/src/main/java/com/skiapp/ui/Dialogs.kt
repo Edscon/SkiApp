@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -45,9 +46,12 @@ import com.skiapp.engine.OfflineReport
 import com.skiapp.render.Palette
 import com.skiapp.ui.theme.Tabular
 
-/** «Mientras no estabas…»: lo ganado con la app cerrada, en grande. */
+/**
+ * «Mientras no estabas…»: lo ganado con la app cerrada, en grande. Con [onDouble] (hay anuncio
+ * cargado y aún no se ha doblado), el botón «Doblar (ver anuncio)».
+ */
 @Composable
-fun OfflineDialog(report: OfflineReport, onDismiss: () -> Unit) {
+fun OfflineDialog(report: OfflineReport, onDouble: (() -> Unit)?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color.White,
@@ -61,6 +65,14 @@ fun OfflineDialog(report: OfflineReport, onDismiss: () -> Unit) {
                     fontWeight = FontWeight.Bold,
                     color = Palette.AccentText,
                 )
+                if (report.doubled) {
+                    Text(
+                        stringResource(R.string.offline_doubled),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Palette.AccentText,
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 val skiers = report.skiers
                 Text(
@@ -81,6 +93,7 @@ fun OfflineDialog(report: OfflineReport, onDismiss: () -> Unit) {
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+                if (onDouble != null) WideAdButton(stringResource(R.string.offline_double), onDouble)
             }
         },
         confirmButton = {
@@ -95,9 +108,18 @@ fun OfflineDialog(report: OfflineReport, onDismiss: () -> Unit) {
     )
 }
 
-/** Ajustes: vibración, estadísticas, versión y reinicio (con confirmación). */
+/**
+ * Ajustes: vibración, estadísticas, versión y reinicio (con confirmación). Con [onPrivacy], la
+ * entrada «Privacidad de anuncios» para cambiar el consentimiento.
+ */
 @Composable
-fun SettingsDialog(state: GameState, onVibration: (Boolean) -> Unit, onReset: () -> Unit, onDismiss: () -> Unit) {
+fun SettingsDialog(
+    state: GameState,
+    onVibration: (Boolean) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+    onPrivacy: (() -> Unit)? = null,
+) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -137,6 +159,17 @@ fun SettingsDialog(state: GameState, onVibration: (Boolean) -> Unit, onReset: ()
                 InfoRow(stringResource(R.string.stats_time), Fmt.duration(state.lifetimeSeconds))
                 InfoRow(stringResource(R.string.stats_taps), Fmt.whole(state.lifetimeTaps.toDouble()))
                 InfoRow(stringResource(R.string.stats_seasons), state.progress.seasons.toString())
+                if (onPrivacy != null) {
+                    OutlinedButton(
+                        onClick = onPrivacy,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Blue),
+                        modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 48.dp),
+                    ) {
+                        Icon(Icons.Filled.PrivacyTip, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.settings_ad_privacy))
+                    }
+                }
                 OutlinedButton(
                     onClick = { confirmReset = true },
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Alert),

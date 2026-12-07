@@ -48,10 +48,12 @@ data class OfflineReport(
     val skiers: Double,
     val capped: Boolean,
     val capSeconds: Double,
+    /** Ya se ha doblado con un anuncio (solo se puede una vez). */
+    val doubled: Boolean = false,
 ) {
     operator fun plus(o: OfflineReport) = OfflineReport(
         elapsedSeconds + o.elapsedSeconds, earned + o.earned, skiers + o.skiers,
-        capped || o.capped, maxOf(capSeconds, o.capSeconds),
+        capped || o.capped, maxOf(capSeconds, o.capSeconds), doubled || o.doubled,
     )
 }
 
@@ -70,8 +72,8 @@ object GameEngine {
     // ------------------------------------------------------------------ Tiempo
 
     /**
-     * Avanza la simulación [dt] segundos: dinero, reputación, la nube y la nevada, lo que se desvela
-     * y los logros. [random] decide cuándo sale la próxima nube.
+     * Avanza la simulación [dt] segundos: dinero, reputación, la nube y la nevada, el Turbo, lo que
+     * se desvela y los logros. [random] decide cuándo sale la próxima nube.
      */
     fun tick(s: GameState, dt: Double, random: Random = Random.Default): GameState {
         val eco = Economy.of(s)
@@ -85,9 +87,11 @@ object GameEngine {
             playSeconds = s.playSeconds + dt,
             reputation = (s.reputation + (target - s.reputation) * k).coerceIn(0.0, Balance.REP_MAX),
             weather = weather(s, dt, random),
+            progress = if (s.progress.turbo) s.progress.copy(turboSeconds = max(0.0, s.progress.turboSeconds - dt)) else s.progress,
         )
-        // Si la nevada acaba de terminar, sus multiplicadores ya no valen.
-        val mods = if (next.weather.snowing == s.weather.snowing) eco.modifiers else Modifiers.of(next)
+        // Si la nevada o el Turbo acaban de terminar, sus multiplicadores ya no valen.
+        val same = next.weather.snowing == s.weather.snowing && next.progress.turbo == s.progress.turbo
+        val mods = if (same) eco.modifiers else Modifiers.of(next)
         val nextEco = Economy.of(next, mods)
         return Achievements.update(Unlocks.update(next, nextEco), nextEco)
     }
@@ -121,7 +125,8 @@ object GameEngine {
     /**
      * Progreso mientras la app estaba cerrada: se gana al ritmo del momento del cierre,
      * con tope de horas. Los tiempos negativos (cambios de hora) se ignoran. La nevada no cuenta
-     * (solo nieva jugando) y la nube y la nevada siguen donde estaban al volver.
+     * (solo nieva jugando) y la nube y la nevada siguen donde estaban al volver. El Turbo sí corre:
+     * la ausencia se cobra ×2 hasta que se acaba y al ritmo normal desde ahí.
      */
     fun applyOffline(s: GameState, nowMs: Long): OfflineResult {
         val last = s.lastSeenEpochMs
@@ -129,18 +134,42 @@ object GameEngine {
         if (elapsed <= 0.0) {
             return OfflineResult(s.copy(lastSeenEpochMs = nowMs), 0.0, 0.0, 0.0, 0.0, capped = false)
         }
-        val eco = Economy.of(if (s.weather.snowing) s.copy(weather = s.weather.copy(snowLeft = 0.0)) else s)
+        val calm = if (s.weather.snowing) s.copy(weather = s.weather.copy(snowLeft = 0.0)) else s
+        val eco = Economy.of(calm)
         val cap = eco.offlineCapHours * 3600.0
         val counted = min(elapsed, cap)
-        val earned = eco.incomePerSecond * counted
+        val p = s.progress
+        val turbo = min(p.turboSeconds, counted)
+        val plain = if (turbo > 0.0) Economy.of(calm.copy(progress = p.copy(turboSeconds = 0.0))) else eco
+        val earned = eco.incomePerSecond * turbo + plain.incomePerSecond * (counted - turbo)
         val skiers = eco.served / 60.0 * counted
         val next = s.copy(
             money = s.money + earned,
             totalEarned = s.totalEarned + earned,
             totalSkiers = s.totalSkiers + skiers,
             lastSeenEpochMs = nowMs,
+            progress = if (p.turbo) p.copy(turboSeconds = max(0.0, p.turboSeconds - elapsed)) else p,
         )
         return OfflineResult(next, elapsed, counted, earned, skiers, capped = elapsed > cap, capSeconds = cap)
+    }
+
+    // ------------------------------------------------------------------ Premios de anuncio
+
+    /** Se puede pedir otra hora de Turbo: los anuncios ya están y cabe entera bajo el tope de 4 h. */
+    fun canGrantTurbo(s: GameState): Boolean =
+        s.isRevealed(Unlocks.ADS) && s.progress.turboSeconds + Balance.TURBO_SECONDS <= Balance.TURBO_MAX_SECONDS + 1e-6
+
+    /** Premio del anuncio del Turbo: +1 h de ingresos ×2 (null si no cabe). */
+    fun grantTurbo(s: GameState): GameState? {
+        if (!canGrantTurbo(s)) return null
+        val p = s.progress
+        return s.copy(progress = p.copy(turboSeconds = min(p.turboSeconds + Balance.TURBO_SECONDS, Balance.TURBO_MAX_SECONDS)))
+    }
+
+    /** Premio de «Doblar» en «Mientras no estabas…»: otra vez lo ganado fuera. */
+    fun doubleOffline(s: GameState, earned: Double): GameState? {
+        if (!(earned > 0.0)) return null
+        return s.copy(money = s.money + earned, totalEarned = s.totalEarned + earned)
     }
 
     // ------------------------------------------------------------------ Taquilla
@@ -312,9 +341,11 @@ object GameEngine {
     fun crystalsFor(st: StationDef, earned: Double): Double =
         if (earned <= 0.0) 0.0 else Balance.CRYSTAL_K * (earned / st.crystalBase).pow(Balance.CRYSTAL_P)
 
-    /** Cristales que daría cerrar la temporada ahora mismo. */
-    fun seasonCrystals(s: GameState): Long =
-        floor(crystalsFor(s.station, s.totalEarned) * Modifiers.of(s).crystalMult).toLong()
+    /** Cristales que daría cerrar la temporada ahora mismo ([adBonus]: viendo un anuncio, +25 %). */
+    fun seasonCrystals(s: GameState, adBonus: Boolean = false): Long {
+        val ad = if (adBonus) Balance.AD_CRYSTAL_MULT else 1.0
+        return floor(crystalsFor(s.station, s.totalEarned) * Modifiers.of(s).crystalMult * ad).toLong()
+    }
 
     /** «Cerrar temporada» aparece al abrir la última zona de la estación. */
     fun canCloseSeason(s: GameState): Boolean = s.zone >= s.station.lastZone
@@ -329,13 +360,14 @@ object GameEngine {
     /**
      * Cierra la temporada: cobra sus Cristales y empieza otra desde cero (dinero, generadores,
      * remontes, pistas, servicios, mejoras y zonas). Se conservan los Cristales, las ventajas,
-     * los récords, las estadísticas, lo desvelado y los ajustes. Con [moveOn], la temporada nueva
-     * empieza en la estación siguiente, para siempre.
+     * los récords, las estadísticas, lo desvelado, el Turbo y los ajustes. Con [moveOn], la
+     * temporada nueva empieza en la estación siguiente, para siempre. Con [adBonus] (se ha visto el
+     * anuncio entero), +25 % de Cristales.
      */
-    fun closeSeason(s: GameState, nowMs: Long, moveOn: Boolean = false): GameState? {
+    fun closeSeason(s: GameState, nowMs: Long, moveOn: Boolean = false, adBonus: Boolean = false): GameState? {
         if (!canCloseSeason(s)) return null
         val next = if (moveOn) nextStation(s) ?: return null else null
-        val gained = seasonCrystals(s)
+        val gained = seasonCrystals(s, adBonus)
         val p = s.progress
         val progress = p.copy(
             station = next?.id ?: p.station,

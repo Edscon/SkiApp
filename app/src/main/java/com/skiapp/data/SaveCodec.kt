@@ -47,6 +47,11 @@ object SaveCodec {
         if (p.station !in 1..Stations.all.size) {
             state = state.copy(progress = state.progress.copy(station = p.station.coerceIn(1, Stations.all.size)))
         }
+        // Un Turbo imposible se ajusta al tope (o se pierde, si no es un número).
+        val turbo = state.progress.turboSeconds
+        if (turbo !in 0.0..Balance.TURBO_MAX_SECONDS) {
+            state = state.copy(progress = state.progress.copy(turboSeconds = if (turbo > 0.0) Balance.TURBO_MAX_SECONDS else 0.0))
+        }
         // Una nevada o una nube imposibles (×3 para siempre, o nunca más nubes) vuelven a la calma.
         val w = state.weather
         if (w.nextCloudIn !in 0.0..Balance.CLOUD_MAX_SECONDS || w.cloudLeft !in 0.0..Balance.CLOUD_SECONDS ||

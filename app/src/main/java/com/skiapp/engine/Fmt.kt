@@ -1,6 +1,7 @@
 package com.skiapp.engine
 
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
@@ -67,6 +68,12 @@ object Fmt {
 
     /** 1,5 (una cifra decimal, para la reputación). */
     fun oneDecimal(value: Double): String = fixed(value, 1)
+
+    /** Cuenta atrás compacta para el HUD (h:mm): "3:59", "0:07". El minuto se redondea hacia arriba. */
+    fun clock(seconds: Double): String {
+        val minutes = if (seconds > 0.0) ceil(seconds / 60.0).toLong() else 0L
+        return "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
+    }
 
     /** "2 h 13 min", "45 min", "30 s". */
     fun duration(seconds: Double): String {

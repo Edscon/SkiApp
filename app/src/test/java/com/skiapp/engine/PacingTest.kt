@@ -13,6 +13,15 @@ import org.junit.Test
  */
 class PacingTest {
 
+    private companion object {
+        /** La partida entera sin anuncios. Se juega una vez y la usan dos tests. */
+        val fullGame: PacingBot by lazy { playFullGame(PacingBot()) }
+
+        fun playFullGame(bot: PacingBot) = bot.apply {
+            run(maxSeconds = 30 * 3600.0, dt = 0.2, stopAtLastZone = false, closeSeasons = true) { it.finished }
+        }
+    }
+
     /**
      * Primera temporada:
      * - primera automatización (primer generador) antes de 1 min;
@@ -54,8 +63,7 @@ class PacingTest {
      */
     @Test
     fun `la partida entera llega a todo a su tiempo`() {
-        val bot = PacingBot()
-        bot.run(maxSeconds = 30 * 3600.0, dt = 0.2, stopAtLastZone = false, closeSeasons = true) { it.finished }
+        val bot = fullGame
         println(bot.seasonTable())
         println(bot.achievementTable())
         println("Pausa más larga sin compras: %.1f min (desde el min %.1f)".format(bot.longestWait / 60, bot.longestWaitFrom / 60))
@@ -84,5 +92,22 @@ class PacingTest {
         assertTrue("logros en la primera hora: $firstHour", firstHour >= 6)
         assertTrue("todo completo a las ${bot.time / 3600} h", bot.finished && bot.time in 15 * 3600.0..25 * 3600.0)
         assertTrue("pausa más larga sin compras: ${bot.longestWait / 60} min", bot.longestWait < 25 * 60.0)
+    }
+
+    /**
+     * Perfil «Turbo siempre activo»: el mismo bot, pero viendo un anuncio cada vez que cabe otra hora
+     * de Turbo. Llega a todo al menos un 20 % antes que sin anuncios. Que el Turbo no sea
+     * imprescindible lo comprueba el test anterior, que cumple todos los hitos sin anuncios.
+     */
+    @Test
+    fun `con el Turbo siempre activo la partida va al menos un 20 % mas rapida`() {
+        val plain = fullGame
+        val turbo = playFullGame(PacingBot(turbo = true))
+        println(turbo.seasonTable())
+        println("Con Turbo: todo completo a las %.2f h (sin anuncios, %.2f h), %d anuncios de Turbo".format(
+            turbo.time / 3600, plain.time / 3600, turbo.turboAds,
+        ))
+        assertTrue("con Turbo no llega a todo", turbo.finished)
+        assertTrue("con Turbo: ${turbo.time / 3600} h frente a ${plain.time / 3600} h", turbo.time <= 0.8 * plain.time)
     }
 }

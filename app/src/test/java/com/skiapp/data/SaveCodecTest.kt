@@ -62,7 +62,7 @@ class SaveCodecTest {
         val s = GameEngine.newGame(5L).copy(
             progress = Progress(station = 1, seasons = 3, crystals = 12, crystalsEarned = 75, perks = setOf("capital", "plantilla"),
                 records = mapOf("1:2" to 600.0, "1:3" to 2400.0), achievements = setOf("taquillero", "cumbre"),
-                achievementsSeen = 1, pastEarned = 1e14, pastTaps = 9_000),
+                achievementsSeen = 1, pastEarned = 1e14, pastTaps = 9_000, turboSeconds = 5_400.5),
             weather = Weather(nextCloudIn = 321.5, cloudLeft = 0.0, snowLeft = 42.0),
         )
         assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
@@ -108,5 +108,15 @@ class SaveCodecTest {
         assertEquals(Weather(), SaveCodec.decode("""{"weather":{"cloudLeft":-5}}""")!!.weather)
         val fine = Weather(nextCloudIn = 0.0, cloudLeft = 12.0, snowLeft = 30.0)
         assertEquals(fine, SaveCodec.decode(SaveCodec.encode(GameEngine.newGame().copy(weather = fine)))!!.weather)
+    }
+
+    @Test
+    fun `un Turbo imposible se recorta al tope o se quita`() {
+        fun turbo(value: String) = SaveCodec.decode("""{"progress":{"turboSeconds":$value}}""")!!.progress.turboSeconds
+        assertEquals(0.0, turbo("NaN"), 0.0)
+        assertEquals(0.0, turbo("-5"), 0.0)
+        assertEquals(Balance.TURBO_MAX_SECONDS, turbo("1e9"), 0.0)
+        assertEquals(Balance.TURBO_MAX_SECONDS, turbo("Infinity"), 0.0)
+        assertEquals(2_000.0, turbo("2000.0"), 0.0)
     }
 }

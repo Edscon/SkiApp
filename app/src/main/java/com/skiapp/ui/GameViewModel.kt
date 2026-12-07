@@ -153,12 +153,12 @@ class GameViewModel(
         return true
     }
 
-    override fun closeSeason(): Boolean = close(moveOn = false)
+    override fun closeSeason(adBonus: Boolean): Boolean = close(moveOn = false, adBonus)
 
-    override fun moveToNextStation(): Boolean = close(moveOn = true)
+    override fun moveToNextStation(adBonus: Boolean): Boolean = close(moveOn = true, adBonus)
 
-    private fun close(moveOn: Boolean): Boolean {
-        val next = GameEngine.closeSeason(_state.value, wallClock(), moveOn) ?: return false
+    private fun close(moveOn: Boolean, adBonus: Boolean): Boolean {
+        val next = GameEngine.closeSeason(_state.value, wallClock(), moveOn, adBonus) ?: return false
         publish(Unlocks.update(next, Economy.of(next)))
         // La montaña vuelve a empezar: simulación y cámara desde cero.
         _generation.value++
@@ -177,6 +177,16 @@ class GameViewModel(
     override fun catchCloud(): Boolean {
         if (!act { GameEngine.catchCloud(it) }) return false
         push(Notice.SnowStarted)
+        return true
+    }
+
+    override fun grantTurbo(): Boolean = act { GameEngine.grantTurbo(it) }
+
+    override fun doubleOffline(): Boolean {
+        val report = _offline.value ?: return false
+        if (report.doubled) return false
+        if (!act { GameEngine.doubleOffline(it, report.earned) }) return false
+        _offline.value = report.copy(earned = report.earned * 2, doubled = true)
         return true
     }
 

@@ -16,7 +16,7 @@ import kotlin.math.pow
 
 /**
  * Multiplicadores acumulados: los de las mejoras de la temporada, los permanentes (Cristales,
- * logros y ventajas) y los de un rato (nevada). Es el único sitio que los suma.
+ * logros y ventajas) y los de un rato (nevada y Turbo). Es el único sitio que los suma.
  */
 data class Modifiers(
     val clickMult: Double = 1.0,
@@ -40,23 +40,28 @@ data class Modifiers(
     val snowMult: Double = 1.0,
     /** Las nubes pasan este múltiplo de veces más a menudo (ventaja «Meteorólogo»). */
     val cloudFrequency: Double = 1.0,
+    /** Turbo de anuncio: ×2 ingresos mientras dure. */
+    val turboMult: Double = 1.0,
 ) {
     fun generator(id: String): Double = generatorMult[id] ?: 1.0
     fun service(id: String): Double = serviceMult[id] ?: 1.0
 
     /** Todo lo que multiplica los ingresos (y el valor de cada toque). */
-    val incomeMult: Double get() = permanentBonus * snowMult
+    val incomeMult: Double get() = permanentBonus * snowMult * turboMult
 
     companion object {
         fun of(s: GameState): Modifiers {
             val p = s.progress
             val snowing = s.weather.snowing
-            if (s.upgrades.isEmpty() && p.crystalsEarned == 0L && p.perks.isEmpty() && p.achievements.isEmpty() && !snowing) {
+            if (s.upgrades.isEmpty() && p.crystalsEarned == 0L && p.perks.isEmpty() && p.achievements.isEmpty() &&
+                !snowing && !p.turbo
+            ) {
                 return NONE
             }
             var m = Modifiers(
                 permanentBonus = 1.0 + p.incomeBonus,
                 snowMult = if (snowing) Balance.SNOW_MULT else 1.0,
+                turboMult = if (p.turbo) Balance.TURBO_MULT else 1.0,
             )
             for (u in s.station.upgrades) {
                 if (u.id !in s.upgrades) continue

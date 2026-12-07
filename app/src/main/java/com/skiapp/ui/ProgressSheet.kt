@@ -82,7 +82,15 @@ fun progressHasNews(s: GameState): Boolean {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProgressSheet(state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit, onDismiss: () -> Unit) {
+fun ProgressSheet(
+    state: GameState,
+    eco: Economy,
+    actions: GameActions,
+    onBought: () -> Unit,
+    onDismiss: () -> Unit,
+    adReady: Boolean = false,
+    watch: (onReward: () -> Unit) -> Unit = {},
+) {
     // Mientras la hoja está abierta, los logros (también los que lleguen) ya están vistos.
     LaunchedEffect(state.progress.achievements.size) { actions.markAchievementsSeen() }
     var confirmClose by rememberSaveable { mutableStateOf(false) }
@@ -116,9 +124,18 @@ fun ProgressSheet(state: GameState, eco: Economy, actions: GameActions, onBought
     if (confirmMove) {
         MoveDialog(
             crystals = GameEngine.seasonCrystals(state),
+            adCrystals = if (adReady) GameEngine.seasonCrystals(state, adBonus = true) else null,
             onConfirm = {
                 confirmMove = false
                 if (actions.moveToNextStation()) onBought()
+            },
+            onAd = {
+                watch {
+                    if (actions.moveToNextStation(adBonus = true)) {
+                        confirmMove = false
+                        onBought()
+                    }
+                }
             },
             onDismiss = { confirmMove = false },
         )
@@ -126,9 +143,18 @@ fun ProgressSheet(state: GameState, eco: Economy, actions: GameActions, onBought
     if (confirmClose) {
         CloseSeasonDialog(
             crystals = GameEngine.seasonCrystals(state),
+            adCrystals = if (adReady) GameEngine.seasonCrystals(state, adBonus = true) else null,
             onConfirm = {
                 confirmClose = false
                 if (actions.closeSeason()) onBought()
+            },
+            onAd = {
+                watch {
+                    if (actions.closeSeason(adBonus = true)) {
+                        confirmClose = false
+                        onBought()
+                    }
+                }
             },
             onDismiss = { confirmClose = false },
         )
@@ -447,14 +473,15 @@ private fun Records(p: Progress) {
     Spacer(Modifier.height(4.dp))
 }
 
+/** Confirmación del cierre. Con [adCrystals] (hay anuncio cargado), cerrar viéndolo da +25 %. */
 @Composable
-private fun CloseSeasonDialog(crystals: Long, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun CloseSeasonDialog(crystals: Long, adCrystals: Long?, onConfirm: () -> Unit, onAd: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color.White,
         icon = { Icon(SkiIcons.Crystal, contentDescription = null, tint = Color.Unspecified) },
         title = { Text(stringResource(R.string.season_close_title), color = Palette.Ink) },
-        text = { Text(stringResource(R.string.season_close_body), color = Palette.Ink) },
+        text = { DialogBodyWithAd(stringResource(R.string.season_close_body), adCrystals, onAd) },
         confirmButton = {
             Button(
                 onClick = onConfirm,
@@ -476,13 +503,13 @@ private fun CloseSeasonDialog(crystals: Long, onConfirm: () -> Unit, onDismiss: 
 }
 
 @Composable
-private fun MoveDialog(crystals: Long, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun MoveDialog(crystals: Long, adCrystals: Long?, onConfirm: () -> Unit, onAd: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Color.White,
         icon = { Icon(Icons.Filled.Landscape, contentDescription = null, tint = Palette.Blue) },
         title = { Text(stringResource(R.string.great_open_title), color = Palette.Ink) },
-        text = { Text(stringResource(R.string.great_open_body), color = Palette.Ink) },
+        text = { DialogBodyWithAd(stringResource(R.string.great_open_body), adCrystals, onAd) },
         confirmButton = {
             Button(
                 onClick = onConfirm,
@@ -501,6 +528,20 @@ private fun MoveDialog(crystals: Long, onConfirm: () -> Unit, onDismiss: () -> U
             }
         },
     )
+}
+
+/** Texto de un diálogo de cierre y, si hay anuncio cargado, el botón «Ver anuncio: +N Cristales». */
+@Composable
+private fun DialogBodyWithAd(body: String, adCrystals: Long?, onAd: () -> Unit) {
+    Column {
+        Text(body, color = Palette.Ink)
+        if (adCrystals != null) {
+            WideAdButton(
+                pluralStringResource(R.plurals.season_ad, adCrystals.toQuantity(), Fmt.whole(adCrystals.toDouble())),
+                onAd,
+            )
+        }
+    }
 }
 
 /** Cantidad para elegir el plural (los plurales de Android van con Int). */

@@ -16,16 +16,25 @@ interface GameActions {
     fun buyUpgrade(id: String): Boolean
     fun unlockZone(): Boolean
 
-    /** Cierra la temporada a cambio de Cristales (solo con la última zona abierta). */
-    fun closeSeason(): Boolean
+    /**
+     * Cierra la temporada a cambio de Cristales (solo con la última zona abierta). [adBonus]: se ha
+     * visto el anuncio entero, +25 % de Cristales.
+     */
+    fun closeSeason(adBonus: Boolean = false): Boolean
     /** Cierra la temporada y estrena la estación siguiente, para siempre (con Cristales suficientes). */
-    fun moveToNextStation(): Boolean
+    fun moveToNextStation(adBonus: Boolean = false): Boolean
     /** Compra una ventaja de la tienda con Cristales. */
     fun buyPerk(id: String): Boolean
     /** Se ha abierto Progreso: los logros conseguidos ya no son novedad. */
     fun markAchievementsSeen()
     /** Toque en la nube: empieza una nevada (×3 ingresos durante 1 min). */
     fun catchCloud(): Boolean
+
+    // Premios de anuncio: la pantalla solo los pide cuando el SDK confirma la recompensa.
+    /** +1 h de Turbo (×2 ingresos), hasta 4 h. */
+    fun grantTurbo(): Boolean
+    /** Dobla lo ganado fuera del aviso «Mientras no estabas…» (una sola vez). */
+    fun doubleOffline(): Boolean
 
     /** Ajuste: vibrar al tocar y al comprar. */
     fun setVibration(enabled: Boolean)

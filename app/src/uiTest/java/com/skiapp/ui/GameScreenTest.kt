@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -16,11 +17,15 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.skiapp.R
+import com.skiapp.ads.AdService
+import com.skiapp.ads.FakeAdService
+import com.skiapp.ads.NoAds
 import com.skiapp.data.Balance
 import com.skiapp.data.Stations
 import com.skiapp.engine.Achievements
@@ -88,20 +93,27 @@ class GameScreenTest {
         override fun buySlope(id: String, mode: BuyMode) = apply(GameEngine.buySlope(state, id, mode))
         override fun buyUpgrade(id: String) = apply(GameEngine.buyUpgrade(state, id))
         override fun unlockZone() = apply(GameEngine.unlockZone(state))
-        override fun closeSeason(): Boolean {
-            val next = GameEngine.closeSeason(state, 0L) ?: return false
+        override fun closeSeason(adBonus: Boolean): Boolean {
+            val next = GameEngine.closeSeason(state, 0L, adBonus = adBonus) ?: return false
             state = revealedFresh(next)
             return true
         }
 
-        override fun moveToNextStation(): Boolean {
-            val next = GameEngine.closeSeason(state, 0L, moveOn = true) ?: return false
+        override fun moveToNextStation(adBonus: Boolean): Boolean {
+            val next = GameEngine.closeSeason(state, 0L, moveOn = true, adBonus = adBonus) ?: return false
             state = revealedFresh(next)
             return true
         }
 
         override fun buyPerk(id: String) = apply(GameEngine.buyPerk(state, id))
         override fun catchCloud() = apply(GameEngine.catchCloud(state))
+        override fun grantTurbo() = apply(GameEngine.grantTurbo(state))
+        override fun doubleOffline(): Boolean {
+            val report = offline ?: return false
+            if (report.doubled || !apply(GameEngine.doubleOffline(state, report.earned))) return false
+            offline = report.copy(earned = report.earned * 2, doubled = true)
+            return true
+        }
         override fun markAchievementsSeen() {
             state = state.copy(progress = state.progress.copy(achievementsSeen = state.progress.achievements.size))
         }
@@ -131,12 +143,18 @@ class GameScreenTest {
 
     private fun revealed(s: GameState) = revealedFresh(s)
 
-    private fun show(game: FakeGame, tab: ShopTab = ShopTab.FLOW, selection: Selection? = null, notice: Notice? = null) {
+    private fun show(
+        game: FakeGame,
+        tab: ShopTab = ShopTab.FLOW,
+        selection: Selection? = null,
+        notice: Notice? = null,
+        ads: AdService = NoAds,
+    ) {
         compose.setContent {
             SkiTheme {
                 GameScreen(
                     game.state, Economy.of(game.state), game,
-                    initialTab = tab, initialSelection = selection, offline = game.offline, notice = notice,
+                    initialTab = tab, initialSelection = selection, offline = game.offline, notice = notice, ads = ads,
                 )
             }
         }
@@ -214,6 +232,18 @@ class GameScreenTest {
     /** Dos horas fuera con la estación de [zoneReady] funcionando. */
     private fun offlineReport(): OfflineReport =
         GameEngine.applyOffline(zoneReady().copy(lastSeenEpochMs = 1_000L), 1_000L + 2 * 3600_000L).report()!!
+
+    /** La Zona media recién abierta: desde aquí hay anuncios. */
+    private fun zoneOpened() = revealed(GameEngine.unlockZone(zoneReady())!!)
+
+    private val turboMult = Fmt.compact(Balance.TURBO_MULT)
+
+    /** El botón Turbo del HUD cuando no está en marcha («×2»). */
+    private fun turboOffer() = compose.onNodeWithContentDescription(context.getString(R.string.turbo_offer_cd, turboMult))
+
+    private fun turboWatch() = compose.onNodeWithText(context.getString(R.string.turbo_watch, Fmt.duration(Balance.TURBO_SECONDS)))
+
+    private fun doubleButton() = compose.onNodeWithText(context.getString(R.string.offline_double))
 
     @OptIn(ExperimentalTestApi::class)
     @Test
@@ -601,5 +631,158 @@ class GameScreenTest {
         show(FakeGame(snowing), notice = Notice.SnowStarted)
         repeat(40) { compose.mainClock.advanceTimeByFrame() }
         compose.onRoot().captureRoboImage(File(dir, "pantalla_20_nevada.png").path)
+    }
+
+    // --- Anuncios recompensados, con el AdService falso ---
+
+    @Test
+    fun `los anuncios no salen hasta abrir la Zona media`() {
+        val ads = FakeAdService()
+        val game = FakeGame(zoneReady(), offlineReport())
+        show(game, ads = ads)
+        compose.onNodeWithText(context.getString(R.string.offline_title)).assertExists()
+        doubleButton().assertDoesNotExist()
+        turboOffer().assertDoesNotExist()
+        assertEquals("ni siquiera se pide el consentimiento", 0, ads.started)
+
+        game.dismissOffline()
+        assertTrue(game.unlockZone())
+        compose.waitForIdle()
+        turboOffer().assertExists().assertTouchHeightIsEqualTo(48.dp)
+        assertEquals(1, ads.started)
+    }
+
+    @Test
+    fun `los botones de anuncio solo salen con uno cargado`() {
+        val ads = FakeAdService(ready = false)
+        show(FakeGame(zoneOpened(), offlineReport()), ads = ads)
+        compose.onNodeWithText(context.getString(R.string.offline_title)).assertExists()
+        doubleButton().assertDoesNotExist()
+        turboOffer().assertDoesNotExist()
+        // Llega un anuncio: salen los dos botones.
+        ads.ready.value = true
+        doubleButton().assertExists()
+        turboOffer().assertExists()
+        // Sin conexión (o sin anuncio) se van, y el juego sigue igual.
+        ads.ready.value = false
+        doubleButton().assertDoesNotExist()
+        turboOffer().assertDoesNotExist()
+        assertEquals(0, ads.shown)
+    }
+
+    @Test
+    fun `el Turbo solo llega si el anuncio se ve entero`() {
+        val ads = FakeAdService(completes = false)
+        val game = FakeGame(zoneOpened())
+        show(game, ads = ads)
+        turboOffer().performClick()
+        turboWatch().performClick()
+        assertEquals(1, ads.shown)
+        assertEquals("cerrado antes de tiempo: nada", 0.0, game.state.progress.turboSeconds, 0.0)
+        turboWatch().assertExists()
+
+        ads.completes = true
+        turboWatch().performClick()
+        assertEquals(Balance.TURBO_SECONDS, game.state.progress.turboSeconds, 0.0)
+        // El diálogo se cierra y el HUD enseña la cuenta atrás.
+        turboWatch().assertDoesNotExist()
+        compose.onNodeWithContentDescription(
+            context.getString(R.string.turbo_active_cd, turboMult, Fmt.duration(Balance.TURBO_SECONDS)),
+        ).assertExists()
+    }
+
+    @Test
+    fun `con 4 h de Turbo el dialogo no ofrece otro anuncio`() {
+        val full = zoneOpened().let { it.copy(progress = it.progress.copy(turboSeconds = Balance.TURBO_MAX_SECONDS)) }
+        show(FakeGame(full), ads = FakeAdService())
+        compose.onNodeWithContentDescription(
+            context.getString(R.string.turbo_active_cd, turboMult, Fmt.duration(Balance.TURBO_MAX_SECONDS)),
+        ).performClick()
+        turboWatch().assertDoesNotExist()
+        val wait = Fmt.duration(Balance.TURBO_MAX_SECONDS - Balance.TURBO_SECONDS)
+        compose.onNodeWithText(context.getString(R.string.turbo_full, wait)).assertExists()
+    }
+
+    @Test
+    fun `doblar lo ganado fuera suma una vez y solo con el anuncio entero`() {
+        val ads = FakeAdService(completes = false)
+        val report = offlineReport()
+        val game = FakeGame(zoneOpened(), report)
+        val money = game.state.money
+        show(game, ads = ads)
+        doubleButton().performClick()
+        assertEquals(money, game.state.money, 0.0)
+        assertFalse(game.offline!!.doubled)
+
+        ads.completes = true
+        doubleButton().performClick()
+        assertEquals(money + report.earned, game.state.money, 1e-6)
+        assertTrue(game.offline!!.doubled)
+        doubleButton().assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.offline_doubled)).assertExists()
+        assertEquals(2, ads.shown)
+    }
+
+    @Test
+    fun `cerrar la temporada viendo el anuncio da un 25 % mas de Cristales`() {
+        val ads = FakeAdService(ready = false)
+        val game = FakeGame(summit())
+        val withAd = GameEngine.seasonCrystals(game.state, adBonus = true)
+        val adText = context.resources.getQuantityString(R.plurals.season_ad, withAd.toInt(), Fmt.whole(withAd.toDouble()))
+        show(game, ads = ads)
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        compose.onNodeWithText(context.getString(R.string.season_close)).performScrollTo().performClick()
+        compose.onNodeWithText(adText).assertDoesNotExist()
+
+        ads.ready.value = true
+        compose.onNodeWithText(adText).performClick()
+        compose.waitForIdle()
+        assertEquals(2, game.state.progress.seasons)
+        assertEquals(25 + withAd, game.state.progress.crystalsEarned)
+    }
+
+    @Test
+    fun `privacidad de anuncios sale en Ajustes solo si hace falta`() {
+        val ads = FakeAdService(privacy = false)
+        show(FakeGame(zoneOpened()), ads = ads)
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        val entry = compose.onNodeWithText(context.getString(R.string.settings_ad_privacy))
+        entry.assertDoesNotExist()
+        ads.privacyOptions.value = true
+        entry.performClick()
+        assertEquals(1, ads.privacyShown)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun capturaTurbo() {
+        compose.mainClock.autoAdvance = false
+        val left = 2.5 * 3600.0
+        val game = FakeGame(zoneOpened().let { it.copy(progress = it.progress.copy(turboSeconds = left)) })
+        show(game, ads = FakeAdService())
+        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().captureRoboImage(File(dir, "pantalla_21_turbo_hud.png").path)
+        compose.onNodeWithContentDescription(context.getString(R.string.turbo_active_cd, turboMult, Fmt.duration(left))).performClick()
+        repeat(30) { compose.mainClock.advanceTimeByFrame() }
+        captureScreenRoboImage(File(dir, "pantalla_22_turbo.png").path)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun capturaOfflineDoblar() {
+        compose.mainClock.autoAdvance = false
+        show(FakeGame(zoneOpened(), offlineReport()), ads = FakeAdService())
+        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        captureScreenRoboImage(File(dir, "pantalla_23_offline_doblar.png").path)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun capturaCierreConAnuncio() {
+        show(FakeGame(summit()), ads = FakeAdService())
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        compose.onNodeWithText(context.getString(R.string.season_close)).performScrollTo().performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage(File(dir, "pantalla_24_cierre_anuncio.png").path)
     }
 }

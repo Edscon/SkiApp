@@ -13,8 +13,11 @@ import kotlin.random.Random
  * Con `closeSeasons`, además juega varias temporadas: cierra cada una cuando sus Cristales por hora
  * dejan de subir, gasta los Cristales en la tienda (siempre la ventaja más barata que pueda pagar) y
  * estrena la estación siguiente en cuanto puede.
+ *
+ * Con [turbo] es el perfil «Turbo siempre activo»: en cuanto salen los anuncios ve uno cada vez que
+ * cabe otra hora de Turbo, así que nunca se le acaba.
  */
-class PacingBot(private val tapsPerSecond: Double = 2.0) {
+class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Boolean = false) {
 
     var state: GameState = GameEngine.newGame()
         private set
@@ -43,6 +46,9 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
     val achievementAt = LinkedHashMap<String, Double>()
     /** Nevadas desatadas (nubes tocadas). */
     var snowfalls = 0
+        private set
+    /** Anuncios de Turbo vistos (solo con [turbo]). */
+    var turboAds = 0
         private set
     /** Las nubes salen al azar, pero con semilla fija: cada ejecución del test es igual. */
     private val random = Random(SEED)
@@ -105,6 +111,10 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
             }
             state = GameEngine.tick(state, dt, random)
             time += dt
+            if (turbo && GameEngine.canGrantTurbo(state)) {
+                state = GameEngine.grantTurbo(state) ?: state
+                turboAds++
+            }
             if (state.weather.cloud) {
                 state = GameEngine.catchCloud(state, random) ?: state
                 snowfalls++

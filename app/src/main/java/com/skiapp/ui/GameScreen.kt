@@ -2,6 +2,7 @@ package com.skiapp.ui
 
 import android.os.Build
 import android.view.HapticFeedbackConstants
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -59,6 +60,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skiapp.R
+import com.skiapp.ads.AdService
+import com.skiapp.ads.NoAds
 import com.skiapp.data.Balance
 import com.skiapp.data.StationDef
 import com.skiapp.engine.Bottleneck
@@ -67,6 +70,7 @@ import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
+import com.skiapp.engine.Unlocks
 import com.skiapp.render.Palette
 import com.skiapp.render.Selection
 import com.skiapp.render.SkierSim
@@ -75,7 +79,7 @@ import kotlinx.coroutines.delay
 
 /** Pantalla conectada al ViewModel. Hasta que se lee la partida guardada solo se ve el cielo. */
 @Composable
-fun GameRoute(vm: GameViewModel) {
+fun GameRoute(vm: GameViewModel, ads: AdService = NoAds) {
     val ready by vm.ready.collectAsStateWithLifecycle()
     if (!ready) {
         Box(Modifier.fillMaxSize().background(Palette.Sky))
@@ -89,7 +93,7 @@ fun GameRoute(vm: GameViewModel) {
     // Al reiniciar o cerrar la temporada, la pantalla se crea de nuevo: simulación, cámara y
     // pestañas desde cero.
     key(generation) {
-        GameScreen(state, eco, vm, offline = offline, notice = notices.firstOrNull())
+        GameScreen(state, eco, vm, offline = offline, notice = notices.firstOrNull(), ads = ads)
     }
 }
 
@@ -97,6 +101,10 @@ fun GameRoute(vm: GameViewModel) {
  * Pantalla del juego, sin estado propio del juego: arriba el HUD, en medio la montaña (con el
  * aviso de cuello de botella) y abajo el panel de compras plegable. Tocar un remonte, una pista,
  * un edificio o el cartel de la zona siguiente abre su ficha.
+ *
+ * Los anuncios, siempre recompensados y opcionales, salen en tres sitios: el Turbo del HUD,
+ * «Doblar» en «Mientras no estabas…» y +25 % de Cristales al cerrar la temporada. Sus botones solo
+ * se ven con un anuncio cargado en [ads].
  */
 @Composable
 fun GameScreen(
@@ -108,6 +116,7 @@ fun GameScreen(
     initialSelection: Selection? = null,
     offline: OfflineReport? = null,
     notice: Notice? = null,
+    ads: AdService = NoAds,
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -115,6 +124,7 @@ fun GameScreen(
     var selection by remember { mutableStateOf(initialSelection) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showProgress by rememberSaveable { mutableStateOf(false) }
+    var showTurbo by rememberSaveable { mutableStateOf(false) }
     val sim = remember { SkierSim(state.station) }
     val view = LocalView.current
     val onBought = {
@@ -124,11 +134,24 @@ fun GameScreen(
         }
     }
 
+    val activity = LocalActivity.current
+    val adReady by ads.ready.collectAsStateWithLifecycle()
+    val privacy by ads.privacyOptions.collectAsStateWithLifecycle()
+    // Primero, que juegue: los anuncios (y el consentimiento) no llegan hasta la primera Zona media.
+    val adsOn = state.isRevealed(Unlocks.ADS)
+    LaunchedEffect(adsOn, activity) { if (adsOn && activity != null) ads.start(activity) }
+    val canWatch = adsOn && adReady && activity != null
+    // El premio solo llega si el SDK confirma la recompensa (AdService.show).
+    val watch: (() -> Unit) -> Unit = { onReward -> if (activity != null) ads.show(activity, onReward) }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Sky)) {
         // La lista ocupa una altura fija: cambiar de pestaña no mueve la montaña.
         val contentHeight = (maxHeight * 0.38f).coerceIn(200.dp, 340.dp)
         Column(Modifier.fillMaxSize()) {
             Hud(state, eco, Modifier.statusBarsPadding()) {
+                if (adsOn && (adReady || state.progress.turbo)) {
+                    TurboButton(state.progress.turboSeconds, onClick = { showTurbo = true })
+                }
                 ProgressButton(news = progressHasNews(state), onClick = { showProgress = true })
                 IconButton(onClick = { showSettings = true }) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings), tint = Palette.Muted)
@@ -188,10 +211,27 @@ fun GameScreen(
     if (shown != null && shown != Selection.TicketOffice) {
         DetailSheet(shown, state, eco, sim, actions, onBought, onDismiss = { selection = null })
     }
+    if (showTurbo) {
+        TurboDialog(
+            state = state,
+            adReady = canWatch,
+            // Con el premio, el diálogo se cierra: la cuenta atrás del HUD ya lo enseña.
+            onWatch = {
+                watch {
+                    if (actions.grantTurbo()) {
+                        showTurbo = false
+                        onBought()
+                    }
+                }
+            },
+            onDismiss = { showTurbo = false },
+        )
+    }
     if (showSettings) {
         SettingsDialog(
             state = state,
             onVibration = actions::setVibration,
+            onPrivacy = if (adsOn && privacy && activity != null) ({ ads.showPrivacyOptions(activity) }) else null,
             onReset = {
                 showSettings = false
                 actions.resetGame()
@@ -200,9 +240,15 @@ fun GameScreen(
         )
     }
     if (showProgress) {
-        ProgressSheet(state, eco, actions, onBought, onDismiss = { showProgress = false })
+        ProgressSheet(state, eco, actions, onBought, onDismiss = { showProgress = false }, adReady = canWatch, watch = watch)
     }
-    if (offline != null) OfflineDialog(offline, onDismiss = actions::dismissOffline)
+    if (offline != null) {
+        OfflineDialog(
+            report = offline,
+            onDouble = if (canWatch && !offline.doubled) ({ watch { if (actions.doubleOffline()) onBought() } }) else null,
+            onDismiss = actions::dismissOffline,
+        )
+    }
 }
 
 /** Botón «Progreso» del HUD: el Cristal, con un punto naranja cuando hay algo que hacer. */

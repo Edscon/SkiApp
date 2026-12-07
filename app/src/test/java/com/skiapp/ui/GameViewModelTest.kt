@@ -265,4 +265,79 @@ class GameViewModelTest {
         assertFalse(vm.moveToNextStation())
         vm.onStop()
     }
+
+    @Test
+    fun `doblar lo ganado fuera solo vale una vez y con el aviso abierto`() = runTest(dispatcher) {
+        val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(generators = mapOf("taquillero" to 5))))
+        vm.onStart()
+        runCurrent()
+        try {
+            assertFalse("sin aviso no hay nada que doblar", vm.doubleOffline())
+            vm.onStop()
+            now += 2 * 3600_000L
+            vm.onStart()
+            runCurrent()
+            val report = vm.offline.value!!
+            val before = vm.state.value
+            assertTrue(vm.doubleOffline())
+            assertEquals(before.money + report.earned, vm.state.value.money, 1e-6)
+            assertEquals(before.totalEarned + report.earned, vm.state.value.totalEarned, 1e-6)
+            val doubled = vm.offline.value!!
+            assertTrue(doubled.doubled)
+            assertEquals(2 * report.earned, doubled.earned, 1e-6)
+            assertFalse("una segunda vez no suma nada", vm.doubleOffline())
+            assertEquals(before.money + report.earned, vm.state.value.money, 1e-6)
+            vm.dismissOffline()
+            assertFalse(vm.doubleOffline())
+        } finally {
+            vm.onStop()
+        }
+    }
+
+    @Test
+    fun `el Turbo se suma por anuncio hasta 4 h y dobla los ingresos`() = runTest(dispatcher) {
+        val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(zone = 2, generators = mapOf("taquillero" to 5))))
+        vm.onStart()
+        runCurrent()
+        try {
+            val plain = vm.economy.value.incomeMult
+            repeat(4) { assertTrue(vm.grantTurbo()) }
+            assertFalse("ya no cabe otra hora", vm.grantTurbo())
+            assertEquals(Balance.TURBO_MAX_SECONDS, vm.state.value.progress.turboSeconds, 0.0)
+            assertEquals(plain * Balance.TURBO_MULT, vm.economy.value.incomeMult, 1e-12)
+            play(60_000)
+            assertEquals(Balance.TURBO_MAX_SECONDS - 60.0, vm.state.value.progress.turboSeconds, 0.5)
+        } finally {
+            vm.onStop()
+        }
+    }
+
+    @Test
+    fun `sin la Zona media no hay Turbo`() = runTest(dispatcher) {
+        val vm = newVm(MemoryStore(GameEngine.newGame(now)))
+        vm.onStart()
+        runCurrent()
+        try {
+            assertFalse(vm.grantTurbo())
+            assertEquals(0.0, vm.state.value.progress.turboSeconds, 0.0)
+        } finally {
+            vm.onStop()
+        }
+    }
+
+    @Test
+    fun `cerrar la temporada con el anuncio da un 25 % mas de Cristales`() = runTest(dispatcher) {
+        val summit = GameEngine.newGame(now).copy(zone = 3, totalEarned = 4e13, playSeconds = 9_000.0, money = 1e9)
+        val vm = newVm(MemoryStore(summit))
+        vm.onStart()
+        runCurrent()
+        try {
+            val gained = GameEngine.seasonCrystals(summit, adBonus = true)
+            assertTrue(gained > GameEngine.seasonCrystals(summit))
+            assertTrue(vm.closeSeason(adBonus = true))
+            assertEquals(gained, vm.state.value.progress.crystals)
+        } finally {
+            vm.onStop()
+        }
+    }
 }

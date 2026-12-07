@@ -12,6 +12,9 @@ object Unlocks {
 
     const val ZONE_PREFIX = "zone:"
 
+    /** Anuncios recompensados (Turbo, «Doblar», +25 % de Cristales): desde la primera Zona media. */
+    const val ADS = "ads"
+
     fun generatorKey(id: String) = "gen:$id"
     fun serviceKey(id: String) = "svc:$id"
     fun zoneKey(zone: Int) = "$ZONE_PREFIX$zone"
@@ -48,6 +51,9 @@ object Unlocks {
         }
 
         if (st.upgrades.any { GameEngine.upgradeVisible(s, it) }) reveal(TAB_UPGRADES)
+
+        // Primero, que se enganche: los anuncios no aparecen hasta abrir la Zona media.
+        if (s.zone >= 2 || s.progress.seasons > 0) reveal(ADS)
 
         val next = GameEngine.nextZone(s)
         if (next != null && s.totalEarned >= next.unlockCost * 0.25) reveal(zoneKey(next.zone))

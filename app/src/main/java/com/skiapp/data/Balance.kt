@@ -239,6 +239,17 @@ object Balance {
     const val SNOW_SECONDS = 60.0
     const val SNOW_MULT = 3.0
 
+    // --- Anuncios recompensados (siempre opcionales) ---
+    /**
+     * Turbo: ingresos ×2 mientras dure. Cada anuncio suma 1 h, hasta 4 h, y sigue corriendo con la
+     * app cerrada. Los anuncios aparecen desde que se abre la Zona media por primera vez.
+     */
+    const val TURBO_MULT = 2.0
+    const val TURBO_SECONDS = 3600.0
+    const val TURBO_MAX_SECONDS = 4 * 3600.0
+    /** Cerrar la temporada viendo un anuncio da este múltiplo de Cristales (+25 %). */
+    const val AD_CRYSTAL_MULT = 1.25
+
     // --- Logros ---
     /** Cada logro conseguido da este bonus de ingresos para siempre (+1 %). */
     const val ACHIEVEMENT_BONUS = 0.01

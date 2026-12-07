@@ -105,6 +105,11 @@ data class Progress(
     val achievements: Set<String> = emptySet(),
     /** Cuántos logros había la última vez que se abrió Progreso (el punto del HUD avisa de los nuevos). */
     val achievementsSeen: Int = 0,
+    /**
+     * Segundos de Turbo que quedan (×2 ingresos). Bajan jugando y con la app cerrada, y siguen al
+     * cerrar la temporada.
+     */
+    val turboSeconds: Double = 0.0,
     // Totales de las temporadas ya cerradas (las estadísticas les suman la temporada actual).
     val pastEarned: Double = 0.0,
     val pastSkiers: Double = 0.0,
@@ -112,6 +117,8 @@ data class Progress(
     val pastSeconds: Double = 0.0,
 ) {
     fun hasPerk(id: String): Boolean = id in perks
+
+    val turbo: Boolean get() = turboSeconds > 0.0
 
     /** Bonus de ingresos permanente: +2 % por Cristal ganado y +1 % por logro (0,5 = +50 %). */
     val incomeBonus: Double
