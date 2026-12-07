@@ -115,6 +115,25 @@ object Layout {
         if (hides(visual)) plazaTop - stationH(visual) / 2f * wpd else plazaTop
 
     /**
+     * Torres de un remonte: una cada [TOWER_EVERY_DP] como mucho, a [TOWER_MARGIN_DP] de cada punta
+     * del cable: así quedan fuera de la estación más grande con el cable a cualquier inclinación.
+     */
+    const val TOWER_EVERY_DP = 42f
+    const val TOWER_MARGIN_DP = 24f
+
+    /** Cuántas torres tiene un cable de [lenDp] dp (ninguna si es muy corto). */
+    fun towerCount(lenDp: Float): Int {
+        val span = lenDp - 2f * TOWER_MARGIN_DP
+        return if (span <= 0f) 0 else (span / TOWER_EVERY_DP).toInt() + 1
+    }
+
+    /** A cuántos dp del arranque del cable va la torre [k] de las [n] de un cable de [lenDp] dp. */
+    fun towerAtDp(k: Int, n: Int, lenDp: Float): Float {
+        val f = if (n == 1) 0.5f else k / (n - 1f)
+        return TOWER_MARGIN_DP + (lenDp - 2f * TOWER_MARGIN_DP) * f
+    }
+
+    /**
      * Cuánto se ve un punto en (x, y) junto a un rectángulo que tapa (izquierda, arriba, derecha y
      * abajo en [r] desde [o]): 0 a 1 dp dentro, 1 a 2 dp fuera. Un rectángulo vacío no tapa.
      */

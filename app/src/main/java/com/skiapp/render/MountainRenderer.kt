@@ -85,6 +85,7 @@ class MountainRenderer(private val density: Float) {
     private val path = Path()
     private val mountainPath = Path()
     private val glyph = Path()
+    private val shape = Path()
     private val dashed = PathEffect.dashPathEffect(floatArrayOf(dp(5f), dp(4f)))
     private val dashedFine = PathEffect.dashPathEffect(floatArrayOf(dp(2.5f), dp(3.5f)))
     private val white = ColorFilter.tint(Color.White)
@@ -247,12 +248,13 @@ class MountainRenderer(private val density: Float) {
             when {
                 Layout.hides(visual) -> {
                     Layout.baseStationRect(geo.bx, visual, map.plazaTop, wpd, rect)
-                    stationBox(cam, door = true)
+                    stationBuilding(cam, visual, door = true, cableY = cam.sy(Layout.cableBottomY(visual, map.plazaTop, wpd)))
                 }
                 visual == SkierSim.VISUAL_TBAR -> {
                     Layout.tbarBaseHut(geo.bx, sim.hutSide[i], map.plazaTop, wpd, rect)
                     hut(cam)
                 }
+                else -> conveyorEntrance(cam.sx(geo.bx), plazaTop)
             }
         }
         for ((n, node) in geos.nodes.withIndex()) {
@@ -261,7 +263,7 @@ class MountainRenderer(private val density: Float) {
                 visual < 0 -> continue
                 Layout.hides(visual) -> {
                     Layout.nodeStationRect(node.x, node.y, visual, wpd, rect)
-                    stationBox(cam, door = false)
+                    stationBuilding(cam, visual, door = false, cableY = cam.sy(node.y))
                 }
                 visual == SkierSim.VISUAL_TBAR -> {
                     Layout.tbarTopHut(node.x, node.y, wpd, rect)
@@ -435,6 +437,7 @@ class MountainRenderer(private val density: Float) {
             }
             SkierSim.VISUAL_TBAR -> {
                 // Telesquí: cable fino con perchas en T colgando.
+                towers(b, tp, TBAR_TOWER_DP)
                 drawLine(Palette.Cable, b, tp, dp(1.2f))
                 val hang = dp(SkierSim.TBAR_HANG_DP)
                 val half = dp(1.8f)
@@ -449,6 +452,7 @@ class MountainRenderer(private val density: Float) {
             SkierSim.VISUAL_CHAIR -> {
                 // Telesillas: sillas colgadas, tan anchas como sus plazas (2, 4 o 6).
                 val seats = type.seats
+                towers(b, tp, CHAIR_TOWER_DP)
                 drawLine(Palette.Cable, b, tp, dp(1.6f + 0.1f * seats))
                 val hang = dp(SkierSim.CHAIR_HANG_DP)
                 val half = dp(seats * SkierSim.CHAIR_SEAT_DP / 2f + 0.8f)
@@ -461,12 +465,14 @@ class MountainRenderer(private val density: Float) {
                 }
             }
             SkierSim.VISUAL_CABIN -> {
-                // Telecabina: cabinas redondeadas colgadas (los pasajeros van dentro).
-                drawLine(Palette.Cable, b, tp, dp(2.4f))
+                // Telecabina: cabinas redondeadas colgadas. Los pasajeros van dentro y se ven en la
+                // ventana, uno por punto.
+                towers(b, tp, CABIN_TOWER_DP)
+                drawLine(Palette.Cable, b, tp, dp(2.2f))
                 val hang = dp(SkierSim.CABIN_HANG_DP)
                 val w = dp(SkierSim.CABIN_W_DP)
                 val h = dp(SkierSim.CABIN_H_DP)
-                val corner = CornerRadius(dp(2.5f))
+                val corner = CornerRadius(dp(2f))
                 for (k in 0 until count) {
                     val t = sim.chairT(i, k)
                     val cx = cam.sx(geo.x(t))
@@ -474,32 +480,58 @@ class MountainRenderer(private val density: Float) {
                     drawLine(Palette.Cable, Offset(cx, cy), Offset(cx, cy + hang), dp(1f))
                     val tl = Offset(cx - w / 2f, cy + hang)
                     drawRoundRect(Palette.Snow, tl, Size(w, h), corner)
-                    drawRoundRect(Palette.Cable, tl, Size(w, h), corner, style = stroke(dp(1.3f)))
+                    windowBand(tl.x + dp(1.3f), tl.y + dp(1.3f), w - dp(2.6f), dp(2.6f), Palette.Window, sim.chairLoad(i, k), CABIN_HEADS)
+                    drawRoundRect(Palette.Cable, tl, Size(w, h), corner, style = stroke(dp(1.1f)))
                 }
             }
             else -> {
-                // Teleférico: doble cable y cabinas grandes, de color, con una franja de ventanas.
-                val off = Offset(geo.nx, geo.ny) * dp(1.6f)
-                drawLine(Palette.Cable, b - off, tp - off, dp(1.6f))
-                drawLine(Palette.Cable, b + off, tp + off, dp(1.6f))
+                // Teleférico: doble cable y cabinas grandes, rojas, con su franja de ventanas.
+                towers(b, tp, CABIN_TOWER_DP)
+                val off = Offset(geo.nx, geo.ny) * dp(1.4f)
+                drawLine(Palette.Cable, b - off, tp - off, dp(1.4f))
+                drawLine(Palette.Cable, b + off, tp + off, dp(1.4f))
                 val hang = dp(SkierSim.TRAM_HANG_DP)
                 val w = dp(SkierSim.TRAM_W_DP)
                 val h = dp(SkierSim.TRAM_H_DP)
-                val corner = CornerRadius(dp(3f))
+                val corner = CornerRadius(dp(2.5f))
                 for (k in 0 until count) {
                     val t = sim.chairT(i, k)
                     val cx = cam.sx(geo.x(t))
                     val cy = cam.sy(by + (geo.ty - by) * t)
-                    drawLine(Palette.Cable, Offset(cx, cy), Offset(cx, cy + hang), dp(1.4f))
+                    drawLine(Palette.Cable, Offset(cx, cy), Offset(cx, cy + hang), dp(1.3f))
                     val tl = Offset(cx - w / 2f, cy + hang)
                     drawRoundRect(Palette.Tram, tl, Size(w, h), corner)
-                    drawRoundRect(
-                        Palette.Snow, Offset(tl.x + dp(2f), tl.y + dp(2.5f)),
-                        Size(w - dp(4f), h * 0.36f), CornerRadius(dp(1.5f)),
-                    )
-                    drawRoundRect(Palette.Cable, tl, Size(w, h), corner, style = stroke(dp(1.3f)))
+                    windowBand(tl.x + dp(1.6f), tl.y + dp(2f), w - dp(3.2f), h * 0.4f, Palette.Snow, sim.chairLoad(i, k), TRAM_HEADS)
+                    drawRoundRect(Palette.Cable, tl, Size(w, h), corner, style = stroke(dp(1.1f)))
                 }
             }
+        }
+    }
+
+    /**
+     * Torres de un remonte (las reparte [Layout.towerAtDp]): postes bajo el cable con su brazo,
+     * apartados de las estaciones. Van debajo del cable y de las sillas, que pasan por delante.
+     */
+    private fun DrawScope.towers(b: Offset, tp: Offset, heightDp: Float) {
+        val len = (tp - b).getDistance()
+        val lenDp = len / density
+        val n = Layout.towerCount(lenDp)
+        val h = dp(heightDp)
+        val arm = dp(TOWER_ARM_DP)
+        for (k in 0 until n) {
+            val p = b + (tp - b) * (Layout.towerAtDp(k, n, lenDp) / lenDp)
+            drawLine(Palette.Post, p, Offset(p.x, p.y + h), dp(1.4f))
+            drawLine(Palette.Post, Offset(p.x - arm, p.y), Offset(p.x + arm, p.y), dp(1.2f), StrokeCap.Round)
+        }
+    }
+
+    /** Franja de ventanas de una cabina, con una cabeza por cada pasajero (hasta [max]). */
+    private fun DrawScope.windowBand(x: Float, y: Float, w: Float, h: Float, color: Color, load: Int, max: Int) {
+        drawRect(color, Offset(x, y), Size(w, h))
+        val n = minOf(load, max)
+        val r = dp(HEAD_DP)
+        for (m in 0 until n) {
+            drawCircle(Palette.Ink, r, Offset(x + w * (m + 0.5f) / max, y + h - r * 0.9f))
         }
     }
 
@@ -544,27 +576,82 @@ class MountainRenderer(private val density: Float) {
      * Estación que tapa a los que entran ([rect], en unidades de mapa): caja con tejado y, en el
      * pueblo, la puerta abajo, hacia su cola.
      */
-    private fun DrawScope.stationBox(cam: Camera, door: Boolean) {
+    /**
+     * Edificio de una estación en [rect] (unidades de mapa), todo dentro de él: tejado a dos aguas y,
+     * según el tipo, la polea de la telesilla, donde da la vuelta el cable ([cableY], en pantalla), o
+     * las ventanas de la telecabina y el teleférico (este, con una franja roja como sus cabinas). En
+     * el pueblo, la entrada va abajo, mirando a la plaza: por ahí entra la cola; la de la telecabina
+     * y el teleférico es más grande y tiene marquesina.
+     */
+    private fun DrawScope.stationBuilding(cam: Camera, visual: Int, door: Boolean, cableY: Float) {
         val l = cam.sx(rect[0])
         val t = cam.sy(rect[1])
-        val w = cam.sx(rect[2]) - l
-        val h = cam.sy(rect[3]) - t
-        drawRoundRect(Palette.Station, Offset(l, t), Size(w, h), CornerRadius(dp(2f)))
-        drawRoundRect(Palette.StationRoof, Offset(l - dp(1f), t), Size(w + dp(2f), dp(3.5f)), CornerRadius(dp(1.5f)))
+        val r = cam.sx(rect[2])
+        val b = cam.sy(rect[3])
+        val cx = (l + r) / 2f
+        val roof = dp(ROOF_DP)
+        val eave = dp(1f)
+        drawRect(Palette.Station, Offset(l + eave, t + roof), Size(r - l - 2f * eave, b - t - roof))
+        shape.reset()
+        shape.moveTo(l, t + roof)
+        shape.lineTo(l + dp(3f), t)
+        shape.lineTo(r - dp(3f), t)
+        shape.lineTo(r, t + roof)
+        shape.close()
+        drawPath(shape, Palette.StationRoof)
+        val big = visual >= SkierSim.VISUAL_CABIN
+        if (visual == SkierSim.VISUAL_TRAM) {
+            drawRect(Palette.Tram, Offset(l + eave, t + roof), Size(r - l - 2f * eave, dp(2f)))
+        }
+        if (big) {
+            val ws = dp(3f)
+            val wy = t + roof + dp(if (visual == SkierSim.VISUAL_TRAM) 3.5f else 2.5f)
+            drawRect(Palette.Window, Offset(l + eave + dp(2f), wy), Size(ws, ws))
+            drawRect(Palette.Window, Offset(r - eave - dp(2f) - ws, wy), Size(ws, ws))
+        } else {
+            drawCircle(Palette.Window, dp(WHEEL_DP), Offset(cx, cableY), style = stroke(dp(1.3f)))
+            drawCircle(Palette.Window, dp(0.9f), Offset(cx, cableY))
+        }
         if (door) {
-            val dw = dp(DOOR_W_DP)
-            drawRect(Palette.Plaza, Offset(l + w / 2f - dw / 2f, t + h - dp(5f)), Size(dw, dp(5f)))
+            val dw = dp(if (big) 7f else DOOR_W_DP)
+            val dh = dp(if (big) 6.5f else 3.4f)
+            drawRect(Palette.Doorway, Offset(cx - dw / 2f, b - dh), Size(dw, dh))
+            if (big) drawRect(Palette.StationRoof, Offset(cx - dw / 2f - dp(1.5f), b - dh - dp(1.5f)), Size(dw + dp(3f), dp(1.5f)))
         }
     }
 
-    /** Caseta del telesquí ([rect], en unidades de mapa). */
+    /** Caseta del telesquí ([rect], en unidades de mapa): tejado a dos aguas y una puerta. */
     private fun DrawScope.hut(cam: Camera) {
         val l = cam.sx(rect[0])
         val t = cam.sy(rect[1])
-        val w = cam.sx(rect[2]) - l
-        val h = cam.sy(rect[3]) - t
-        drawRoundRect(Palette.Station, Offset(l, t), Size(w, h), CornerRadius(dp(1.5f)))
-        drawRoundRect(Palette.StationRoof, Offset(l - dp(0.5f), t), Size(w + dp(1f), dp(2.5f)), CornerRadius(dp(1f)))
+        val r = cam.sx(rect[2])
+        val b = cam.sy(rect[3])
+        val cx = (l + r) / 2f
+        val roof = dp(3f)
+        drawRect(Palette.Station, Offset(l + dp(0.8f), t + roof), Size(r - l - dp(1.6f), b - t - roof))
+        shape.reset()
+        shape.moveTo(l, t + roof)
+        shape.lineTo(cx, t)
+        shape.lineTo(r, t + roof)
+        shape.close()
+        drawPath(shape, Palette.StationRoof)
+        drawRect(Palette.Doorway, Offset(cx - dp(1.25f), b - dp(3.2f)), Size(dp(2.5f), dp(3.2f)))
+    }
+
+    /**
+     * Arranque de la cinta en la plaza (x e y en pantalla): una caseta baja con un arco de entrada
+     * oscuro, de donde sale la alfombra. Encima del pasillo de la cola, un arco o un pórtico sueltos
+     * parecían un candado o el asa de una maleta.
+     */
+    private fun DrawScope.conveyorEntrance(x: Float, plazaTop: Float) {
+        val hw = dp(ARCH_HALF_DP)
+        val h = dp(ARCH_H_DP)
+        drawRect(Palette.Station, Offset(x - hw, plazaTop - h), Size(2f * hw, h))
+        drawRoundRect(Palette.StationRoof, Offset(x - hw - dp(1f), plazaTop - h - dp(1.5f)), Size(2f * hw + dp(2f), dp(2.5f)), CornerRadius(dp(1f)))
+        // El arco: medio círculo sobre un rectángulo, del ancho de la alfombra y algo más.
+        val r = dp(ARCH_DOOR_DP / 2f)
+        drawRect(Palette.Doorway, Offset(x - r, plazaTop - r), Size(2f * r, r))
+        drawCircle(Palette.Doorway, r, Offset(x, plazaTop - r))
     }
 
     /**
@@ -573,7 +660,11 @@ class MountainRenderer(private val density: Float) {
      */
     private fun DrawScope.maze(bx: Float, dir: Int, plazaTop: Float, cam: Camera) {
         val x0 = cam.sx(bx)
-        val w = dp(1f)
+        // El suelo del pasillo, del color del paseo al que sale: se lee como un camino.
+        val half = dp(Layout.FENCE_HALF_DP)
+        val top = plazaTop + dp(Layout.FENCE_TOP_DP)
+        drawRect(Palette.Walkway, Offset(x0 - half, top), Size(2f * half, dp(Layout.FENCE_BOTTOM_DP - Layout.FENCE_TOP_DP)))
+        val w = dp(1.3f)
         for (k in MAZE.indices step 4) {
             drawLine(
                 Palette.Fence,
@@ -581,6 +672,11 @@ class MountainRenderer(private val density: Float) {
                 Offset(x0 + dir * dp(MAZE[k + 2]), plazaTop + dp(MAZE[k + 3])),
                 w, StrokeCap.Round,
             )
+        }
+        // Los postes, en las puntas de cada valla.
+        val post = dp(1.1f)
+        for (k in MAZE.indices step 2) {
+            drawCircle(Palette.Post, post, Offset(x0 + dir * dp(MAZE[k]), plazaTop + dp(MAZE[k + 1])))
         }
     }
 
@@ -840,6 +936,23 @@ class MountainRenderer(private val density: Float) {
         const val FLOAT_SECONDS = 0.9f
         /** Dónde van los saltos a lo largo de una pista de snowpark. */
         private val KICKERS = floatArrayOf(0.3f, 0.55f, 0.8f)
+        /** Tejado de las estaciones y radio de la polea de la telesilla (dp). */
+        const val ROOF_DP = 4f
+        const val WHEEL_DP = 2.4f
+        /** Caseta de la cinta: medio ancho, alto y ancho de su arco de entrada (dp). */
+        const val ARCH_HALF_DP = 6.5f
+        const val ARCH_H_DP = 8f
+        const val ARCH_DOOR_DP = 7f
+        /** Medio brazo de las torres de los remontes (dp). */
+        const val TOWER_ARM_DP = 2.5f
+        /** Alto de las torres bajo el cable (dp): las del telesquí, bajas; las de cabinas, más altas. */
+        const val TBAR_TOWER_DP = 5f
+        const val CHAIR_TOWER_DP = 7f
+        const val CABIN_TOWER_DP = 9f
+        /** Cabezas que caben en la ventana de una cabina y en la del teleférico, y su radio (dp). */
+        const val CABIN_HEADS = 3
+        const val TRAM_HEADS = 4
+        const val HEAD_DP = 0.85f
         /** Borde blanco de las pistas, por fuera de la cinta (dp). */
         const val CASING_DP = 1f
         /** Brazo de control de un cuarto de círculo con una curva cúbica (por unidad de radio). */

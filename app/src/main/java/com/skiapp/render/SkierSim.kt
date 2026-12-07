@@ -936,13 +936,13 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         const val CHAIR_HANG_DP = 4.5f
         const val CHAIR_SEAT_DP = 3f
         const val CABIN_HANG_DP = 2f
-        const val CABIN_W_DP = 11f
-        const val CABIN_H_DP = 8f
+        const val CABIN_W_DP = 8.5f
+        const val CABIN_H_DP = 6.5f
         /** Cuánto sube el centro del punto sobre el asiento para quedar «sentado». */
         const val DOT_LIFT_DP = 1.6f
         const val TRAM_HANG_DP = 3f
-        const val TRAM_W_DP = 17f
-        const val TRAM_H_DP = 12f
+        const val TRAM_W_DP = 13f
+        const val TRAM_H_DP = 9.5f
 
         /** Aspecto de cada tipo de remonte: cinta, telesquí, telesillas, telecabina o teleférico. */
         fun visualOf(type: LiftTypeDef): Int = when {

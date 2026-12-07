@@ -18,6 +18,11 @@ object Palette {
     /** Estaciones de los remontes y sus tejados. */
     val Station = Color(0xFF6B7A90)
     val StationRoof = Color(0xFF4A5568)
+    /** Ventanas de estaciones y cabinas, la polea de la telesilla y la entrada (oscura) de una estación. */
+    val Window = Color(0xFFDCE8F5)
+    val Doorway = Color(0xFF2D3748)
+    /** Postes: los de las vallas de las colas y las torres de los remontes. */
+    val Post = Color(0xFF8C9AAE)
     /** Puntos y texto. */
     val Ink = Color(0xFF1F2A44)
     /** Texto secundario: contraste ≥ 4,5:1 sobre blanco, cielo y gris claro. */

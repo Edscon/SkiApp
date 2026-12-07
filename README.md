@@ -118,7 +118,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 134 tests JVM, rápidos y sin emulador:
+Son 136 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -140,6 +140,7 @@ Son 134 tests JVM, rápidos y sin emulador:
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
 | `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio o una estación ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda |
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en ninguna estación, edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
+| `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte), y las torres quedan fuera de las estaciones y de la plaza con cada zona y en dos pantallas |
 | `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales y los ajustes del aviso de estación a tope |
 
 ```bash
@@ -653,12 +654,30 @@ para medir con la geometría exacta que se dibuja.
 - Balizas no: la Gran Estación ya va justa de sitio y no ayudaban a leer el mapa.
 - Los trazos se guardan sin cajas (`SparseArray`): dibujar no crea un objeto por cada grosor.
 
+**Fase 3, remontes y estaciones.** Cada remonte tiene sus estaciones abajo y arriba, según el tipo.
+Caben en los mismos rectángulos que ya usaban la simulación y `DotRules`, así que los esquiadores
+siguen sin entrar en ellas.
+
+- Cinta: arranca de una caseta baja con un arco de entrada oscuro. Un arco o un pórtico sueltos,
+  encima del pasillo de la cola, parecían un candado o el asa de una maleta.
+- Telesquí: caseta con tejado a dos aguas y puerta, abajo al lado del arranque y arriba sobre el
+  nodo.
+- Telesilla: estación con tejado y la polea donde da la vuelta el cable.
+- Telecabina y teleférico: edificio más grande con ventanas y una entrada con marquesina mirando a
+  la plaza. El del teleférico lleva una franja roja, como sus cabinas.
+- La cola entra por esa entrada. El pasillo vallado del zigzag tiene el suelo del color del paseo,
+  vallas más visibles y postes. Si no cabe, sigue por el paseo. Los naranjas y rojos de la
+  impaciencia no cambian.
+- Torres: postes con brazo bajo el cable, una cada 42 dp como mucho y a 24 dp de cada punta, para
+  que no caigan en la estación más grande con ninguna inclinación.
+- Cabinas más pequeñas: la de telecabina pasa de 11 × 8 a 8,5 × 6,5 dp y la del teleférico, de
+  17 × 12 a 13 × 9,5. En su ventana se ve una cabeza por cada pasajero.
+
 **Qué va a cambiar:**
 
 1. **Esquiadores.** Hecho en la fase 1.
 2. **Pistas.** Hecho en la fase 2.
-3. **Remontes.** Estaciones según el tipo, torres y cabinas más pequeñas. La cola va en un pasillo
-   vallado en zigzag y, si no cabe, sigue por el paseo.
+3. **Remontes.** Hecho en la fase 3.
 4. **Base.** La plaza pasa a ser una franja de alto fijo con su paseo, casitas con tejado y pinos.
    Las insignias se vuelven discretas.
 
@@ -671,9 +690,9 @@ para medir con la geometría exacta que se dibuja.
 - El ritmo se mide con un bot que juega perfecto y toca todas las nubes. Un jugador real irá algo
   más lento; por eso el bot queda en la mitad baja de cada rango.
 - En la Gran Estación, con los remontes muy mejorados, casi todos acaban siendo teleféricos y los
-  puntos viajan dentro de las cabinas, sin verse. La escala lo tiene en cuenta, pero cuando los
-  remontes están muy saturados (el Glaciar de las pruebas) muchos puntos esperan en las colas y
-  las pistas se ven con menos gente.
+  puntos viajan dentro de las cabinas: solo se ven sus cabezas en la ventana. La escala lo tiene
+  en cuenta, pero cuando los remontes están muy saturados (el Glaciar de las pruebas) muchos
+  puntos esperan en las colas y las pistas se ven con menos gente.
 - **AdMob y UMP sin probar en un móvil.** Sin emulador ni dispositivo, la integración se ha
   comprobado compilando (también la versión R8) y siguiendo la guía de Google; la lógica de los
   premios se prueba con un `AdService` falso. Conviene probarla en un móvil con la versión de

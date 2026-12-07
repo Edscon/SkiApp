@@ -1,0 +1,93 @@
+package com.skiapp.render
+
+import com.skiapp.data.StationDef
+import com.skiapp.data.Stations
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/**
+ * Cómo se ven los remontes, en cualquier estación y con cualquier zoom: dos sillas o cabinas
+ * seguidas no se pisan, y las torres quedan fuera de las estaciones y de la plaza.
+ */
+class LiftLookTest {
+
+    /** Pantallas de móvil en vertical (dp): la más estrecha y una grande. */
+    private val screens = listOf(360f to 640f, 411f to 860f)
+    private val rect = FloatArray(4)
+
+    @Test
+    fun `dos sillas o cabinas seguidas no se pisan`() {
+        // Con la separación mínima del cable, quedan apartadas en horizontal o en vertical, sea cual
+        // sea su inclinación. La silla más ancha es la de 6 plazas, con sus pasajeros sentados.
+        val dot = 2f * MountainRenderer.DOT_RADIUS_DP
+        val looks = listOf(
+            Triple(SkierSim.VISUAL_CHAIR, 6 * SkierSim.CHAIR_SEAT_DP + dot, dot),
+            Triple(SkierSim.VISUAL_CABIN, SkierSim.CABIN_W_DP, SkierSim.CABIN_H_DP),
+            Triple(SkierSim.VISUAL_TRAM, SkierSim.TRAM_W_DP, SkierSim.TRAM_H_DP),
+        )
+        val fails = ArrayList<String>()
+        for (st in Stations.all) for (lift in Geo.of(st.map).lifts) {
+            val can = visuals(st, lift)
+            for ((visual, w, h) in looks) {
+                if (visual !in can) continue
+                val s = SkierSim.minSpacingDp(visual)
+                if (s * abs(lift.dx) < w && s * abs(lift.dy) < h) fails += "${st.id}: ${lift.slot.id} (aspecto $visual)"
+            }
+        }
+        assertTrue("Se pisan: " + fails.joinToString(), fails.isEmpty())
+    }
+
+    @Test
+    fun `las torres quedan fuera de las estaciones y de la plaza`() {
+        val fails = ArrayList<String>()
+        for (st in Stations.all) {
+            val map = st.map
+            val geos = Geo.of(map)
+            for (zone in 1..st.lastZone) for ((w, h) in screens) {
+                val cam = Camera(map, zone).apply { fit(w, h) }
+                val wpd = 1f / cam.scale
+                val where = "${st.id}, zona $zone, $w×$h dp"
+                for ((i, lift) in geos.lifts.withIndex()) for (visual in visuals(st, lift)) {
+                    if (visual == SkierSim.VISUAL_CONVEYOR) continue
+                    // En el pueblo el cable arranca a ras de la plaza (telesquí) o dentro de su estación.
+                    val by = if (geos.liftBottomNode[i] < 0) Layout.cableBottomY(visual, map.plazaTop, wpd) else lift.by
+                    val lenDp = hypot(lift.tx - lift.bx, lift.ty - by) / wpd
+                    val n = Layout.towerCount(lenDp)
+                    for (k in 0 until n) {
+                        val f = Layout.towerAtDp(k, n, lenDp) / lenDp
+                        val x = lift.bx + (lift.tx - lift.bx) * f
+                        val top = by + (lift.ty - by) * f
+                        val foot = top + MountainRenderer.CABIN_TOWER_DP * wpd
+                        val arm = MountainRenderer.TOWER_ARM_DP * wpd
+                        val tower = "$where: torre ${k + 1} de ${lift.slot.id}"
+                        if (foot >= map.plazaTop) fails += "$tower en la plaza"
+                        // Su estación del pueblo, la de su tipo; las demás y las de los nodos, las más
+                        // grandes que puede haber: las del teleférico.
+                        for ((j, other) in geos.lifts.withIndex()) {
+                            if (geos.liftBottomNode[j] >= 0) continue
+                            val v = if (j == i) visual else SkierSim.VISUAL_TRAM
+                            if (!Layout.hides(v)) continue
+                            Layout.baseStationRect(other.bx, v, map.plazaTop, wpd, rect)
+                            if (hits(x, top, foot, arm)) fails += "$tower en la estación de ${other.slot.id}"
+                        }
+                        for (node in geos.nodes) {
+                            Layout.nodeStationRect(node.x, node.y, SkierSim.VISUAL_TRAM, wpd, rect)
+                            if (hits(x, top, foot, arm)) fails += "$tower en la estación de ${node.id}"
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(fails.distinct().joinToString("\n"), fails.isEmpty())
+    }
+
+    /** Los aspectos que puede tener un remonte, de su tipo mínimo al máximo de su estación. */
+    private fun visuals(st: StationDef, lift: Geo.LiftGeo): Set<Int> =
+        (lift.slot.minType..st.maxLiftType).map { SkierSim.visualOf(st.liftTypes[it]) }.toSet()
+
+    /** Si una torre (poste de [top] a [foot] en x, con su brazo) toca el rectángulo de trabajo. */
+    private fun hits(x: Float, top: Float, foot: Float, arm: Float): Boolean =
+        x + arm > rect[0] && x - arm < rect[2] && foot > rect[1] && top < rect[3]
+}
