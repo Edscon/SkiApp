@@ -235,6 +235,19 @@ object Layout {
     fun skiSpread(sDp: Float, lenDp: Float): Float =
         smoothstep((min(sDp, lenDp - sDp) - SKI_FILE_DP) / SKI_SPREAD_DP)
 
+    /**
+     * Señal de salida de una pista: un disco de [SIGN_DP] dp sobre la pista, a [SIGN_AT_DP] dp de
+     * recorrido desde la estación de arriba o a [SIGN_AT_SHARE] de la pista si es más (así se aparta
+     * de los remontes que salen de esa estación), y nunca pasada [SIGN_MAX_SHARE].
+     */
+    const val SIGN_DP = 11f
+    const val SIGN_AT_DP = 22f
+    const val SIGN_AT_SHARE = 0.2f
+    const val SIGN_MAX_SHARE = 0.45f
+
+    /** A cuántos dp de recorrido desde arriba va la señal de salida de una pista de [lenDp] dp. */
+    fun signAtDp(lenDp: Float): Float = min(max(SIGN_AT_DP, SIGN_AT_SHARE * lenDp), SIGN_MAX_SHARE * lenDp)
+
     fun smoothstep(v: Float): Float {
         val c = v.coerceIn(0f, 1f)
         return c * c * (3f - 2f * c)

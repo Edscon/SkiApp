@@ -102,7 +102,7 @@ object GreatMountain {
             // Picos
             SlopeSlot("norte", 4, Difficulty.BLACK, "k1", "g1", K1, P(0.370f, 0.160f), P(0.380f, 0.260f), G1),
             SlopeSlot("corredor", 4, Difficulty.BLACK, "k1", "g1", K1, P(0.230f, 0.150f), P(0.200f, 0.250f), G1),
-            SlopeSlot("vertigo", 4, Difficulty.BLACK, "k2", "g2", K2, P(0.660f, 0.150f), P(0.640f, 0.230f), G2),
+            SlopeSlot("vertigo", 4, Difficulty.BLACK, "k2", "g2", K2, P(0.705f, 0.160f), P(0.640f, 0.230f), G2),
             SlopeSlot("helada", 4, Difficulty.RED, "k2", "g3", K2, P(0.620f, 0.170f), P(0.540f, 0.300f), G3),
             SlopeSlot("gran_bajada", 4, Difficulty.BLACK, "k2", BASE, K2, P(0.900f, 0.200f), P(1.030f, 0.600f), P(0.985f, 0.915f)),
         ),

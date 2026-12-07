@@ -80,6 +80,47 @@ class Geo private constructor(map: MountainMap) {
             val u = 1f - t
             return 3f * u * u * (y1 - y0) + 6f * u * t * (y2 - y1) + 3f * t * t * (y3 - y2)
         }
+
+        /**
+         * La curva muestreada para dibujarla como una cinta: [RIBBON_SAMPLES] + 1 puntos y su normal
+         * unitaria (la misma con la que la simulación aparta a los esquiadores del eje).
+         */
+        val px = FloatArray(RIBBON_SAMPLES + 1)
+        val py = FloatArray(RIBBON_SAMPLES + 1)
+        val pnx = FloatArray(RIBBON_SAMPLES + 1)
+        val pny = FloatArray(RIBBON_SAMPLES + 1)
+        /** Recorrido de verdad hasta cada muestra (la curva no avanza igual con t en todos sus tramos). */
+        private val run = FloatArray(RIBBON_SAMPLES + 1)
+
+        init {
+            for (k in 0..RIBBON_SAMPLES) {
+                val t = k / RIBBON_SAMPLES.toFloat()
+                px[k] = x(t)
+                py[k] = y(t)
+                val ddx = dx(t)
+                val ddy = dy(t)
+                val len = sqrt(ddx * ddx + ddy * ddy).coerceAtLeast(1e-6f)
+                pnx[k] = -ddy / len
+                pny[k] = ddx / len
+                if (k > 0) {
+                    val sx = px[k] - px[k - 1]
+                    val sy = py[k] - py[k - 1]
+                    run[k] = run[k - 1] + sqrt(sx * sx + sy * sy)
+                }
+            }
+        }
+
+        /** El t de la curva a [dist] (unidades de mapa) de recorrido desde arriba. */
+        fun tAt(dist: Float): Float {
+            if (dist <= 0f) return 0f
+            for (k in 1..RIBBON_SAMPLES) {
+                if (run[k] >= dist) {
+                    val f = (dist - run[k - 1]) / (run[k] - run[k - 1]).coerceAtLeast(1e-9f)
+                    return (k - 1 + f) / RIBBON_SAMPLES
+                }
+            }
+            return 1f
+        }
     }
 
     val lifts: List<LiftGeo> = map.lifts.map { LiftGeo(it) }
@@ -101,6 +142,9 @@ class Geo private constructor(map: MountainMap) {
     private fun nodeOf(id: String): Int = nodeIndex[id] ?: -1
 
     companion object {
+        /** Tramos con los que se dibuja cada pista. */
+        const val RIBBON_SAMPLES = 40
+
         private val cache = HashMap<MountainMap, Geo>()
 
         fun of(map: MountainMap): Geo = synchronized(cache) { cache.getOrPut(map) { Geo(map) } }

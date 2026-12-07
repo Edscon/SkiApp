@@ -1,5 +1,6 @@
 package com.skiapp.render
 
+import android.util.SparseArray
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -28,6 +29,7 @@ import com.skiapp.data.P
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Lifts
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -82,10 +84,12 @@ class MountainRenderer(private val density: Float) {
 
     private val path = Path()
     private val mountainPath = Path()
+    private val glyph = Path()
     private val dashed = PathEffect.dashPathEffect(floatArrayOf(dp(5f), dp(4f)))
     private val dashedFine = PathEffect.dashPathEffect(floatArrayOf(dp(2.5f), dp(3.5f)))
     private val white = ColorFilter.tint(Color.White)
-    private val strokes = HashMap<Int, Stroke>()
+    /** Trazos ya creados, por grosor, discontinuidad y punta (sin cajas: no crea objetos al dibujar). */
+    private val strokes = SparseArray<Stroke>()
 
     private val labelStyle = TextStyle(fontSize = 12.sp, color = Palette.Ink, fontWeight = FontWeight.Medium)
     private val legendStyle = TextStyle(fontSize = 11.sp, color = Palette.Muted)
@@ -105,17 +109,15 @@ class MountainRenderer(private val density: Float) {
 
     private fun stroke(widthPx: Float, dash: Int = 0, round: Boolean = true): Stroke {
         val key = (widthPx * 4f).toInt() * 8 + dash * 2 + if (round) 1 else 0
-        return strokes.getOrPut(key) {
-            Stroke(
-                width = widthPx,
-                cap = if (round) StrokeCap.Round else StrokeCap.Butt,
-                pathEffect = when (dash) {
-                    1 -> dashed
-                    2 -> dashedFine
-                    else -> null
-                },
-            )
-        }
+        return strokes.get(key) ?: Stroke(
+            width = widthPx,
+            cap = if (round) StrokeCap.Round else StrokeCap.Butt,
+            pathEffect = when (dash) {
+                1 -> dashed
+                2 -> dashedFine
+                else -> null
+            },
+        ).also { strokes.put(key, it) }
     }
 
     fun draw(
@@ -177,20 +179,25 @@ class MountainRenderer(private val density: Float) {
             val level = s.slopeLevel(slot.id)
             val visible = level > 0 || slot.zone <= s.zone + 1 || reveal > 0f
             if (!visible) continue
+            if (level > 0) {
+                // Una cinta del ancho por el que van los esquiadores, más estrecha en los extremos,
+                // con un borde blanco fino que la separa de lo que cruza.
+                val half = Layout.slopeHalfWidthDp(level)
+                ribbonPath(geo, half, cam, wpd)
+                if (sel is Selection.Slope && sel.id == slot.id) {
+                    drawPath(path, selectHalo, style = stroke(dp(8f)))
+                }
+                if (sim.slopeSaturated[j]) {
+                    val pulse = 0.18f + 0.22f * (0.5f + 0.5f * sin(time * 5f))
+                    drawPath(path, Palette.Alert.copy(alpha = pulse), style = stroke(dp(7f)))
+                }
+                drawPath(path, Palette.Snow, style = stroke(dp(2f * CASING_DP)))
+                drawPath(path, Palette.difficulty(slot.difficulty).copy(alpha = 0.88f))
+                if (slot.difficulty == Difficulty.PARK) kickers(geo, half, cam, wpd)
+                continue
+            }
             slopePath(geo, cam)
             when {
-                level > 0 -> {
-                    val w = dp(2f * Layout.slopeHalfWidthDp(level))
-                    if (sel is Selection.Slope && sel.id == slot.id) {
-                        drawPath(path, selectHalo, style = stroke(w + dp(8f)))
-                    }
-                    if (sim.slopeSaturated[j]) {
-                        val pulse = 0.18f + 0.22f * (0.5f + 0.5f * sin(time * 5f))
-                        drawPath(path, Palette.Alert.copy(alpha = pulse), style = stroke(w + dp(7f)))
-                    }
-                    drawPath(path, Palette.difficulty(slot.difficulty).copy(alpha = 0.88f), style = stroke(w))
-                    if (slot.difficulty == Difficulty.PARK) kickers(geo, w, cam)
-                }
                 slot.zone <= s.zone -> {
                     if (sel is Selection.Slope && sel.id == slot.id) {
                         drawPath(path, selectHalo, style = stroke(dp(9f)))
@@ -263,6 +270,12 @@ class MountainRenderer(private val density: Float) {
                 }
                 else -> station(Offset(cam.sx(node.x), cam.sy(node.y)), Palette.Cable, hollow = false)
             }
+        }
+        // Las señales de salida de las pistas, encima de remontes y estaciones para que ninguna cabina
+        // las tape: la dificultad también se lee por la forma.
+        for (j in geos.slopes.indices) {
+            val geo = geos.slopes[j]
+            if (s.slopeLevel(geo.slot.id) > 0) startSign(geo, cam, wpd)
         }
         // Las insignias «+k» van en una segunda pasada para que ninguna cabina vecina las tape.
         for (geo in geos.lifts) {
@@ -491,9 +504,10 @@ class MountainRenderer(private val density: Float) {
     }
 
     /** Saltos del snowpark: tres rampas blancas atravesadas, con su sombra debajo. */
-    private fun DrawScope.kickers(geo: Geo.SlopeGeo, slopeWidth: Float, cam: Camera) {
-        val half = slopeWidth / 2f + dp(2f)
+    private fun DrawScope.kickers(geo: Geo.SlopeGeo, halfDp: Float, cam: Camera, wpd: Float) {
+        val lenDp = geo.length / wpd
         for (t in KICKERS) {
+            val half = dp(halfDp * Layout.slopeTaper(t * lenDp, lenDp) + 2f)
             val dx = geo.dx(t) * cam.scale
             val dy = geo.dy(t) * cam.scale
             val len = sqrt(dx * dx + dy * dy)
@@ -628,6 +642,77 @@ class MountainRenderer(private val density: Float) {
         p.close()
     }
 
+    /**
+     * Contorno de una pista construida: los dos bordes de la cinta (el ancho de los esquiadores, que
+     * se estrecha en los extremos) y dos puntas redondas. Un solo contorno, así que se rellena de una
+     * vez y su borde se traza alrededor.
+     */
+    private fun ribbonPath(geo: Geo.SlopeGeo, halfDp: Float, cam: Camera, wpd: Float) {
+        val n = Geo.RIBBON_SAMPLES
+        val lenDp = geo.length / wpd
+        path.reset()
+        for (k in 0..n) {
+            val h = dp(halfDp * Layout.slopeTaper(k * lenDp / n, lenDp))
+            val x = cam.sx(geo.px[k]) + geo.pnx[k] * h
+            val y = cam.sy(geo.py[k]) + geo.pny[k] * h
+            if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        val endR = dp(halfDp * Layout.TAPER_MIN)
+        roundEnd(cam.sx(geo.px[n]), cam.sy(geo.py[n]), geo.pny[n], -geo.pnx[n], geo.pnx[n], geo.pny[n], endR)
+        for (k in n downTo 0) {
+            val h = dp(halfDp * Layout.slopeTaper(k * lenDp / n, lenDp))
+            path.lineTo(cam.sx(geo.px[k]) - geo.pnx[k] * h, cam.sy(geo.py[k]) - geo.pny[k] * h)
+        }
+        roundEnd(cam.sx(geo.px[0]), cam.sy(geo.py[0]), -geo.pny[0], geo.pnx[0], -geo.pnx[0], -geo.pny[0], endR)
+        path.close()
+    }
+
+    /**
+     * Media vuelta de radio [r] alrededor de (cx, cy): de c + n·r a c − n·r pasando por c + u·r, con
+     * dos cuartos de círculo.
+     */
+    private fun roundEnd(cx: Float, cy: Float, ux: Float, uy: Float, nx: Float, ny: Float, r: Float) {
+        val k = ARC_K * r
+        val mx = cx + ux * r
+        val my = cy + uy * r
+        path.cubicTo(cx + nx * r + ux * k, cy + ny * r + uy * k, mx + nx * k, my + ny * k, mx, my)
+        path.cubicTo(mx - nx * k, my - ny * k, cx - nx * r + ux * k, cy - ny * r + uy * k, cx - nx * r, cy - ny * r)
+    }
+
+    /**
+     * Señal de salida de una pista, sobre la pista pasada la estación de arriba (y lo bastante lejos
+     * para que no la tapen los remontes de esa estación): un disco blanco con el símbolo de su
+     * dificultad (● verde, ■ azul, ▲ roja, ◆ negra, ★ snowpark).
+     */
+    private fun DrawScope.startSign(geo: Geo.SlopeGeo, cam: Camera, wpd: Float) {
+        val t = geo.tAt(Layout.signAtDp(geo.length / wpd) * wpd)
+        val c = Offset(cam.sx(geo.x(t)), cam.sy(geo.y(t)))
+        val d = geo.slot.difficulty
+        val color = Palette.difficulty(d)
+        drawCircle(Palette.Snow, dp(Layout.SIGN_DP / 2f), c)
+        drawCircle(color, dp(Layout.SIGN_DP / 2f), c, style = stroke(dp(1f)))
+        val g = dp(GLYPH_DP / 2f)
+        when (d) {
+            Difficulty.GREEN -> drawCircle(color, g * 0.85f, c)
+            Difficulty.BLUE -> drawRect(color, Offset(c.x - g * 0.75f, c.y - g * 0.75f), Size(1.5f * g, 1.5f * g))
+            else -> {
+                val pts = when (d) {
+                    Difficulty.RED -> TRIANGLE
+                    Difficulty.BLACK -> DIAMOND
+                    else -> STAR
+                }
+                glyph.reset()
+                for (k in 0 until pts.size / 2) {
+                    val x = c.x + pts[2 * k] * g
+                    val y = c.y + pts[2 * k + 1] * g
+                    if (k == 0) glyph.moveTo(x, y) else glyph.lineTo(x, y)
+                }
+                glyph.close()
+                drawPath(glyph, color)
+            }
+        }
+    }
+
     private fun slopePath(geo: Geo.SlopeGeo, cam: Camera) {
         val slot = geo.slot
         path.reset()
@@ -755,5 +840,20 @@ class MountainRenderer(private val density: Float) {
         const val FLOAT_SECONDS = 0.9f
         /** Dónde van los saltos a lo largo de una pista de snowpark. */
         private val KICKERS = floatArrayOf(0.3f, 0.55f, 0.8f)
+        /** Borde blanco de las pistas, por fuera de la cinta (dp). */
+        const val CASING_DP = 1f
+        /** Brazo de control de un cuarto de círculo con una curva cúbica (por unidad de radio). */
+        private const val ARC_K = 0.5523f
+        /** Símbolo de la señal de salida (dp). */
+        const val GLYPH_DP = 7f
+        /** Símbolos por dificultad, en unidades del medio símbolo (centrados). */
+        private val TRIANGLE = floatArrayOf(0f, -1.05f, 0.95f, 0.6f, -0.95f, 0.6f)
+        private val DIAMOND = floatArrayOf(0f, -1.05f, 0.85f, 0f, 0f, 1.05f, -0.85f, 0f)
+        private val STAR = FloatArray(20) { i ->
+            val k = i / 2
+            val r = if (k % 2 == 0) 1.1f else 0.47f
+            val a = -Math.PI / 2 + k * Math.PI / 5
+            (if (i % 2 == 0) r * cos(a) else r * sin(a)).toFloat()
+        }
     }
 }
