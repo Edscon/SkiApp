@@ -118,7 +118,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 120 tests JVM, rápidos y sin emulador:
+Son 132 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -138,14 +138,14 @@ Son 120 tests JVM, rápidos y sin emulador:
 | `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe, devuelve a la calma una nube o una nevada imposibles y recorta un Turbo imposible |
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
-| `render/SkierSimTest` | La cola de puntos crece con cuello de botella y se vacía al mejorar el remonte; el pool nunca se desborda |
+| `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras a mitad) simuladas 2 min a 60 fps. En cada paso, ningún punto salta, se sale de su pista, silla, cola o plaza, entra en un edificio ni desborda su cola. Además, la cola crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda |
 | `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales y los ajustes del aviso de estación a tope |
 
 ```bash
 ./gradlew test -PuiTests
 ```
 
-Añade 63 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 67 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
 las fichas, el aviso offline, los ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas,
 estrenar la Gran Estación y la lista de logros) y tocar la nube de nevada. Los anuncios se prueban
@@ -155,8 +155,9 @@ todas las pantallas y en la montaña (`MountainTouchTest`). El aviso de estació
 con la alarma y las notificaciones de Robolectric (`FullReminderTest`): se programa al salir, se
 cancela al volver y sin permiso no sale; su permiso se pide al cerrar el primer «Mientras no
 estabas…». También guardan capturas
-en `app/screenshots/`, entre ellas la llegada a la Gran Estación y sus zonas con estados sacados de
-la partida del bot. Son más lentos y la primera vez descargan la imagen de Android de Robolectric,
+en `app/screenshots/`, entre ellas la llegada a la Gran Estación y sus cuatro zonas con estados
+sacados de la partida del bot, los dos cuellos de botella, una mejora a mitad y un primer plano de
+la entrada del teleférico con cola. Son más lentos y la primera vez descargan la imagen de Android de Robolectric,
 así que solo se compilan con `-PuiTests`.
 
 ## Ajustar el balance
@@ -582,6 +583,40 @@ Fuera de esta fase, la arquitectura admite sin rehacer nada:
 - **Esquí nocturno.** Una mejora (`Effect`) que amplía las horas de apertura: un multiplicador de
   afluencia o una franja horaria en `Economy`. Los efectos son un `sealed interface` al que se le
   añaden casos.
+
+## Mejora visual
+
+Objetivo: que la estación se vea bonita y viva, sin bugs en los esquiadores. Va por fases, cada
+una en su commit.
+
+**Fase 0, diagnóstico.** Las capturas de antes están en `docs/img/antes/`, una por situación de
+`MountainScreenshotTest`. Los 12 tests de «Esquiadores sin bugs» de `SkierSimTest` fallan con el
+código de esta fase, como se esperaba. Lo que fallaba:
+
+- Los puntos salían de la pista ya repartidos a lo ancho y al acabarla saltaban al punto final.
+- Al subir al remonte saltaban 14 dp, del hueco de la cola al cable. Arriba, del asiento a la pista.
+- La cola era un bloque de 4 filas, pintado encima de los edificios y de la Taquilla.
+- En un nodo de montaña sin salida cruzaban la montaña andando. En la base andaban en línea recta,
+  a través de los edificios, hasta un punto por debajo de la plaza.
+- Los enfadados se hundían al irse, y los pasajeros se pintaban sobre las cabinas cerradas.
+- Gran Estación con los remontes como cuello de botella: cada remonte del pueblo embarcaba solo su
+  parte. En los Picos se iban enfadados 132 puntos en 2 minutos y las pistas se quedaban vacías.
+- La escala de puntos suponía 140 s por esquiador, pero en realidad pasan de 28 a 65 s: salían de 2
+  a 5 veces menos puntos de los previstos.
+- Con la montaña entera, la plaza mide 24 dp: no caben edificios, colas y paseo.
+
+**Qué va a cambiar:**
+
+1. **Esquiadores.** Van por caminos: en fila al empezar y acabar la pista, la cola en zigzag y el
+   paseo de la plaza. Entran y salen de las estaciones y aparecen y desaparecen con fundido. La
+   escala se elige con los puntos que se ven. Si faltan remontes, la falta de capacidad se reparte
+   entre todos.
+2. **Pistas.** Más estrechas en los extremos, con borde blanco y una señal de dificultad con
+   símbolo.
+3. **Remontes.** Estaciones según el tipo, torres y cabinas más pequeñas. La cola va en un pasillo
+   vallado en zigzag y, si no cabe, sigue por el paseo.
+4. **Base.** La plaza pasa a ser una franja de alto fijo con su paseo, casitas con tejado y pinos.
+   Las insignias se vuelven discretas.
 
 ## Limitaciones conocidas
 

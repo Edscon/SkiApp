@@ -6,7 +6,8 @@ import com.skiapp.engine.Progress
 
 /**
  * Partidas de la Gran Estación sacadas de la partida del bot del test de ritmo (su primera temporada
- * allí), para que las capturas enseñen una estación equilibrada y no una inventada.
+ * allí), para que las capturas y los tests de los esquiadores usen una estación equilibrada y no una
+ * inventada. Está en los tests JVM para que la usen los dos.
  */
 object GreatFixtures {
     private val progress = Progress(
@@ -42,6 +43,30 @@ object GreatFixtures {
             "autobuses_e", "app_gran",
         ),
         progress = progress.copy(records = progress.records + ("2:2" to 634.0)),
+    )
+
+    /** A la 1 h 25 min, con el Glaciar abierto (entre los Lagos y los Picos). */
+    val glaciar: GameState = GameEngine.newGame().copy(
+        zone = 3, money = 3.0e12, totalEarned = 5.0e13, taps = 10_200, playSeconds = 5_100.0, reputation = 5.0,
+        generators = mapOf(
+            "taquillero" to 62, "cartel" to 59, "web" to 54, "autobus" to 46, "agencia" to 38,
+            "hotel" to 27, "tren" to 17, "aeropuerto" to 10, "ave" to 3,
+        ),
+        lifts = mapOf(
+            "valle" to 22, "solana" to 21, "abedul" to 21, "ibon" to 16, "laguna" to 16,
+            "morrena" to 12, "hielo" to 12, "seracs" to 12,
+        ),
+        slopes = mapOf(
+            "corzo" to 28, "liebre" to 28, "solana" to 23, "arroyo" to 23, "abedul" to 18,
+            "ibon" to 16, "laguna" to 16, "parque" to 10, "nutria" to 12, "garza" to 12,
+            "morrena" to 9, "hielo" to 9, "seracs" to 6, "cornisa" to 6, "grieta" to 6,
+        ),
+        services = mapOf(
+            "cafeteria" to 78, "alquiler" to 72, "escuela" to 66, "tienda" to 59,
+            "restaurante" to 20, "apres" to 15, "balneario" to 8,
+        ),
+        upgrades = lagos.upgrades + setOf("marca", "terraza", "rampas", "cabinas_xl", "paquetes", "forfait_glaciar"),
+        progress = progress.copy(records = progress.records + mapOf("2:2" to 634.0, "2:3" to 4_785.0)),
     )
 
     /** A las 2 h 22 min, recién abiertos los Picos, con el teleférico de pico a pico. */

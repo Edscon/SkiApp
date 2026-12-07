@@ -1,15 +1,21 @@
 package com.skiapp.render
 
+import com.skiapp.data.StationDef
 import com.skiapp.data.Stations
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
+import com.skiapp.ui.GreatFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** La simulación visual debe contar lo mismo que la economía: la cola ES el indicador. */
+/**
+ * La simulación visual debe contar lo mismo que la economía (la cola ES el indicador) y, a la vez,
+ * verse bien: ningún esquiador salta, atraviesa la montaña o un edificio, flota fuera de pistas y
+ * remontes ni se hunde ([DotRules]).
+ */
 class SkierSimTest {
     /** Zoom de la zona 1 en un móvil (unidades de mapa por dp). */
     private val wpd = 1f / 740f
@@ -25,7 +31,7 @@ class SkierSimTest {
 
     @Test
     fun `la cola crece con cuello de botella y se vacia al mejorar el remonte`() {
-        val saturated = GameEngine.newGame().copy(generators = mapOf("taquillero" to 9, "cartel" to 1))
+        val saturated = cola
         assertEquals(Bottleneck.LIFTS, Economy.of(saturated).bottleneck)
         val sim = SkierSim(Stations.first)
         run(sim, saturated, 180)
@@ -42,7 +48,7 @@ class SkierSimTest {
 
     @Test
     fun `sin cuello de botella no hay cola`() {
-        val fluid = GameEngine.newGame().copy(generators = mapOf("taquillero" to 3))
+        val fluid = fluida
         assertEquals(Bottleneck.NONE, Economy.of(fluid).bottleneck)
         val sim = SkierSim(Stations.first)
         run(sim, fluid, 180)
@@ -65,5 +71,163 @@ class SkierSimTest {
         run(sim, huge, 150)
         assertTrue(sim.scale > 1.0)
         assertTrue(sim.activeDots <= SkierSim.N)
+    }
+
+    // ------------------------------------------------------------------ Esquiadores sin bugs
+
+    /** Una situación de juego: una partida y, opcionalmente, compras a mitad de la simulación. */
+    private class Scene(
+        val name: String,
+        val station: StationDef,
+        val start: GameState,
+        /** (segundo, partida nueva): compras, mejoras o una zona abierta (con su zoom). */
+        val changes: List<Pair<Float, GameState>> = emptyList(),
+    )
+
+    /** Lo que se ha visto al simularla. */
+    private class Seen(val rules: DotRules, val skiing: Double, val visible: Double, val hidden: Double, val maxQueue: Int)
+
+    /**
+     * Simula [seconds] segundos a 60 fps como `MountainView` (sync, cámara, step), después de un
+     * precalentamiento, y comprueba las reglas en cada paso.
+     */
+    private fun simulate(scene: Scene, seconds: Float = 120f): Seen {
+        val sim = SkierSim(scene.station)
+        var s = scene.start
+        val cam = Camera(scene.station.map, s.zone)
+        cam.fit(W, H)
+        sim.sync(s, Economy.of(s))
+        sim.prewarm(PREWARM, 1f / cam.scale)
+        val rules = DotRules(scene.station)
+        val dt = 1f / 60f
+        var t = 0f
+        var next = 0
+        var skiing = 0L
+        var visible = 0L
+        var hidden = 0L
+        var frames = 0
+        var maxQueue = 0
+        while (t < seconds) {
+            if (next < scene.changes.size && t >= scene.changes[next].first) s = scene.changes[next++].second
+            sim.sync(s, Economy.of(s))
+            cam.target(s.zone)
+            cam.update(dt)
+            cam.fit(W, H)
+            sim.step(dt, 1f / cam.scale)
+            rules.check(sim, s, dt, cam, W, H)
+            for (d in 0 until SkierSim.N) {
+                val st = sim.state[d]
+                if (st == SkierSim.FREE) continue
+                if (sim.alpha[d] > 0f) visible++ else hidden++
+                if (st == SkierSim.SKI) skiing++
+            }
+            for (q in sim.queueLen) maxQueue = maxOf(maxQueue, q)
+            frames++
+            t += dt
+        }
+        return Seen(rules, skiing / frames.toDouble(), visible / frames.toDouble(), hidden / frames.toDouble(), maxQueue)
+    }
+
+    private fun assertRules(scene: Scene) {
+        val seen = simulate(scene)
+        println(
+            "${scene.name}: esquiando ${"%.0f".format(seen.skiing)} de ${"%.0f".format(seen.visible)} visibles " +
+                "(${"%.0f".format(seen.hidden)} ocultos), cola máx. ${seen.maxQueue}\n${seen.rules.report()}",
+        )
+        assertTrue("${scene.name}: ${seen.rules.report()}", seen.rules.failures.isEmpty())
+    }
+
+    @Test
+    fun `primera estacion zona 1 sin cuello de botella`() =
+        assertRules(Scene("zona 1 fluida", Stations.first, fluida))
+
+    @Test
+    fun `primera estacion zona 1 con cuello de botella en los remontes`() =
+        assertRules(Scene("zona 1 con cola", Stations.first, cola))
+
+    @Test
+    fun `primera estacion zona 1 con cuello de botella en las pistas`() {
+        assertEquals(Bottleneck.SLOPES, Economy.of(pistasLlenas).bottleneck)
+        assertRules(Scene("zona 1, pistas llenas", Stations.first, pistasLlenas))
+    }
+
+    @Test
+    fun `primera estacion zona media`() = assertRules(Scene("zona media", Stations.first, zonaMedia))
+
+    @Test
+    fun `primera estacion con la cumbre`() = assertRules(Scene("cumbre", Stations.first, cumbre))
+
+    @Test
+    fun `gran estacion valle`() = assertRules(Scene("gran valle", Stations.great, GreatFixtures.valle))
+
+    @Test
+    fun `gran estacion lagos`() = assertRules(Scene("gran lagos", Stations.great, GreatFixtures.lagos))
+
+    @Test
+    fun `gran estacion glaciar`() = assertRules(Scene("gran glaciar", Stations.great, GreatFixtures.glaciar))
+
+    @Test
+    fun `gran estacion picos`() = assertRules(Scene("gran picos", Stations.great, GreatFixtures.picos))
+
+    @Test
+    fun `mejoras y una zona nueva a mitad de la simulacion`() {
+        val chairs = cola.copy(lifts = mapOf("debutantes" to 3), slopes = mapOf("conejo" to 1, "ardilla" to 1))
+        val middle = chairs.copy(
+            zone = 2,
+            lifts = chairs.lifts + mapOf("collado" to 1, "bosque" to 1, "prado" to 1),
+            slopes = chairs.slopes + mapOf("pinar" to 1, "bosque" to 1, "prado" to 1),
+        )
+        val wider = middle.copy(slopes = middle.slopes.mapValues { it.value + 4 }, lifts = middle.lifts + ("debutantes" to 4))
+        assertRules(Scene("mejoras a mitad", Stations.first, cola, listOf(30f to chairs, 60f to middle, 90f to wider)))
+    }
+
+    @Test
+    fun `de telesilla a telecabina con gente subiendo`() {
+        val v = GreatFixtures.valle
+        val gondola = v.copy(lifts = v.lifts + ("valle" to 6))
+        val tram = gondola.copy(lifts = gondola.lifts + mapOf("valle" to 7, "solana" to 6))
+        assertRules(Scene("telesilla → telecabina", Stations.great, v, listOf(30f to gondola, 70f to tram)))
+    }
+
+    @Test
+    fun `nodo de montana sin pista abierta`() {
+        // No pasa jugando (construir un remonte abre su pista), pero la simulación no debe romperse.
+        val closed = cumbre.copy(slopes = cumbre.slopes + mapOf("cumbre" to 0, "aguila" to 0))
+        assertRules(Scene("cumbre sin bajada", Stations.first, closed))
+    }
+
+    private companion object {
+        /** Lienzo de la montaña en un móvil (dp), como en las capturas. */
+        const val W = 392f
+        const val H = 420f
+        const val PREWARM = 60f
+
+        val fluida: GameState = GameEngine.newGame().copy(generators = mapOf("taquillero" to 3))
+        val cola: GameState = GameEngine.newGame().copy(generators = mapOf("taquillero" to 9, "cartel" to 1))
+        /** Remontes de sobra y una sola pista verde: el cuello de botella son las pistas. */
+        val pistasLlenas: GameState = GameEngine.newGame().copy(
+            generators = mapOf("taquillero" to 25, "cartel" to 12),
+            lifts = mapOf("debutantes" to 4),
+            slopes = mapOf("conejo" to 1),
+        )
+        val zonaMedia: GameState = GameEngine.newGame().copy(
+            zone = 2,
+            generators = mapOf("taquillero" to 25, "cartel" to 12, "web" to 2),
+            lifts = mapOf("debutantes" to 3, "prado" to 2, "collado" to 2, "bosque" to 1),
+            slopes = mapOf("conejo" to 4, "ardilla" to 2, "prado" to 3, "mirador" to 1, "pinar" to 2, "collado" to 1, "bosque" to 1),
+            services = mapOf("cafeteria" to 5, "alquiler" to 3),
+            reputation = 4.0,
+        )
+        val cumbre: GameState = GameEngine.newGame().copy(
+            zone = 3,
+            generators = mapOf("taquillero" to 100, "cartel" to 100, "web" to 25, "autobus" to 10),
+            lifts = mapOf("debutantes" to 6, "prado" to 5, "collado" to 5, "bosque" to 6, "cumbre" to 4, "glaciar" to 5),
+            slopes = mapOf(
+                "conejo" to 8, "ardilla" to 7, "prado" to 8, "mirador" to 7, "pinar" to 7, "collado" to 6,
+                "bosque" to 7, "rebeco" to 6, "cumbre" to 6, "aguila" to 5, "glaciar" to 6, "diablo" to 5,
+            ),
+            services = mapOf("cafeteria" to 50, "alquiler" to 40, "escuela" to 30, "tienda" to 20, "restaurante" to 10),
+            reputation = 4.5,
+        )
     }
 }
