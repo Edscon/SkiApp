@@ -50,6 +50,25 @@ class FmtTest {
     }
 
     @Test
+    fun `cifras exactas y multiplicadores de los pop-ups del HUD`() {
+        assertEquals("0", Fmt.exact(0.0))
+        assertEquals("15,37", Fmt.exact(15.3749))
+        assertEquals("12,5", Fmt.exact(12.5))
+        assertEquals("5", Fmt.exact(5.0))
+        assertEquals("100", Fmt.exact(99.999))
+        assertEquals("375", Fmt.exact(374.62))
+        assertEquals("104.321", Fmt.exact(104_321.4))
+        assertEquals("725.031.234.567.890", Fmt.exact(725_031_234_567_890.0))
+        assertEquals("-1.200", Fmt.exact(-1_200.0))
+        // Desde mil billones un Double ya no guarda todas las cifras: forma compacta.
+        assertEquals("1,2 Qa", Fmt.exact(1.2e15))
+        assertEquals("×1,38", Fmt.factor(1.375))
+        assertEquals("×3", Fmt.factor(3.0))
+        assertEquals("×0,5", Fmt.factor(0.5))
+        assertEquals("×1,1", Fmt.factor(1.1))
+    }
+
+    @Test
     fun `unidades y duraciones`() {
         assertEquals("1,2 K €", Fmt.money(1_200.0))
         assertEquals("82 %", Fmt.percent(0.82))

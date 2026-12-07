@@ -131,6 +131,8 @@ fun GameScreen(
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showProgress by rememberSaveable { mutableStateOf(false) }
     var showTurbo by rememberSaveable { mutableStateOf(false) }
+    // El pop-up del HUD abierto (dinero, esquiadores o estrella), si hay uno.
+    var info by rememberSaveable { mutableStateOf<HudInfo?>(null) }
     val sim = remember { SkierSim(state.station) }
     val view = LocalView.current
     val onBought = {
@@ -166,7 +168,7 @@ fun GameScreen(
         // pantalla: se ven dos o tres tarjetas y la montaña se queda con la mitad.
         val contentHeight = (maxHeight * 0.30f).coerceIn(170.dp, 280.dp)
         Column(Modifier.fillMaxSize()) {
-            Hud(state, eco, Modifier.statusBarsPadding()) {
+            Hud(state, eco, Modifier.statusBarsPadding(), onInfo = { info = it }) {
                 if (adsOn && (adReady || state.progress.turbo)) {
                     TurboButton(state.progress.turboSeconds, onClick = { showTurbo = true })
                 }
@@ -245,6 +247,7 @@ fun GameScreen(
             onDismiss = { showTurbo = false },
         )
     }
+    info?.let { HudInfoDialog(it, state, eco, onDismiss = { info = null }) }
     if (showSettings) {
         SettingsDialog(
             state = state,

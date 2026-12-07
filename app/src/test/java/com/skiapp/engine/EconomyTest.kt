@@ -5,6 +5,10 @@ import com.skiapp.data.Stations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
 
 class EconomyTest {
     private val fresh = GameEngine.newGame()
@@ -19,6 +23,51 @@ class EconomyTest {
         assertEquals(0.0, eco.incomePerSecond, 1e-9)
         assertEquals(Bottleneck.NONE, eco.bottleneck)
         assertEquals(5.0, eco.clickValue, 1e-9)
+    }
+
+    @Test
+    fun `los pop-ups del HUD cuadran con la economia`() {
+        // Lo que enseñan al tocar el dinero, los esquiadores y la estrella, factor a factor, da
+        // justo lo que calcula la economía: al empezar, con colas y con todo a la vez (zona 2,
+        // servicios, mejoras de colas, Cristales, logros, nevada y Turbo).
+        val states = listOf(
+            fresh,
+            fresh.copy(generators = mapOf("taquillero" to 20), reputation = 4.2),
+            fresh.copy(
+                zone = 2, reputation = 3.7,
+                generators = mapOf("taquillero" to 25, "cartel" to 12, "web" to 2),
+                lifts = mapOf("debutantes" to 3, "prado" to 2, "collado" to 2, "bosque" to 1),
+                slopes = mapOf("conejo" to 4, "ardilla" to 2, "prado" to 3, "mirador" to 1, "pinar" to 2, "collado" to 1, "bosque" to 1),
+                services = mapOf("cafeteria" to 10, "alquiler" to 3),
+                upgrades = setOf("megafonia", "canones"),
+                weather = Weather(snowLeft = 30.0),
+                progress = Progress(crystalsEarned = 12, achievements = setOf("estrellas"), turboSeconds = 600.0),
+            ),
+        )
+        for ((i, s) in states.withIndex()) {
+            val eco = Economy.of(s)
+            val m = eco.modifiers
+            fun same(what: String, expected: Double, actual: Double) =
+                assertEquals("estado $i: $what", expected, actual, 1e-9 * max(1.0, abs(expected)))
+            // Dinero.
+            same("multiplicadores", eco.incomeMult, m.permanentBonus * m.snowMult * m.turboMult)
+            same("ingresos", eco.incomePerSecond, eco.served / 60.0 * (eco.ticketPrice + eco.serviceSpend * eco.satisfaction) * eco.incomeMult)
+            // Esquiadores.
+            same("demanda", eco.demand, eco.baseDemand * eco.reputationMult * eco.varietyMult * eco.demandMult)
+            same("capacidad", eco.capacity, min(eco.liftCapacity, eco.slopeCapacity))
+            same("atendidos", eco.served, min(eco.demand, eco.capacity))
+            // Estrella: multiplica la demanda y va hacia satisfacción × 5.
+            val repMult = Balance.REP_MULT_MIN + (Balance.REP_MULT_MAX - Balance.REP_MULT_MIN) * s.reputation / Balance.REP_MAX
+            same("multiplicador de la reputación", eco.reputationMult, repMult)
+            val dt = 0.1
+            val next = GameEngine.tick(s, dt)
+            val target = s.reputation + (next.reputation - s.reputation) / (1.0 - exp(-dt / Balance.REP_TAU_SECONDS))
+            same("hacia dónde va la reputación", eco.satisfaction * Balance.REP_MAX, target)
+        }
+        // El tercero lo tiene todo: que no se quede ninguna fila sin probar.
+        val all = Economy.of(states[2]).modifiers
+        assertTrue(all.permanentBonus > 1.0 && all.snowMult > 1.0 && all.turboMult > 1.0)
+        assertTrue(all.queueTolerance > 1.0 && all.satisfactionFloor > 0.0)
     }
 
     @Test

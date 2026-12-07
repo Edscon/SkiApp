@@ -28,6 +28,9 @@ estabas y +25 % de Cristales al cerrar la temporada. No hay banners ni anuncios 
 Si lo permites, el móvil te avisa cuando la estación llega al tope de lo que gana sin ti: «Tu
 estación está a tope: vuelve a cobrar».
 
+Al tocar el dinero, los esquiadores o la estrella de arriba, un pop-up explica la cifra: su valor
+exacto y de dónde sale.
+
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
   <img src="docs/img/cuello_botella.png" width="240" alt="Cuello de botella en los remontes: cola naranja y roja">
@@ -45,6 +48,11 @@ estación está a tope: vuelve a cobrar».
   <img src="docs/img/logros.png" width="240" alt="Hoja Progreso: los tres logros más cercanos, cada uno con su barra y su porcentaje">
   <img src="docs/img/nevada.png" width="240" alt="Nevada: copos sobre la montaña, el aviso «¡Nevada! Ingresos ×3 durante 1 min» y «×3» junto a los €/s del HUD">
   <img src="docs/img/turbo.png" width="240" alt="Diálogo del Turbo: ingresos ×2 durante 1 h por anuncio, quedan 2 h 30 min y el botón «Ver anuncio: +1 h»; en el HUD, la cuenta atrás 2:30">
+</p>
+<p>
+  <img src="docs/img/info_reputacion.png" width="240" alt="Pop-up de la estrella: 4,40 ★ de 5, para qué sirve, cuánto multiplica ahora la demanda, la satisfacción y hacia dónde va (4,51 ★)">
+  <img src="docs/img/info_dinero.png" width="240" alt="Pop-up del dinero: 2.100.000.000 € y los ingresos por segundo, factor a factor: atendidos, forfait, servicios × satisfacción, Cristales y logros, Turbo">
+  <img src="docs/img/info_esquiadores.png" width="240" alt="Pop-up de los esquiadores: 375 esq/min, la demanda (afluencia × reputación × variedad) frente a la capacidad de remontes y pistas">
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
@@ -119,15 +127,15 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 142 tests JVM, rápidos y sin emulador:
+Son 144 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
 | `engine/CostsTest` | Costes geométricos, compra ×10 y Máx (serie geométrica) y bordes de lo asequible |
-| `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos |
+| `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos; y que las cuentas de los pop-ups del HUD dan justo sus cifras |
 | `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick y reinicio |
 | `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos, cuándo se avisa y a qué hora sale «Tu estación está a tope» (nunca con el aviso apagado ni sin nada que ganar) |
-| `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
+| `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), las cifras exactas (104.321) y los multiplicadores (×1,38) de los pop-ups, duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
 | `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía |
 | `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
 | `engine/GreatStationTest` | Cuándo se puede estrenar la Gran Estación, qué se conserva al mudarse, que allí se siguen cerrando temporadas, sus tablas propias (teleférico, contenido nuevo) y el snowpark como quinto color |
@@ -149,20 +157,20 @@ Son 142 tests JVM, rápidos y sin emulador:
 ./gradlew test -PuiTests
 ```
 
-Añade 67 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 71 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
 las fichas, el aviso offline, los ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas,
-estrenar la Gran Estación y la lista de logros) y tocar la nube de nevada. Los anuncios se prueban
-con un `AdService` falso: no salen antes de la Zona media, sus botones solo se ven con un anuncio
-cargado y el premio solo llega si se ve entero. Y que todo lo que se toca mida al menos 48 dp, en
-todas las pantallas y en la montaña (`MountainTouchTest`). El aviso de estación a tope se prueba
-con la alarma y las notificaciones de Robolectric (`FullReminderTest`): se programa al salir, se
-cancela al volver y sin permiso no sale; su permiso se pide al cerrar el primer «Mientras no
-estabas…». También guardan capturas
-en `app/screenshots/`, entre ellas la llegada a la Gran Estación y sus cuatro zonas con estados
-sacados de la partida del bot, los dos cuellos de botella, una mejora a mitad y un primer plano de
-la entrada del teleférico con cola. Son más lentos y la primera vez descargan la imagen de Android de Robolectric,
-así que solo se compilan con `-PuiTests`.
+estrenar la Gran Estación y la lista de logros), tocar la nube de nevada y los pop-ups de las cifras
+del HUD. Los anuncios se prueban con un `AdService` falso: no salen antes de la Zona media, sus
+botones solo se ven con un anuncio cargado y el premio solo llega si se ve entero. Y que todo lo que
+se toca mida al menos 48 dp, en todas las pantallas (también los pop-ups) y en la montaña
+(`MountainTouchTest`). El aviso de estación a tope se prueba con la alarma y las notificaciones de
+Robolectric (`FullReminderTest`): se programa al salir, se cancela al volver y sin permiso no sale;
+su permiso se pide al cerrar el primer «Mientras no estabas…». También guardan capturas en
+`app/screenshots/`, entre ellas la llegada a la Gran Estación y sus cuatro zonas con estados sacados
+de la partida del bot, los dos cuellos de botella, una mejora a mitad y un primer plano de la
+entrada del teleférico con cola. Son más lentos y la primera vez descargan la imagen de Android de
+Robolectric, así que solo se compilan con `-PuiTests`.
 
 ## Ajustar el balance
 
@@ -248,7 +256,8 @@ app/src/main/java/com/skiapp/
     ├── GameViewModel.kt     Bucle a 10 Hz, StateFlows, autoguardado, offline y acciones
     ├── GameActions.kt       Lo que la interfaz puede pedirle al juego
     ├── GameScreen.kt        HUD + montaña + panel; aviso de cuello de botella, fichas y diálogos
-    ├── Hud.kt               Dinero, €/s, esq/min, reputación y barra demanda/capacidad
+    ├── Hud.kt               Dinero, €/s, esq/min, reputación y barra demanda/capacidad (se tocan)
+    ├── HudInfo.kt           Pop-ups del HUD: de dónde salen el dinero, los esquiadores y la reputación
     ├── MountainView.kt      Canvas con bucle de frames, toques y texto flotante «+5 €»
     ├── WeatherLayer.kt      La nube de nevada que cruza la pantalla y los copos mientras nieva
     ├── AdViews.kt           Botón y diálogo del Turbo, y los botones de «ver anuncio»
@@ -375,6 +384,8 @@ cambian algo visible.
   HUD. Así, al aparecer y desaparecer, no mueve la montaña ni el panel.
 - El panel de compras tiene altura fija: cambiar de pestaña no mueve la montaña. Su lista mide un
   30 % del alto de la pantalla (entre 170 y 280 dp).
+- Las cifras del HUD se tocan: el dinero, los esquiadores y la estrella abren un pop-up con la cifra
+  exacta y de dónde sale (ver «Pop-ups del HUD»).
 - Tocar la Taquilla siempre vende, así que no tiene ficha. Los remontes, pistas, edificios y el
   cartel de la zona siguiente sí abren su ficha.
 - Los ajustes van en un diálogo (engranaje del HUD) con vibración, aviso de estación a tope,
@@ -803,6 +814,32 @@ pantalla. Su lista pasa de un 38 % del alto de la pantalla (entre 200 y 340 dp) 
 170 y 280 dp). En un móvil de 850 a 915 dp de alto, el panel empieza unos 65 dp más abajo y la
 montaña se queda con la mitad de la pantalla. Se siguen viendo dos o tres tarjetas, y plegado
 (con la flecha de la derecha de las pestañas) sigue mostrando solo las pestañas.
+
+**Pop-ups del HUD.** El jugador preguntó para qué sirve la estrella y pidió que, al tocarla, lo
+explicara un pop-up; y lo mismo con el dinero y los esquiadores, con el número exacto y de dónde
+sale. Cada pop-up da la cifra exacta en grande, qué es, y la cuenta fila a fila con los números del
+momento:
+
+- **Estrella (Reputación).** La reputación con dos decimales (4,40 ★ de 5) y para qué sirve:
+  multiplica a los que quieren venir, ×0,5 con 0 ★, ×1 con 2,5 ★ y ×1,5 con 5 ★. Debajo, cuánto
+  multiplica ahora, demanda / capacidad, la tolerancia a colas y el mínimo de satisfacción (si hay
+  mejoras que los den), la satisfacción y hacia dónde va: satisfacción × 5, a la que se acerca en
+  más o menos un minuto. La nota de debajo da la fórmula; con la Megafonía o las Colas VIP, con su
+  margen. Acaba con cómo subirla.
+- **Dinero.** La cifra exacta (2.100.000.000 €) y los ingresos por segundo, factor a factor: los
+  esquiadores atendidos, el forfait, servicios × satisfacción y los multiplicadores que actúan
+  (Cristales y logros, nevada, Turbo). Debajo, lo que da cada toque en la Taquilla.
+- **Esquiadores.** Los atendidos por minuto: la demanda (afluencia × reputación × variedad ×
+  mejoras) frente a la capacidad, la menor de remontes y pistas. Acaba diciendo qué los frena: los
+  remontes, las pistas o nada.
+- Se abren tocando la cifra o su icono. Los €/s y la nevada también abren el del dinero, y la barra
+  demanda/capacidad, el de los esquiadores. El HUD no cambia de tamaño: Compose ya amplía la zona de
+  toque de cada cifra hasta los 48 dp, y el test lo comprueba.
+- Las cuentas son las mismas que usa la economía. `EconomyTest` comprueba, en tres partidas (la
+  nueva, una con 20 Taquilleros y otra con todos los multiplicadores), que las filas dan justo las
+  cifras del HUD y que la reputación va hacia satisfacción × 5.
+
+La economía y el ritmo no cambian.
 
 ## Limitaciones conocidas
 

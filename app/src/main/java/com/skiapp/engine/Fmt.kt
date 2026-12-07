@@ -51,14 +51,24 @@ object Fmt {
         if (value.isNaN() || value.isInfinite()) return compact(value)
         val v = abs(value)
         if (v >= 1e6) return compact(value).replace(",0 ", " ")
-        val digits = v.roundToLong().toString()
-        val grouped = StringBuilder()
-        for ((i, c) in digits.withIndex()) {
-            if (i > 0 && (digits.length - i) % 3 == 0) grouped.append('.')
-            grouped.append(c)
-        }
-        return (if (value < 0) "-" else "") + grouped
+        return (if (value < 0) "-" else "") + grouped(v.roundToLong())
     }
+
+    /**
+     * La cifra entera, sin abreviar (los pop-ups del HUD): 15,37 · 104.321 · 725.031.234.567.890.
+     * Por debajo de 100 lleva hasta dos decimales. Desde mil billones (1e15), donde un Double ya no
+     * guarda todas las cifras, vuelve a la forma compacta.
+     */
+    fun exact(value: Double): String {
+        if (value.isNaN() || value.isInfinite()) return compact(value)
+        val v = abs(value)
+        if (v >= 1e15) return compact(value)
+        val digits = if (v < 100.0) trimmed(v, 2) else grouped(v.roundToLong())
+        return (if (value < 0 && digits != "0") "-" else "") + digits
+    }
+
+    /** Un multiplicador, con hasta dos decimales: ×1,38 · ×3 · ×0,5. */
+    fun factor(value: Double): String = "×" + trimmed(value, 2)
 
     fun perSecond(value: Double): String = compact(value) + " €/s"
 
@@ -109,6 +119,17 @@ object Fmt {
         val intPart = r / factor
         val frac = (r % factor).toString().padStart(decimals, '0')
         return "$intPart,$frac"
+    }
+
+    /** 1234567 → "1.234.567". */
+    private fun grouped(n: Long): String {
+        val digits = n.toString()
+        val sb = StringBuilder()
+        for ((i, c) in digits.withIndex()) {
+            if (i > 0 && (digits.length - i) % 3 == 0) sb.append('.')
+            sb.append(c)
+        }
+        return sb.toString()
     }
 
     /** Como [fixed] pero sin ceros decimales sobrantes: 5,0 → 5; 2,50 → 2,5. */

@@ -127,6 +127,58 @@
     <string name="hud_demand_capacity">Demanda %1$s / capacidad %2$s esq/min</string>
     <string name="hud_reputation_cd">Reputación: %1$s de 5 estrellas</string>
     <string name="hud_money_cd">Dinero: %1$s</string>
+    <string name="hud_income_cd">Ingresos: +%1$s €/s</string>
+    <string name="hud_skiers_cd">Esquiadores: %1$s esq/min</string>
+
+    <!-- Pop-ups del HUD: qué es cada cifra, su valor exacto y de dónde sale -->
+    <string name="info_more">Ver de dónde sale</string>
+    <string name="info_money_title">Dinero</string>
+    <string name="info_money_value">%1$s €</string>
+    <string name="info_money_body">Lo pagan los esquiadores que atiendes: el forfait y lo que gastan en los servicios, según lo contentos que están.</string>
+    <string name="info_served">Esquiadores atendidos</string>
+    <string name="info_ticket">Forfait</string>
+    <string name="info_services">Servicios × satisfacción</string>
+    <string name="info_services_value">%1$s € × %2$s</string>
+    <string name="info_permanent">Cristales y logros</string>
+    <string name="info_snow">Nevada</string>
+    <string name="info_turbo">Turbo</string>
+    <string name="info_income">Ingresos</string>
+    <string name="info_income_value">%1$s €/s</string>
+    <string name="info_income_formula">Ingresos = esquiadores/min ÷ 60 × (forfait + servicios × satisfacción) × multiplicadores.</string>
+    <string name="info_tap">Cada toque en la Taquilla</string>
+    <string name="info_skiers_title">Esquiadores</string>
+    <string name="info_skiers_value">%1$s esq/min</string>
+    <string name="info_skiers_body">Los que esquían cada minuto: los que quieren venir, si caben en tus remontes y pistas. Solo pagan estos.</string>
+    <string name="info_inflow">Afluencia</string>
+    <string name="info_rep_mult">× Reputación (%1$s ★)</string>
+    <plurals name="info_variety">
+        <item quantity="one">× Variedad (%1$d color de pista)</item>
+        <item quantity="many">× Variedad (%1$d colores de pista)</item>
+        <item quantity="other">× Variedad (%1$d colores de pista)</item>
+    </plurals>
+    <string name="info_demand_upgrades">× Mejoras</string>
+    <string name="info_demand">= Demanda</string>
+    <string name="info_lifts">Remontes</string>
+    <string name="info_slopes">Pistas</string>
+    <string name="info_capacity">Capacidad (la menor)</string>
+    <string name="info_skiers_formula">Esquiadores = la menor de demanda y capacidad. La afluencia sale de lo que compras en Afluencia: Taquilleros, carteles…</string>
+    <string name="info_skiers_room">Te sobra capacidad: con más afluencia vendrían más esquiadores.</string>
+    <string name="info_skiers_lifts">Quieren venir más de los que caben: se forman colas y baja la reputación. Mejora los remontes.</string>
+    <string name="info_skiers_slopes">Quieren venir más de los que caben: se forman colas y baja la reputación. Mejora las pistas.</string>
+    <string name="info_rep_title">Reputación</string>
+    <string name="info_rep_value">%1$s ★ de 5</string>
+    <string name="info_rep_body">Cuánto gusta tu estación. Multiplica a los que quieren venir: %1$s con 0 ★, %2$s con %3$s ★ y %4$s con %5$s ★.</string>
+    <string name="info_rep_now">Ahora multiplica la demanda</string>
+    <string name="info_load">Demanda / capacidad</string>
+    <string name="info_tolerance">Aguantan más cola (mejoras)</string>
+    <string name="info_tolerance_value">+%1$s</string>
+    <string name="info_floor">Satisfacción mínima (mejoras)</string>
+    <string name="info_satisfaction">Satisfacción</string>
+    <string name="info_rep_target">Va hacia</string>
+    <string name="info_rep_target_value">%1$s ★</string>
+    <string name="info_rep_formula">La satisfacción es del 100 % mientras la demanda cabe; si no, baja: 1 ÷ (demanda / capacidad)². La reputación se acerca a satisfacción × 5 en más o menos un minuto.</string>
+    <string name="info_rep_formula_tolerance">La satisfacción es del 100 %% mientras la demanda / capacidad no pasa de %1$s; si no, baja: 1 ÷ (demanda / capacidad ÷ %2$s)². La reputación se acerca a satisfacción × 5 en más o menos un minuto.</string>
+    <string name="info_rep_tip">Para subirla: más capacidad en remontes y pistas, o mejoras como la Megafonía de colas o los Cañones de nieve.</string>
     <string name="bottleneck_lifts">Cuello de botella: Remontes</string>
     <string name="bottleneck_slopes">Cuello de botella: Pistas</string>
     <string name="settings">Ajustes</string>

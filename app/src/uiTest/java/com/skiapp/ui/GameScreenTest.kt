@@ -837,6 +837,87 @@ class GameScreenTest {
         captureScreenRoboImage(File(dir, "pantalla_24_cierre_anuncio.png").path)
     }
 
+    // --- Pop-ups del HUD ---
+
+    /** Toca la cifra del HUD que abre el pop-up de [info]. */
+    private fun openInfo(s: GameState, info: HudInfo) {
+        val eco = Economy.of(s)
+        val cd = when (info) {
+            HudInfo.MONEY -> context.getString(R.string.hud_money_cd, Fmt.money(s.money))
+            HudInfo.SKIERS -> context.getString(R.string.hud_skiers_cd, Fmt.compact(eco.served))
+            HudInfo.REPUTATION -> context.getString(R.string.hud_reputation_cd, Fmt.oneDecimal(s.reputation))
+        }
+        compose.onNodeWithContentDescription(cd).performClick()
+    }
+
+    private fun closeInfo() {
+        compose.onNodeWithText(context.getString(R.string.close)).performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun tocarElDineroLosEsquiadoresOLaEstrellaExplicaDeDondeSale() {
+        // Con la Megafonía (aguantan un 10 % más de cola) y los Cañones (satisfacción mínima).
+        val game = FakeGame(zoneReady().copy(upgrades = setOf("megafonia", "canones")))
+        show(game)
+        val s = game.state
+        val eco = Economy.of(s)
+        // El dinero: la cifra exacta y los ingresos por segundo.
+        openInfo(s, HudInfo.MONEY)
+        compose.onNodeWithText(context.getString(R.string.info_money_title)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.info_money_value, Fmt.exact(s.money))).assertExists()
+        compose.onNodeWithText(context.getString(R.string.info_income_value, Fmt.exact(eco.incomePerSecond))).assertExists()
+        closeInfo()
+        // Los esquiadores: la menor de demanda y capacidad. Aquí mandan las pistas, así que esa cifra
+        // sale en el HUD, en grande, en las pistas y en la capacidad; la demanda sale una sola vez.
+        openInfo(s, HudInfo.SKIERS)
+        compose.onNodeWithText(context.getString(R.string.info_skiers_value, Fmt.exact(eco.demand))).assertExists()
+        compose.onNodeWithText(context.getString(R.string.info_capacity)).assertExists()
+        closeInfo()
+        // La barra de demanda abre el mismo.
+        compose.onNodeWithText(context.getString(R.string.hud_demand_capacity, Fmt.compact(eco.demand), Fmt.compact(eco.capacity)))
+            .performClick()
+        compose.onNodeWithText(context.getString(R.string.info_capacity)).assertExists()
+        closeInfo()
+        // La estrella: la reputación exacta y hacia dónde va.
+        openInfo(s, HudInfo.REPUTATION)
+        compose.onNodeWithText(context.getString(R.string.info_rep_value, Fmt.fixed(s.reputation, 2))).assertExists()
+        val target = Fmt.fixed(eco.satisfaction * Balance.REP_MAX, 2)
+        compose.onNodeWithText(context.getString(R.string.info_rep_target_value, target)).assertExists()
+        // Las mejoras salen en la cuenta, y la nota da la fórmula con su margen.
+        compose.onNodeWithText(context.getString(R.string.info_tolerance)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.info_floor)).assertExists()
+        val tolerance = eco.modifiers.queueTolerance
+        compose.onNodeWithText(context.getString(R.string.info_rep_formula_tolerance, Fmt.percent(tolerance), Fmt.exact(tolerance)))
+            .assertExists()
+        closeInfo()
+        compose.onNodeWithText(context.getString(R.string.info_rep_title)).assertDoesNotExist()
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun infoShot(name: String, game: FakeGame, info: HudInfo) {
+        compose.mainClock.autoAdvance = false
+        show(game)
+        repeat(20) { compose.mainClock.advanceTimeByFrame() }
+        openInfo(game.state, info)
+        repeat(30) { compose.mainClock.advanceTimeByFrame() }
+        captureScreenRoboImage(File(dir, "$name.png").path)
+    }
+
+    /** Con Cristales, logros y Turbo, para que salgan las filas de los multiplicadores. */
+    @Test
+    fun capturaInfoDinero() = infoShot(
+        "pantalla_25_info_dinero",
+        FakeGame(summit().let { it.copy(progress = it.progress.copy(turboSeconds = 3600.0)) }),
+        HudInfo.MONEY,
+    )
+
+    @Test
+    fun capturaInfoEsquiadores() = infoShot("pantalla_26_info_esquiadores", FakeGame(zoneReady()), HudInfo.SKIERS)
+
+    @Test
+    fun capturaInfoReputacion() = infoShot("pantalla_27_info_reputacion", FakeGame(zoneReady()), HudInfo.REPUTATION)
+
     // --- Zonas de toque ---
 
     /** Lo que se puede tocar y se ve entero, si mide menos de 48 dp de ancho o de alto. */
@@ -879,6 +960,12 @@ class GameScreenTest {
         small += smallTargets("turbo")
         compose.onNodeWithText(context.getString(R.string.not_now)).performClick()
         compose.waitForIdle()
+        for (info in HudInfo.entries) {
+            openInfo(game.state, info)
+            compose.waitForIdle()
+            small += smallTargets("pop-up ${info.name}")
+            closeInfo()
+        }
         compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
         compose.waitForIdle()
         small += smallTargets("progreso")
