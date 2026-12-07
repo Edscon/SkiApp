@@ -104,6 +104,11 @@ admob.rewardedId=ca-app-pub-0000000000000000/0000000000
 También valen en `~/.gradle/gradle.properties` o con `-Padmob.appId=…`. Si faltan, la versión de
 publicación lleva los de prueba y Gradle avisa.
 
+**Publicar en Google Play.** [docs/play-store.md](docs/play-store.md) explica qué preparar antes de
+la primera versión y qué declarar en Play Console: anuncios, ID de publicidad, seguridad de los
+datos, clasificación y público objetivo. [docs/privacidad.md](docs/privacidad.md) es un borrador de
+la política de privacidad, para completar y publicar en una URL.
+
 ## Tests
 
 ```bash
@@ -137,12 +142,13 @@ Son 117 tests JVM, rápidos y sin emulador:
 ./gradlew test -PuiTests
 ```
 
-Añade 51 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 55 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
 las fichas, el aviso offline, los ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas,
 estrenar la Gran Estación y la lista de logros) y tocar la nube de nevada. Los anuncios se prueban
 con un `AdService` falso: no salen antes de la Zona media, sus botones solo se ven con un anuncio
-cargado y el premio solo llega si se ve entero. También guardan capturas
+cargado y el premio solo llega si se ve entero. Y que todo lo que se toca mida al menos 48 dp, en
+todas las pantallas y en la montaña (`MountainTouchTest`). También guardan capturas
 en `app/screenshots/`, entre ellas la llegada a la Gran Estación y sus zonas con estados sacados de
 la partida del bot. Son más lentos y la primera vez descargan la imagen de Android de Robolectric,
 así que solo se compilan con `-PuiTests`.
@@ -241,7 +247,9 @@ app/src/main/java/com/skiapp/
 ```
 
 Los tests están en `app/src/test` (JVM, con el `AdService` falso) y `app/src/uiTest` (solo con
-`-PuiTests`).
+`-PuiTests`). En `docs/` están el balance ([balance.md](docs/balance.md)), la guía para Play Console
+([play-store.md](docs/play-store.md)) y el borrador de la política de privacidad
+([privacidad.md](docs/privacidad.md)).
 
 ## Modelo de datos
 
@@ -467,6 +475,33 @@ cambian algo visible.
 - Con el Turbo siempre activo, el bot llega a todo un 46 % antes (8 h 41 min frente a 16 h 6 min).
   Sin anuncios cumple todos los hitos, así que el Turbo no hace falta para ninguno.
 
+**Pulido**
+
+- Todo lo que se toca mide al menos 48 dp. En la montaña, algunas zonas de toque eran más pequeñas
+  desde la primera fase, y ahora miden 48 dp:
+  - Los edificios se tocan a 24 dp de su centro y ganan a remontes y pistas, que se pueden tocar en
+    cualquier punto de su recorrido.
+  - Remontes y pistas tienen una franja de 48 dp. Si el dedo cae cerca de dos, gana el más cercano.
+  - El cartel de la zona siguiente se toca en 48 dp de alto, aunque se dibuje más bajo.
+  - La Taquilla ya tenía 64 dp.
+- Las animaciones de la interfaz duran entre 200 y 300 ms. Dos de la montaña son más largas a
+  propósito:
+  - el zoom al abrir una zona (1,6 s), que es el premio de abrirla, como la llegada a la Gran
+    Estación;
+  - el «+5 €» que sube al tocar la Taquilla (0,9 s), que en 300 ms no daría tiempo a leer.
+
+  Los puntos, la nube y la nieve son simulación, no transiciones.
+- Nada depende solo del color:
+  - la barra de demanda escribe el porcentaje;
+  - las pistas dicen su dificultad en su tarjeta y en su ficha, y el snowpark lleva saltos
+    dibujados;
+  - el cartel de zona cambia de candado cuando se puede pagar;
+  - el cuello de botella tiene su aviso con texto;
+  - el Turbo enseña «×2» o su cuenta atrás.
+- El balance final es el de las fases anteriores: el bot sin anuncios cumple todos los objetivos, y
+  con el Turbo va un 46 % más rápido. No hizo falta tocar ningún número.
+- Versión 0.2.0 (`versionCode` 2).
+
 **Técnica**
 
 - El Kotlin integrado de AGP 9 sustituye al plugin `kotlin-android`.
@@ -495,6 +530,8 @@ Se hace por partes, cada una en su commit:
 - [x] **Nevadas**: cada 8–15 min de juego cruza una nube; tocarla da 1 min de ingresos ×3.
 - [x] **Anuncios recompensados**, siempre opcionales: Turbo ×2, «Doblar» y +25 % de Cristales, con
   AdMob y el consentimiento de UMP.
+- [x] **Pulido y publicación**: zonas de toque de 48 dp también en la montaña, versión 0.2.0, la
+  guía para Play Console y un borrador de la política de privacidad.
 
 Fuera de esta fase, la arquitectura admite sin rehacer nada:
 

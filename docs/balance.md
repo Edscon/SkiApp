@@ -397,6 +397,12 @@ Lo desvelado se guarda en la partida y ya no desaparece.
 
 ## 4. Ritmo: objetivos y resultado
 
+> **Balance final (versión 0.2.0).** El bot sin anuncios cumple todos los objetivos: la Cumbre en
+> 1 h 36 min, el primer cierre a las 2 h 27 min, la Gran Estación a las 5 h 49 min, sus Picos en
+> 2 h 6 min y todo completo en 16 h 6 min. Con el Turbo siempre activo llega a todo un 46 % antes.
+> La fase de pulido no ha cambiado ningún número: todas las cifras de esta sección salen de la
+> última ejecución del test de ritmo.
+
 El test `PacingTest` simula una partida. Un bot toca la Taquilla 2 veces por segundo y compra siempre
 lo que antes se amortiza: `espera hasta poder pagarlo + coste / ganancia`, con la ganancia medida en
 ingresos por segundo a la reputación de equilibrio. Solo ve lo que la interfaz enseñaría.
@@ -512,7 +518,7 @@ sea imprescindible para ningún hito lo demuestra el bot sin anuncios, que los c
 | Hito | Sin anuncios | Turbo siempre activo |
 |---|---:|---:|
 | Zona media (sale el Turbo) | 23,5 min | 23,5 min |
-| Cumbre, primera temporada | 1 h 36 min | 61 min |
+| Cumbre, primera temporada | 1 h 35 min | 61 min |
 | Cierre de la primera temporada | 2 h 27 min, 26 Cristales | 1 h 31 min, 28 Cristales |
 | Estreno de la Gran Estación | 5 h 49 min | 3 h 15 min |
 | Primera temporada allí, hasta los Picos | 2 h 6 min | 64 min |

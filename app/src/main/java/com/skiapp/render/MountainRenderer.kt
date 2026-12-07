@@ -305,7 +305,11 @@ class MountainRenderer(private val density: Float) {
                     with(painter) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(tint)) }
                 }
                 drawText(lay, topLeft = Offset(left + padH + icon + dp(6f), cy - lay.size.height / 2f))
-                zoneRect[0] = left; zoneRect[1] = top; zoneRect[2] = left + w; zoneRect[3] = top + h
+                // El cartel mide menos de 48 dp de alto: la zona de toque se amplía, el dibujo no.
+                val padX = max(0f, dp(2 * TOUCH_DP) - w) / 2f
+                val padY = max(0f, dp(2 * TOUCH_DP) - h) / 2f
+                zoneRect[0] = left - padX; zoneRect[1] = top - padY
+                zoneRect[2] = left + w + padX; zoneRect[3] = top + h + padY
                 zoneRectValid = true
             }
         }
@@ -533,13 +537,20 @@ class MountainRenderer(private val density: Float) {
         if (zoneRectValid && px in zoneRect[0]..zoneRect[2] && py in zoneRect[1]..zoneRect[3]) {
             return Selection.Zone(s.zone + 1)
         }
+        // Los edificios son pequeños y van encima: ganan a remontes y pistas, que se pueden tocar
+        // en cualquier punto de su recorrido. Entre los del mismo tipo gana el más cercano.
+        var best: Selection? = null
+        var bestD = dp(TOUCH_DP)
         for (def in st.services) {
             if (s.serviceCount(def.id) <= 0) continue
             val spot = map.serviceSpots[def.id] ?: continue
-            if (dist(px, py, cam.sx(spot.x), cam.sy(spot.y)) <= dp(18f)) return Selection.Service(def.id)
+            val d = dist(px, py, cam.sx(spot.x), cam.sy(spot.y))
+            if (d < bestD) {
+                bestD = d
+                best = Selection.Service(def.id)
+            }
         }
-        var best: Selection? = null
-        var bestD = dp(16f)
+        if (best != null) return best
         for (geo in geos.lifts) {
             val slot = geo.slot
             if (slot.zone > s.zone && s.liftLevel(slot.id) <= 0) continue
@@ -589,6 +600,8 @@ class MountainRenderer(private val density: Float) {
         const val FOG_BAND_DP = 40f
         const val DOT_RADIUS_DP = 2.25f
         const val TICKET_TOUCH_DP = 32f
+        /** Radio de toque de edificios, remontes, pistas y cartel: 48 dp de lado, el mínimo de Material. */
+        const val TOUCH_DP = 24f
         const val FLOAT_SECONDS = 0.9f
         /** Dónde van los saltos a lo largo de una pista de snowpark. */
         private val KICKERS = floatArrayOf(0.3f, 0.55f, 0.8f)

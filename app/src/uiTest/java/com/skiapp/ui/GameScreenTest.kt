@@ -3,11 +3,13 @@ package com.skiapp.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -784,5 +786,56 @@ class GameScreenTest {
         compose.onNodeWithText(context.getString(R.string.season_close)).performScrollTo().performClick()
         compose.waitForIdle()
         captureScreenRoboImage(File(dir, "pantalla_24_cierre_anuncio.png").path)
+    }
+
+    // --- Zonas de toque ---
+
+    /** Lo que se puede tocar y se ve entero, si mide menos de 48 dp de ancho o de alto. */
+    private fun smallTargets(where: String): List<String> {
+        val min = with(compose.density) { 48.dp.toPx() } - 1f
+        return compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
+            .filter { n ->
+                // Lo que asoma por el borde de una lista con scroll mide menos solo en pantalla.
+                val whole = n.boundsInRoot.width >= n.size.width - 1 && n.boundsInRoot.height >= n.size.height - 1
+                val t = n.touchBoundsInRoot
+                whole && (t.width < min || t.height < min)
+            }
+            .map { n ->
+                val label = n.config.getOrElseNullable(SemanticsProperties.Text) { null }?.joinToString()
+                    ?: n.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }?.joinToString()
+                "$where: «$label»"
+            }
+    }
+
+    @Test
+    fun todoLoQueSeTocaMideAlMenos48dp() {
+        val small = ArrayList<String>()
+        val game = FakeGame(summit().let { it.copy(progress = it.progress.copy(turboSeconds = 3600.0)) }, offlineReport())
+        show(game, ads = FakeAdService(privacy = true))
+        small += smallTargets("offline")
+        game.dismissOffline()
+        compose.waitForIdle()
+        for (tab in ShopTab.entries) {
+            tabNode(tab).performClick()
+            compose.waitForIdle()
+            small += smallTargets("pestaña ${tab.name}")
+        }
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        compose.waitForIdle()
+        small += smallTargets("ajustes")
+        compose.onNodeWithText(context.getString(R.string.close)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(context.getString(R.string.turbo_active_cd, turboMult, Fmt.duration(3600.0))).performClick()
+        compose.waitForIdle()
+        small += smallTargets("turbo")
+        compose.onNodeWithText(context.getString(R.string.not_now)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(context.getString(R.string.progress)).performClick()
+        compose.waitForIdle()
+        small += smallTargets("progreso")
+        compose.onNodeWithText(context.getString(R.string.season_close)).performScrollTo().performClick()
+        compose.waitForIdle()
+        small += smallTargets("cierre")
+        assertEquals(emptyList<String>(), small)
     }
 }
