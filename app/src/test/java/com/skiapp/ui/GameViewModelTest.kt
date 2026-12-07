@@ -71,14 +71,18 @@ class GameViewModelTest {
         val first = newVm(store)
         first.onStart()
         runCurrent()
-        assertTrue(first.ready.value)
-        repeat(3) { first.tapTicket() }
-        assertTrue(first.buyGenerator("taquillero", BuyMode.ONE))
-        play(20_000)
-        assertTrue("autoguardado cada 15 s", store.writes >= 1)
-        assertTrue(first.state.value.money > 0.0)
-
-        first.onStop()
+        try {
+            assertTrue(first.ready.value)
+            // 4 toques de 5 € pagan el primer Taquillero (20 €).
+            repeat(4) { first.tapTicket() }
+            assertTrue(first.buyGenerator("taquillero", BuyMode.ONE))
+            play(20_000)
+            assertTrue("autoguardado cada 15 s", store.writes >= 1)
+            assertTrue(first.state.value.money > 0.0)
+        } finally {
+            // Si algo falla, el bucle del juego se para igual y el test no se queda colgado.
+            first.onStop()
+        }
         val closed = store.saved!!
         assertEquals(first.state.value, closed)
         assertEquals(now, closed.lastSeenEpochMs)
@@ -264,7 +268,7 @@ class GameViewModelTest {
         runCurrent()
         play(200)
         val n = vm.notices.value.single() as Notice.AchievementsEarned
-        assertEquals(listOf("servicio", "mejora"), n.ids)
+        assertEquals(listOf("mejora", "servicio"), n.ids)
         vm.onStop()
     }
 

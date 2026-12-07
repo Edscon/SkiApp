@@ -288,9 +288,9 @@ class GameScreenTest {
         compose.onNodeWithText("Remontes").assertDoesNotExist()
 
         val mountain = compose.onNodeWithContentDescription(context.getString(R.string.a11y_mountain))
-        repeat(3) { mountain.performCustomAccessibilityActionWithLabel(context.getString(R.string.a11y_sell)) }
-        assertEquals(15.0, game.state.money, 1e-9)
-        compose.onNodeWithContentDescription(context.getString(R.string.hud_money_cd, "15 €")).assertExists()
+        repeat(4) { mountain.performCustomAccessibilityActionWithLabel(context.getString(R.string.a11y_sell)) }
+        assertEquals(20.0, game.state.money, 1e-9)
+        compose.onNodeWithContentDescription(context.getString(R.string.hud_money_cd, "20 €")).assertExists()
 
         compose.onNodeWithText(context.getString(R.string.action_buy)).performClick()
         assertEquals(1, game.state.generatorCount("taquillero"))

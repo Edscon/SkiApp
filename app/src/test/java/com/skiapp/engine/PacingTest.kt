@@ -1,6 +1,7 @@
 package com.skiapp.engine
 
 import com.skiapp.data.Balance
+import com.skiapp.data.Effect
 import com.skiapp.data.Stations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -95,32 +96,49 @@ class PacingTest {
     }
 
     /**
-     * La afluencia no se dispara. En toda la partida (una foto por minuto), gastar 10 s de ingresos
-     * en Máx de cualquier generador a la vista sube la demanda como mucho un 200 % de la capacidad.
-     * Con los precios de antes, 10 s de ingresos llegaban a subirla 190 veces la capacidad: un
+     * Pasarse de demanda no es fácil (una foto por minuto de la partida entera):
+     * - En la primera temporada, gastar 1 min de ingresos en Máx de cualquier generador a la vista
+     *   sube la demanda como mucho un 150 % de la capacidad, y de mediana, menos de un 50 %.
+     * - En la primera temporada, cada mejora ×2 de un generador cuesta al menos 1 min de ingresos
+     *   cuando sale.
+     * - En toda la partida, 10 s de ingresos en Máx no la suben más de un 120 %.
+     * Con los precios de antes, 1 min de ingresos la subía hasta un 233 % (de mediana, un 59 %), las
+     * mejoras ×2 salían por menos de 1 s de ingresos y 10 s de ingresos la subían hasta un 171 %: un
      * jugador compró 13 Autobuses de golpe y la puso al 1.000 %.
      */
     @Test
-    fun `el Max de un generador no dispara la demanda`() {
-        val jumps = listOf(1.0, 10.0, 60.0).associateWith { maxJumps(fullGame, it) }
-        for ((seconds, j) in jumps) {
-            println("Máx con %.0f s de ingresos: la demanda sube como mucho un %.0f %% de la capacidad (%s); más de un 100 %% en %d de %d minutos".format(
-                seconds, j.worst * 100, j.where, j.over, fullGame.snapshots.size,
-            ))
-        }
-        val j = jumps.getValue(10.0)
-        assertTrue("Máx con 10 s de ingresos: la demanda sube un ${j.worst * 100} % de la capacidad (${j.where})", j.worst <= 2.0)
+    fun `no es facil pasarse de demanda`() {
+        val first = fullGame.seasons.first()
+        val firstSeason = 0.0..first.length
+        val minute = maxJumps(fullGame, 60.0, firstSeason)
+        val tenSeconds = maxJumps(fullGame, 10.0)
+        val boost = cheapestBoost(fullGame, firstSeason)
+        println("Primera temporada, Máx con 1 min de ingresos: la demanda sube de mediana un %.0f %% de la capacidad y como mucho un %.0f %% (%s)".format(
+            minute.median * 100, minute.worst * 100, minute.where,
+        ))
+        println("Primera temporada, la mejora ×2 más barata al salir: %.0f s de ingresos (%s)".format(boost.first, boost.second))
+        println("Partida entera, Máx con 10 s de ingresos: como mucho un %.0f %% (%s); de mediana, un %.0f %%".format(
+            tenSeconds.worst * 100, tenSeconds.where, tenSeconds.median * 100,
+        ))
+        assertTrue("Máx con 1 min de ingresos: la demanda sube un ${minute.worst * 100} % (${minute.where})", minute.worst <= 1.5)
+        assertTrue("Máx con 1 min de ingresos: de mediana, un ${minute.median * 100} %", minute.median < 0.5)
+        assertTrue("mejora ×2 por ${boost.first} s de ingresos (${boost.second})", boost.first >= 60.0)
+        assertTrue("Máx con 10 s de ingresos: la demanda sube un ${tenSeconds.worst * 100} % (${tenSeconds.where})", tenSeconds.worst <= 1.2)
     }
 
-    /** La mayor subida de demanda (en veces la capacidad), dónde fue y en cuántas fotos pasó de 1. */
-    private class Jumps(val worst: Double, val where: String, val over: Int)
+    /** La mayor subida de demanda (en veces la capacidad), dónde fue y la mediana. */
+    private class Jumps(val worst: Double, val where: String, val median: Double)
 
-    /** Repasa la partida de [bot] gastando [seconds] de ingresos en Máx de cada generador a la vista. */
-    private fun maxJumps(bot: PacingBot, seconds: Double): Jumps {
+    /**
+     * Repasa las fotos de [bot] tomadas en [window] (segundos de juego) gastando [seconds] de
+     * ingresos en Máx de cada generador a la vista: en cada foto, la mayor subida.
+     */
+    private fun maxJumps(bot: PacingBot, seconds: Double, window: ClosedFloatingPointRange<Double> = 0.0..Double.MAX_VALUE): Jumps {
         var worst = 0.0
         var where = "-"
-        var over = 0
+        val all = ArrayList<Double>()
         for ((time, s) in bot.snapshots) {
+            if (time !in window) continue
             val e = Economy.of(s)
             if (e.capacity <= 0.0 || e.incomePerSecond <= 0.0) continue
             var here = 0.0
@@ -135,9 +153,32 @@ class PacingTest {
                     where = "%d × %s en el min %.0f".format(bought, g.id, time / 60)
                 }
             }
-            if (here > 1.0) over++
+            all += here
         }
-        return Jumps(worst, where, over)
+        all.sort()
+        return Jumps(worst, where, if (all.isEmpty()) 0.0 else all[all.size / 2])
+    }
+
+    /** La mejora ×2 de un generador más barata, en segundos de ingresos, en la foto en que sale (dentro de [window]). */
+    private fun cheapestBoost(bot: PacingBot, window: ClosedFloatingPointRange<Double>): Pair<Double, String> {
+        var cheapest = Double.MAX_VALUE
+        var what = "-"
+        val seen = HashSet<String>()
+        for ((time, s) in bot.snapshots) {
+            if (time !in window) continue
+            val e = Economy.of(s)
+            if (e.incomePerSecond <= 0.0) continue
+            for (u in s.station.upgrades) {
+                if (u.effect !is Effect.GeneratorMult || u.id in seen || !GameEngine.upgradeVisible(s, u)) continue
+                seen += u.id
+                val seconds = GameEngine.upgradeCost(s, u) / e.incomePerSecond
+                if (seconds < cheapest) {
+                    cheapest = seconds
+                    what = "%s en el min %.0f".format(u.id, time / 60)
+                }
+            }
+        }
+        return cheapest to what
     }
 
     /**

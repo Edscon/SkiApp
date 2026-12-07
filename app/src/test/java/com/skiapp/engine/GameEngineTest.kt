@@ -21,10 +21,10 @@ class GameEngineTest {
     }
 
     @Test
-    fun `comprar un taquillero cuesta 15 y trae esquiadores`() {
+    fun `comprar un taquillero cuesta 20 y trae esquiadores`() {
         val rich = fresh.copy(money = 100.0)
         val s = GameEngine.buyGenerator(rich, "taquillero", BuyMode.ONE)!!
-        assertEquals(85.0, s.money, 1e-9)
+        assertEquals(80.0, s.money, 1e-9)
         assertEquals(1, s.generatorCount("taquillero"))
         assertTrue(Economy.of(s).demand > 0)
         assertNull(GameEngine.buyGenerator(fresh, "taquillero", BuyMode.ONE)) // sin dinero
