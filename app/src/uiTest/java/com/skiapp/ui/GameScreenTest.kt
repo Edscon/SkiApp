@@ -351,6 +351,21 @@ class GameScreenTest {
     }
 
     @Test
+    fun `la estrella sigue aunque quepan todos`() {
+        // Con un solo Taquillero caben todos: no hay aviso, pero la estrella sigue en Ardilla.
+        val game = FakeGame(slopesShort().let { it.copy(generators = mapOf("taquillero" to 1)) })
+        val eco = Economy.of(game.state)
+        assertTrue(eco.demand <= eco.capacity)
+        show(game, tab = ShopTab.SLOPES)
+        compose.onNodeWithText(context.getString(R.string.bottleneck_slopes)).assertDoesNotExist()
+        val star = context.getString(R.string.card_best)
+        compose.onAllNodesWithContentDescription(star).assertCountEquals(1)
+        val mark = compose.onNodeWithContentDescription(star).fetchSemanticsNode().boundsInRoot
+        val card = compose.onNode(hasText("Ardilla")).fetchSemanticsNode().boundsInRoot
+        assertTrue("$mark / $card", mark.bottom > card.top && mark.top < card.bottom && mark.right < card.left)
+    }
+
+    @Test
     fun `la ficha de un remonte lo mejora`() {
         val game = FakeGame(liftBottleneck())
         val cost = GameEngine.quoteLift(game.state, "debutantes").cost

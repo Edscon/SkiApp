@@ -132,7 +132,7 @@ class PreviewTest {
         val s = slopesShort
         val eco = Economy.of(s)
         val offers = Preview.capacityOffers(s, eco, BuyMode.ONE)
-        val best = Preview.bestCapacityOffer(offers, eco)!!
+        val best = Preview.bestCapacityOffer(offers)!!
         for (o in offers) assertTrue(o.id, o.gain / o.cost <= best.gain / best.cost)
         assertTrue(best.gain > 0.0)
         assertEquals(best, Preview.bestCapacityOffer(s, eco, BuyMode.ONE))
@@ -141,15 +141,14 @@ class PreviewTest {
         val conejo = offers.single { it.kind == CapacityKind.SLOPE && it.id == "conejo" }
         assertEquals("ardilla", best.id)
         assertTrue(conejo.gain > best.gain && conejo.cost > best.cost)
-        // Si caben todos, no hay mejor opción: más capacidad no trae más esquiadores.
+        // También cuando aún caben todos: la estrella no desaparece.
         val calm = s.copy(generators = mapOf("taquillero" to 1))
         val calmEco = Economy.of(calm)
         assertTrue(calmEco.demand <= calmEco.capacity)
-        assertNull(Preview.bestCapacityOffer(Preview.capacityOffers(calm, calmEco, BuyMode.ONE), calmEco))
-        assertNull(Preview.bestCapacityOffer(calm, calmEco, BuyMode.ONE))
-        // Y si nada la sube, tampoco.
+        assertEquals(best, Preview.bestCapacityOffer(calm, calmEco, BuyMode.ONE))
+        // Solo si nada la sube no hay mejor opción.
         val flat = offers.map { it.copy(gain = 0.0) }
-        assertNull(Preview.bestCapacityOffer(flat, eco))
+        assertNull(Preview.bestCapacityOffer(flat))
         assertFalse(offers.isEmpty())
     }
 

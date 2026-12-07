@@ -31,8 +31,8 @@ estación está a tope: vuelve a cobrar».
 Al tocar el dinero, los esquiadores o la estrella de arriba, un pop-up explica la cifra: su valor
 exacto y de dónde sale.
 
-Cuando la demanda pasa de la capacidad, una estrella en la esquina del icono marca la compra que más
-capacidad da por su precio, y el aviso «Cuello de botella» lleva hasta ella.
+Una estrella en la esquina del icono marca siempre la compra que más capacidad da por su precio.
+Cuando falta capacidad, el aviso «Cuello de botella» lleva hasta ella.
 
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
@@ -143,7 +143,7 @@ Son 150 tests JVM, rápidos y sin emulador:
 | `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick y reinicio |
 | `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos, cuándo se avisa y a qué hora sale «Tu estación está a tope» (nunca con el aviso apagado ni sin nada que ganar) |
 | `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), las cifras exactas (104.321) y los multiplicadores (×1,38) de los pop-ups, lo que sube la capacidad en la ficha (+2,7 %), duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
-| `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía; cuánto sube la capacidad de la estación cada compra (construir un remonte cuenta la pista que abre; con ×1, ×10 y Máx) y que la estrella vaya a la que más da por cada €, solo si falta capacidad |
+| `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía; cuánto sube la capacidad de la estación cada compra (construir un remonte cuenta la pista que abre; con ×1, ×10 y Máx) y que la estrella vaya a la que más da por cada €, también cuando aún caben todos |
 | `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
 | `engine/GreatStationTest` | Cuándo se puede estrenar la Gran Estación, qué se conserva al mudarse, que allí se siguen cerrando temporadas, sus tablas propias (teleférico, contenido nuevo) y el snowpark como quinto color |
 | `engine/WeatherTest` | Nevadas: la primera nube a los 8 min de juego, el azar entre 8 y 15 min (la mitad con la ventaja), el ×3 de ingresos y toques durante 1 min, que fuera de la app ni nieva ni pasan nubes (tampoco con el reloj hacia atrás) y que cada temporada empieza en calma |
@@ -164,9 +164,9 @@ Son 150 tests JVM, rápidos y sin emulador:
 ./gradlew test -PuiTests
 ```
 
-Añade 72 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 73 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
-(que lleva a la mejor opción) y la estrella de esa tarjeta, las fichas, el aviso offline, los
+(que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las fichas, el aviso offline, los
 ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas, estrenar la Gran Estación y la
 lista de logros), tocar la nube de nevada y los pop-ups de las cifras del HUD. Los anuncios se
 prueban con un `AdService` falso: no salen antes de la Zona media, sus botones solo se ven con un
@@ -864,8 +864,9 @@ largo a la capacidad y cuesta saber qué comprar para cubrirla, y pidió una se�
 cada compra. Tras ver capturas de varias versiones (el porcentaje bajo el botón, en una o en dos
 líneas, la tarjeta coloreada…), eligió la más sencilla:
 
-- Solo cuando la demanda pasa de la capacidad, la mejor compra lleva una **estrella** naranja en la
-  esquina de arriba a la izquierda del icono. La tarjeta no cambia de color ni lleva cifras.
+- La mejor compra lleva una **estrella** naranja en la esquina de arriba a la izquierda del icono.
+  La tarjeta no cambia de color ni lleva cifras. Al principio solo salía cuando la demanda pasaba de
+  la capacidad; el jugador pidió verla siempre, y ahora sigue aunque quepan todos.
 - La mejor es la que más sube la capacidad de la estación (la menor de remontes y pistas) **por
   cada €**, entre los remontes, las pistas y las mejoras a la venta en las pestañas que ya se ven.
   Cuenta el precio: mejorar Conejo la sube un 6,8 % por 799 €, y Ardilla, un 2,7 % por 165 €; por
@@ -884,7 +885,7 @@ líneas, la tarjeta coloreada…), eligió la más sencilla:
   TalkBack lee «Mejor opción: la que más capacidad da por su precio».
 - `PreviewTest` comprueba que cada cifra es justo lo que da la compra (con ×1, ×10 y Máx) y que la
   estrella sigue al precio; `GameScreenTest`, que hay una sola estrella, en la tarjeta de Ardilla,
-  que el aviso lleva hasta ella y que se mueve al comprarla.
+  que el aviso lleva hasta ella, que se mueve al comprarla y que sigue aunque quepan todos.
 
 La economía y el ritmo no cambian.
 

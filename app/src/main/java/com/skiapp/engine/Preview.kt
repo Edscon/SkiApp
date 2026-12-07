@@ -102,17 +102,15 @@ object Preview {
     }
 
     /**
-     * La mejor opción para la capacidad: la que más la sube por cada €. Solo si la demanda pasa de
-     * la capacidad (si no, más capacidad no trae más esquiadores) y si alguna la sube.
+     * La mejor opción para la capacidad: la que más la sube por cada €. Siempre que alguna la suba,
+     * también cuando aún caben todos: así se ve qué conviene comprar antes de que falten plazas.
      */
-    fun bestCapacityOffer(offers: List<CapacityOffer>, eco: Economy): CapacityOffer? {
-        if (eco.demand <= eco.capacity) return null
-        return offers.filter { it.gain > MIN_GAIN && it.cost > 0.0 }.maxByOrNull { it.gain / it.cost }
-    }
+    fun bestCapacityOffer(offers: List<CapacityOffer>): CapacityOffer? =
+        offers.filter { it.gain > MIN_GAIN && it.cost > 0.0 }.maxByOrNull { it.gain / it.cost }
 
-    /** La mejor opción de [s] con el modo de compra [mode]; sin calcular nada si no faltan plazas. */
+    /** La mejor opción de [s] con el modo de compra [mode]. */
     fun bestCapacityOffer(s: GameState, eco: Economy, mode: BuyMode): CapacityOffer? =
-        if (eco.demand <= eco.capacity) null else bestCapacityOffer(capacityOffers(s, eco, mode), eco)
+        bestCapacityOffer(capacityOffers(s, eco, mode))
 
     /** Por debajo de esto, la compra no sube la capacidad (ruido de redondeo). */
     const val MIN_GAIN = 1e-9
