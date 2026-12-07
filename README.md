@@ -119,7 +119,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 141 tests JVM, rápidos y sin emulador:
+Son 142 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -142,7 +142,7 @@ Son 141 tests JVM, rápidos y sin emulador:
 | `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda |
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
 | `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
-| `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila sin tocarse ni tocar a quien anda por el paseo; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
+| `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
 | `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales y los ajustes del aviso de estación a tope |
 
 ```bash
@@ -602,7 +602,8 @@ una en su commit.
 de los puntos cambia porque antes se dibujaban de 2 a 5 veces menos de los previstos (fase 1); el
 juego es el mismo. Las 12 situaciones de `MountainScreenshotTest` están con el mismo nombre en
 `docs/img/antes/` y `docs/img/despues/`. Las casetas y estaciones de las fases 1 y 3, y las
-casitas con tejado de la fase 4, ya no están: se quitaron después (ver «Sin casetas», al final).
+casitas con tejado de la fase 4, ya no están: se quitaron después (ver «Sin casetas», al final). Más
+tarde, la plaza ganó margen (ver «Más margen en la plaza»).
 
 <table>
   <tr><th>Antes</th><th>Después</th></tr>
@@ -772,6 +773,27 @@ los edificios vuelven a ser como antes de la mejora:
   fila de la cola. Seis pinos se mueven un poco porque quedaban debajo.
 - Los tests miden los cuadrados en vez de las estaciones. `PineRules` añade el pie del cable y la
   fila de las colas de la montaña, y `LiftLookTest` comprueba que la insignia no tapa esa fila.
+
+La economía y el ritmo no cambian.
+
+**Más margen en la plaza.** El jugador pidió más espacio entre el paseo de los esquiadores y los
+edificios, con la Taquilla en medio y los demás un poco más separados:
+
+- La fila de edificios baja 6,5 dp: su centro pasa de 33,5 a 40 dp bajo la línea de la plaza.
+  Entre el paseo y la Taquilla quedan 5,5 dp (antes se tocaban), y 7,5 con los servicios. La plaza
+  crece de 45 a 54 dp para que también quede margen abajo: 4 dp bajo la Taquilla y 6 bajo los
+  servicios. La montaña se encaja en el resto: en una pantalla baja, con la montaña entera, se ve
+  un poco más pequeña.
+- La Taquilla sigue en medio y los servicios se abren a sus lados, igual en las dos estaciones: la
+  Cafetería y el Alquiler, a 0,12 del ancho del mapa (antes 0,105), y cada uno de los demás, a 0,11
+  del anterior (antes 0,095). Con la montaña entera, a 360 dp, entre edificio y edificio quedan unos
+  17 dp; antes, unos 12.
+- Los que compran el forfait siguen saliendo por la puerta de la Taquilla y subiendo al paseo; ahora
+  andan unos dp más.
+- `BaseLookTest` lo comprueba con cada zona y en dos pantallas: los edificios dejan 4 dp con el
+  paseo y 2 con el borde de la plaza (la Taquilla, también cuando crece al tocarla) y 15 dp entre
+  ellos; la Taquilla queda en medio de sus vecinos, y cada servicio se ve entero desde la zona en
+  que se compra. Con la plaza de antes, el test falla.
 
 La economía y el ritmo no cambian.
 

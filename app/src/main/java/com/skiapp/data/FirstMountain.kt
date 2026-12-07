@@ -65,13 +65,15 @@ object FirstMountain {
             SlopeSlot("diablo", 3, Difficulty.BLACK, "s2", BASE, S2, P(0.950f, 0.400f), P(1.020f, 0.700f), P(0.975f, 0.915f)),
         ),
         ticketOffice = P(0.500f, 0.955f),
+        // Los servicios del pueblo van en la fila de la plaza: la Taquilla en medio y los demás a sus
+        // lados, a la misma distancia (0,12 los primeros y 0,11 entre uno y el siguiente).
         serviceSpots = mapOf(
-            "cafeteria" to P(0.395f, 0.958f),
-            "alquiler" to P(0.605f, 0.958f),
-            "escuela" to P(0.300f, 0.958f),
-            "tienda" to P(0.700f, 0.958f),
+            "cafeteria" to P(0.380f, 0.958f),
+            "alquiler" to P(0.620f, 0.958f),
+            "escuela" to P(0.270f, 0.958f),
+            "tienda" to P(0.730f, 0.958f),
             "restaurante" to P(0.515f, 0.258f),
-            "apres" to P(0.205f, 0.958f),
+            "apres" to P(0.160f, 0.958f),
         ),
         behind = listOf(
             Shape(listOf(P(-0.30f, 1.0f), P(-0.05f, 0.52f), P(0.06f, 0.40f), P(0.16f, 0.50f), P(0.32f, 1.0f)), Fill.BACK),

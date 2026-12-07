@@ -299,7 +299,7 @@ class MountainRenderer(private val density: Float) {
         }
         val tc = ticketCenter(cam, map)
         val sinceTap = time - ui.lastTapTime
-        val bounce = if (sinceTap in 0f..0.22f) 1f + 0.12f * (1f - sinceTap / 0.22f) else 1f
+        val bounce = if (sinceTap in 0f..0.22f) 1f + TICKET_BOUNCE * (1f - sinceTap / 0.22f) else 1f
         if (s.taps < 3) {
             // Pista para el primer toque: anillo que se expande.
             val p = (time * 0.9f) % 1f
@@ -865,6 +865,8 @@ class MountainRenderer(private val density: Float) {
         const val BUILDING_CORNER_DP = 4f
         const val SERVICE_ICON_DP = 12f
         const val TICKET_ICON_DP = 15f
+        /** Al tocarla, la Taquilla crece esta parte un momento y vuelve a su tamaño. */
+        const val TICKET_BOUNCE = 0.12f
         /**
          * Pinos, en partes de su alto: el tronco; el piso de abajo, de la base del tronco a su punta;
          * el de arriba, de su base (con su ancho, en partes del de abajo) a la punta del pino.

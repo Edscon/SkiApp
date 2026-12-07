@@ -107,12 +107,14 @@ object GreatMountain {
             SlopeSlot("gran_bajada", 4, Difficulty.BLACK, "k2", BASE, K2, P(0.900f, 0.200f), P(1.030f, 0.600f), P(0.985f, 0.915f)),
         ),
         ticketOffice = P(0.500f, 0.955f),
+        // Los servicios del pueblo van en la fila de la plaza: la Taquilla en medio y los demás a sus
+        // lados, a la misma distancia (0,12 los primeros y 0,11 entre uno y el siguiente).
         serviceSpots = mapOf(
-            "cafeteria" to P(0.395f, 0.958f),
-            "alquiler" to P(0.605f, 0.958f),
-            "escuela" to P(0.300f, 0.958f),
-            "tienda" to P(0.700f, 0.958f),
-            "apres" to P(0.205f, 0.958f),
+            "cafeteria" to P(0.380f, 0.958f),
+            "alquiler" to P(0.620f, 0.958f),
+            "escuela" to P(0.270f, 0.958f),
+            "tienda" to P(0.730f, 0.958f),
+            "apres" to P(0.160f, 0.958f),
             "restaurante" to P(0.625f, 0.462f),
             "balneario" to P(0.505f, 0.660f),
             "helisqui" to P(0.740f, 0.210f),

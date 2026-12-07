@@ -12,6 +12,7 @@ import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.render.Camera
+import com.skiapp.render.Layout
 import com.skiapp.render.Selection
 import com.skiapp.ui.theme.SkiTheme
 import org.junit.Rule
@@ -164,13 +165,13 @@ class MountainScreenshotTest {
         shot("mountain_11_mejora_telecabina", v, then = v.copy(lifts = v.lifts + ("valle" to 6)), framesAfter = 60)
     }
 
-    /** Primer plano de la entrada del teleférico del Valle con su cola, en los Picos. */
+    /** Primer plano de la entrada del teleférico del Valle con su cola, en los Picos: la plaza entera y lo mismo encima. */
     @Test
     @Config(sdk = [35], qualifiers = "w392dp-h420dp-xxxhdpi")
     fun entradaDelTelefericoConCola() {
         val s = GreatFixtures.picos
         val lift = s.station.map.lift("valle")
         shot("mountain_12_teleferico_cola", s)
-        closeUp(File(dir, "mountain_12_teleferico_cola.png"), s, lift.bottom.x, s.station.map.plazaTop, 150f, 100f)
+        closeUp(File(dir, "mountain_12_teleferico_cola.png"), s, lift.bottom.x, s.station.map.plazaTop, 150f, 2f * Layout.PLAZA_DP)
     }
 }

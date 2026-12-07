@@ -13,16 +13,19 @@ import kotlin.math.min
  *
  * La plaza es una franja de [PLAZA_DP] de alto bajo la línea `plazaTop` del mapa (la cámara la deja
  * siempre abajo). De arriba abajo: el arranque de la cola de cada remonte del pueblo (en la línea,
- * bajo su cable), su zigzag, el paseo ([WALK_DP]) y la fila de edificios ([ROW_DP]).
+ * bajo su cable), su zigzag, el paseo ([WALK_DP]) y, con margen, la fila de edificios ([ROW_DP]).
  */
 object Layout {
     // ------------------------------------------------------------------ Plaza
 
-    const val PLAZA_DP = 45f
+    const val PLAZA_DP = 54f
     /** El paseo: por aquí se anda de una punta a otra del pueblo. */
     const val WALK_DP = 21f
-    /** Centro de la fila de edificios (Taquilla y servicios): bajo el paseo, sin tocar a quien anda por él. */
-    const val ROW_DP = 33.5f
+    /**
+     * Centro de la fila de edificios (Taquilla y servicios): bajo el paseo, con unos dp de margen
+     * entre los dos y también abajo, hasta el borde de la plaza.
+     */
+    const val ROW_DP = 40f
 
     /** Edificios de los servicios y la Taquilla: todo su dibujo cabe aquí (dp). */
     const val BUILDING_W_DP = 20f
