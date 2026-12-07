@@ -1,7 +1,27 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+// AdMob. En debug van siempre los IDs de prueba de Google: pulsar anuncios reales desde una versión
+// de desarrollo puede costar la cuenta. En release, los reales salen de local.properties o de
+// gradle.properties (admob.appId y admob.rewardedId), nunca del código; si faltan, los de prueba.
+val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
+val admobTestRewardedId = "ca-app-pub-3940256099942544/5224354917"
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+fun admobId(key: String): String? =
+    (localProperties.getProperty(key) ?: providers.gradleProperty(key).orNull)?.trim()?.takeIf { it.isNotEmpty() }
+val admobAppId = admobId("admob.appId")
+val admobRewardedId = admobId("admob.rewardedId")
+if ((admobAppId == null || admobRewardedId == null) &&
+    gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+) {
+    logger.warn("AdMob: faltan admob.appId o admob.rewardedId en local.properties; la versión release lleva los anuncios de prueba.")
 }
 
 android {
@@ -22,6 +42,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["admobAppId"] = admobTestAppId
+            buildConfigField("String", "ADMOB_REWARDED_ID", "\"$admobTestRewardedId\"")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -29,6 +53,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            manifestPlaceholders["admobAppId"] = admobAppId ?: admobTestAppId
+            buildConfigField("String", "ADMOB_REWARDED_ID", "\"${admobRewardedId ?: admobTestRewardedId}\"")
         }
     }
 
@@ -39,7 +65,7 @@ android {
 
     buildFeatures {
         compose = true
-        // Para enseñar la versión en Ajustes.
+        // Para enseñar la versión en Ajustes y para el ID del bloque de anuncios.
         buildConfig = true
     }
 
@@ -83,6 +109,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.play.services.ads)
+    implementation(libs.user.messaging.platform)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 

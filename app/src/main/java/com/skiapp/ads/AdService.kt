@@ -19,8 +19,8 @@ interface AdService {
 
     /**
      * Pide el consentimiento si hace falta y empieza a cargar anuncios. La pantalla lo llama cuando
-     * se desbloquean (nunca al abrir la app por primera vez) y al volver a ella. Llamarlo otra vez no
-     * repite lo que ya está en marcha.
+     * se desbloquean (nunca al abrir la app por primera vez) y cada vez que se vuelve a la app.
+     * Llamarlo otra vez no repite lo que ya está en marcha.
      */
     fun start(activity: Activity)
 

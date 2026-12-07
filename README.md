@@ -21,6 +21,10 @@ servicios. Cada uno da +1 % de ingresos para siempre.
 Y mientras juegas, cada 8–15 min cruza una **nube de nevada**. Si la tocas, nieva durante un minuto
 y los ingresos se triplican. Si se escapa, no pasa nada.
 
+Desde la Zona media hay **anuncios recompensados**, siempre opcionales: el **Turbo** (ingresos ×2
+durante 1 h por anuncio, hasta 4 h, también con la app cerrada), doblar lo ganado mientras no
+estabas y +25 % de Cristales al cerrar la temporada. No hay banners ni anuncios que salgan solos.
+
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
   <img src="docs/img/cuello_botella.png" width="240" alt="Cuello de botella en los remontes: cola naranja y roja">
@@ -37,12 +41,14 @@ y los ingresos se triplican. Si se escapa, no pasa nada.
 <p>
   <img src="docs/img/logros.png" width="240" alt="Hoja Progreso: los tres logros más cercanos, cada uno con su barra y su porcentaje">
   <img src="docs/img/nevada.png" width="240" alt="Nevada: copos sobre la montaña, el aviso «¡Nevada! Ingresos ×3 durante 1 min» y «×3» junto a los €/s del HUD">
+  <img src="docs/img/turbo.png" width="240" alt="Diálogo del Turbo: ingresos ×2 durante 1 h por anuncio, quedan 2 h 30 min y el botón «Ver anuncio: +1 h»; en el HUD, la cuenta atrás 2:30">
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
 tras ejecutar `./gradlew test -PuiTests`.)*
 
-- 100 % offline: sin permiso de internet, sin anuncios y sin analíticas.
+- Solo necesita internet para los anuncios: sin conexión el juego funciona igual y no salen los
+  botones de anuncio. Sin cuentas ni analíticas propias.
 - Kotlin + Jetpack Compose (Material 3), una sola Activity, solo en vertical. minSdk 26,
   compileSdk 37.2 y targetSdk 37.
 - Todo es vectorial: la montaña se dibuja en un `Canvas` con un bucle `withFrameNanos`.
@@ -85,6 +91,18 @@ Para la versión de publicación (minificada con R8):
 
 Esto genera `app/build/outputs/apk/release/app-release-unsigned.apk`, sin firmar. Fírmala con tu
 clave (`apksigner`) o añade un `signingConfig` en `app/build.gradle.kts`.
+
+**Anuncios (AdMob).** La versión de depuración usa siempre los anuncios de prueba de Google. Para
+publicar, pon los IDs de tu cuenta de AdMob (la app y un bloque de anuncios recompensados) en
+`local.properties`, que no se sube al repositorio:
+
+```properties
+admob.appId=ca-app-pub-0000000000000000~0000000000
+admob.rewardedId=ca-app-pub-0000000000000000/0000000000
+```
+
+También valen en `~/.gradle/gradle.properties` o con `-Padmob.appId=…`. Si faltan, la versión de
+publicación lleva los de prueba y Gradle avisa.
 
 ## Tests
 
@@ -179,8 +197,10 @@ y sin Turbo, y cuándo llega cada logro, en [§2](docs/balance.md#logros).
 ```
 app/src/main/java/com/skiapp/
 ├── MainActivity.kt          Única Activity: tema, pantalla y ciclo de vida (onStart/onStop → ViewModel)
-├── ads/
-│   └── AdService.kt         Anuncios recompensados: la interfaz (¿hay anuncio? / mostrar → premio), NoAds y RewardGate
+├── SkiApp.kt                La aplicación: guarda los anuncios, que duran más que la Activity
+├── ads/                     Anuncios recompensados
+│   ├── AdService.kt         La interfaz (¿hay anuncio? / mostrar → premio), NoAds y RewardGate
+│   └── AdMobAds.kt          AdMob con el consentimiento de UMP
 ├── engine/                  Lógica y fórmulas en Kotlin puro (sin Android)
 │   ├── GameState.kt         Estado serializable e inmutable de la partida
 │   ├── GameEngine.kt        tick(dt), toque, presupuestos, compras, zonas, nevadas, premios de anuncio y offline
@@ -297,7 +317,8 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
 - **Anuncios.** La pantalla habla con un `AdService`: `ready` dice si hay un anuncio cargado (si no,
   no hay botón) y `show` lo enseña. El premio llega solo cuando el SDK lo confirma, y una sola vez
   (`RewardGate`). Entonces la pantalla llama a `GameActions` (`grantTurbo`, `doubleOffline`,
-  `closeSeason(adBonus = true)`), que lo aplica con funciones puras de `GameEngine`.
+  `closeSeason(adBonus = true)`), que lo aplica con funciones puras de `GameEngine`. En la app, el
+  `AdService` es `AdMobAds`; en los tests, uno falso que decide si el anuncio se ve entero.
 
 ---
 
@@ -420,7 +441,8 @@ cambian algo visible.
 - Aparecen al abrir la Zona media por primera vez. Antes no hay botones ni se pide el
   consentimiento.
 - Un botón de anuncio solo se ve si hay un anuncio cargado. Si el anuncio falla o se cierra antes de
-  tiempo, no pasa nada: no hay premio y el diálogo sigue abierto. Con el premio, el diálogo se cierra.
+  tiempo, no pasa nada: no hay premio y el diálogo sigue abierto. Con el premio, los diálogos del
+  Turbo y del cierre se cierran solos, y «Mientras no estabas…» enseña la cantidad ya doblada.
 - El Turbo da ×2 de ingresos y toques durante 1 h por anuncio, hasta 4 h. Otro anuncio solo cabe con
   3 h o menos, para no perder parte del premio. En el HUD, el botón Turbo enseña «×2» o la cuenta
   atrás (h:mm), y el €/s ya incluye el ×2.
@@ -431,6 +453,17 @@ cambian algo visible.
 - «Doblar» vale una vez por aviso. Si vuelves a salir con el aviso abierto, lo nuevo se suma pero ya
   no se puede doblar.
 - El +25 % se aplica a la fórmula de los Cristales antes de redondear hacia abajo.
+- El consentimiento va con UMP, como pide Google: se consulta una vez por arranque (desde la
+  primera Zona media) y, si hace falta (en la UE, por ejemplo), sale el formulario antes del primer
+  anuncio. Solo con el consentimiento se inicia el SDK, en un hilo aparte, y se carga el primer
+  anuncio. Ajustes ofrece «Privacidad de anuncios» cuando UMP lo pide.
+- Las peticiones van marcadas como no dirigidas a niños ni a menores de la edad de consentimiento,
+  desde una sola constante (`AdMobAds.FOR_CHILDREN`). Las etiquetas de AdMob para esto están
+  obsoletas, pero la que las sustituye no tiene un valor «no va dirigido a niños», así que se
+  mantienen.
+- Si un anuncio no carga (sin conexión o sin anuncios que dar), se reintenta a los 30 s, 1, 2, 4, 8
+  y 16 min, y cada vez que se vuelve a la app. Si se pierde la conexión con un anuncio ya cargado,
+  su botón sigue mientras se pueda enseñar; si falla al enseñarlo, no pasa nada.
 - Con el Turbo siempre activo, el bot llega a todo un 46 % antes (8 h 41 min frente a 16 h 6 min).
   Sin anuncios cumple todos los hitos, así que el Turbo no hace falta para ninguno.
 
@@ -442,6 +475,9 @@ cambian algo visible.
   quedan detrás de `-PuiTests`.
 - kotlinx-coroutines-test está en 1.9.0, la misma versión de corrutinas que ya traen DataStore y
   Lifecycle.
+- Anuncios con `play-services-ads` 25.5.0 y consentimiento con `user-messaging-platform` 4.0.0, que
+  ya no viene dentro de `play-services-ads` y hay que añadirlo aparte. El SDK añade sus permisos
+  (internet, estado de la red e ID de publicidad).
 - Lint no da errores. Quedan 3 avisos a propósito:
   - Dos `NewerVersionAvailable`, por las versiones fijadas que se explican arriba.
   - `ObsoleteSdkInt`, por la carpeta `mipmap-anydpi-v26`: renombrarla a `mipmap-anydpi` rompe el
@@ -457,9 +493,8 @@ Se hace por partes, cada una en su commit:
 - [x] **Logros**: 30 logros con +1 % de ingresos cada uno, aviso al conseguirlos y lista en Progreso
   con los más cercanos primero.
 - [x] **Nevadas**: cada 8–15 min de juego cruza una nube; tocarla da 1 min de ingresos ×3.
-- [ ] **Anuncios recompensados**, siempre opcionales. Ya están el motor, la interfaz y los tests con
-  un `AdService` falso; la app aún usa `NoAds` (sin botones de anuncio) hasta conectar AdMob y el
-  consentimiento (UMP).
+- [x] **Anuncios recompensados**, siempre opcionales: Turbo ×2, «Doblar» y +25 % de Cristales, con
+  AdMob y el consentimiento de UMP.
 
 Fuera de esta fase, la arquitectura admite sin rehacer nada:
 
@@ -479,4 +514,9 @@ Fuera de esta fase, la arquitectura admite sin rehacer nada:
   más lento; por eso el bot queda en la mitad baja de cada rango.
 - En la Gran Estación, con los remontes muy mejorados, casi todos acaban siendo teleféricos y los
   puntos viajan dentro de las cabinas. Por eso las pistas se ven con menos puntos que en la primera.
+- **AdMob y UMP sin probar en un móvil.** Sin emulador ni dispositivo, la integración se ha
+  comprobado compilando (también la versión R8) y siguiendo la guía de Google; la lógica de los
+  premios se prueba con un `AdService` falso. Conviene probarla en un móvil con la versión de
+  depuración (anuncios de prueba) y, para ver el formulario de consentimiento, desde la UE o con la
+  geografía de depuración de UMP.
 - El APK de publicación sale sin firmar.

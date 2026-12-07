@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.skiapp.R
 import com.skiapp.ads.AdService
@@ -138,8 +139,12 @@ fun GameScreen(
     val adReady by ads.ready.collectAsStateWithLifecycle()
     val privacy by ads.privacyOptions.collectAsStateWithLifecycle()
     // Primero, que juegue: los anuncios (y el consentimiento) no llegan hasta la primera Zona media.
+    // Después se arrancan cada vez que se vuelve a la app, por si antes no había conexión.
     val adsOn = state.isRevealed(Unlocks.ADS)
-    LaunchedEffect(adsOn, activity) { if (adsOn && activity != null) ads.start(activity) }
+    LifecycleStartEffect(adsOn, activity) {
+        if (adsOn && activity != null) ads.start(activity)
+        onStopOrDispose { }
+    }
     val canWatch = adsOn && adReady && activity != null
     // El premio solo llega si el SDK confirma la recompensa (AdService.show).
     val watch: (() -> Unit) -> Unit = { onReward -> if (activity != null) ads.show(activity, onReward) }
