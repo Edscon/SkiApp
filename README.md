@@ -134,7 +134,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 149 tests JVM, rápidos y sin emulador:
+Son 150 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -149,7 +149,7 @@ Son 149 tests JVM, rápidos y sin emulador:
 | `engine/WeatherTest` | Nevadas: la primera nube a los 8 min de juego, el azar entre 8 y 15 min (la mitad con la ventaja), el ×3 de ingresos y toques durante 1 min, que fuera de la app ni nieva ni pasan nubes (tampoco con el reloj hacia atrás) y que cada temporada empieza en calma |
 | `engine/AdRewardsTest` | Premios de anuncio: salen al abrir la Zona media; el Turbo suma 1 h por anuncio hasta 4 h, dobla ingresos y toques (×6 con nevada), se gasta jugando y con la app cerrada (la ausencia se parte donde acaba, también pasado el tope), no cambia con el reloj hacia atrás y sigue al cerrar la temporada; el +25 % de Cristales y «Doblar» |
 | `engine/AchievementsTest` | Que haya unos 30 logros, su bonus (que se suma al de los Cristales), que el tick los apunte una sola vez, el progreso de cada tipo de objetivo (abrir una zona o mudarse no cuentan hasta hacerlo), los 3 más cercanos y que se conserven al cerrar la temporada y al mudarse |
-| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo). Con el Turbo siempre activo tiene que ir al menos un 20 % más rápido |
+| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo). Con el Turbo siempre activo tiene que ir al menos un 20 % más rápido. Y la afluencia no se dispara: en toda la partida, Máx de un generador con 10 s de ingresos no sube la demanda más de un 200 % de la capacidad |
 | `data/MountainMapTest` | Que cada mapa sea coherente: ids únicos, cada pista sale de un remonte y lleva a algún sitio, la cadena de requisitos, un sitio para cada servicio y todo dentro de la pantalla |
 | `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe, devuelve a la calma una nube o una nevada imposibles y recorta un Turbo imposible |
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
@@ -199,26 +199,30 @@ Estos son sus resultados actuales:
 | Hito | Objetivo | Bot |
 |---|---|---|
 | Primera automatización | < 1 min | 2,3 s |
-| Primera mejora de remonte | < 5 min | 0,6 min |
-| Zona media | 20–40 min | 23,5 min |
-| Cumbre | 1,5–3 h | 1 h 36 min |
-| Rato más largo sin nada útil que comprar (extra) | < 25 min | 17,7 min |
+| Primera mejora de remonte | < 5 min | 0,7 min |
+| Zona media | 20–40 min | 24,8 min |
+| Cumbre | 1,5–3 h | 1 h 38 min |
+| Rato más largo sin nada útil que comprar (extra) | < 25 min | 17,1 min |
 
 Y cuando juega la partida entera, con temporadas, logros y Gran Estación:
 
 | Objetivo | Bot |
 |---|---|
-| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 27 min, 26 Cristales |
-| Cada temporada llega antes a la última zona, sin bajar de ~30 min | Primera estación: 95 → 63 → 42 → 35 min. Gran Estación: 126 → 81 → 64 → 57 → 51 → 43 → 39 min |
-| La Gran Estación se puede estrenar entre las 5 y las 8 h | 5 h 49 min |
-| Su primera temporada llega a los Picos en 2–4 h | 2 h 6 min |
-| Tienda, logros y las dos estaciones completas entre las 15 y las 25 h | 16 h 6 min |
-| Varios logros en la primera hora | 12 (el último logro llega a las 16 h 5 min) |
-| Ningún rato de más de 25 min sin nada útil que comprar | 19,2 min |
+| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 36 min, 26 Cristales |
+| Cada temporada llega antes a la última zona, sin bajar de ~30 min | Primera estación: 98 → 64 → 41 → 34 min. Gran Estación: 127 → 85 → 68 → 59 → 53 → 47 → 43 min |
+| La Gran Estación se puede estrenar entre las 5 y las 8 h | 6 h 1 min |
+| Su primera temporada llega a los Picos en 2–4 h | 2 h 7 min |
+| Tienda, logros y las dos estaciones completas entre las 15 y las 25 h | 16 h 11 min |
+| Varios logros en la primera hora | 11 (el último logro llega a las 16 h 10 min) |
+| Ningún rato de más de 25 min sin nada útil que comprar | 21,3 min |
 
 Con el perfil «Turbo siempre activo» (un anuncio cada vez que cabe otra hora de Turbo), el bot llega
-a todo a las 8 h 41 min, un 46 % antes, viendo 12 anuncios. El objetivo es ir al menos un 20 % más
+a todo a las 8 h 33 min, un 47 % antes, viendo 12 anuncios. El objetivo es ir al menos un 20 % más
 rápido sin que el Turbo haga falta para ningún hito.
+
+Y la afluencia no se dispara: en toda la partida, gastar 10 s de ingresos en Máx de un generador
+sube la demanda como mucho un 171 % de la capacidad (el test exige que no pase de +200 %). Ver
+[Afluencia más cara](#afluencia-más-cara).
 
 La tabla completa de temporadas está en [docs/balance.md §4](docs/balance.md#la-partida-entera), con
 y sin Turbo, y cuándo llega cada logro, en [§2](docs/balance.md#logros).
@@ -430,7 +434,7 @@ cambian algo visible.
 
 - Se estrena con **90 Cristales ganados** en total (gastarlos no cuenta en contra), desde la hoja
   Progreso. El botón «Estrenar la Gran Estación» cierra la temporada como «Cerrar temporada» y,
-  además, se muda. Al ritmo del bot llega en la cuarta temporada, a las 5 h 49 min.
+  además, se muda. Al ritmo del bot llega en la cuarta temporada, a las 6 h 1 min.
 - La mudanza es para siempre: no se vuelve a la primera estación, que queda en Progreso con sus
   récords. Elegir estación en cada temporada habría duplicado el balance.
 - Se conservan los Cristales, las ventajas, los logros, los récords y las pestañas desveladas. Las
@@ -484,7 +488,8 @@ cambian algo visible.
   se encarecieron las zonas: la Zona media pasa de 60 K a 100 K € y su contenido cuesta ×120 en vez de
   ×80; la Cumbre, de 12 B a 20 B €. En la Gran Estación, el contenido de los Lagos cuesta ×110, el del
   Glaciar ×1.200 y los Picos 5 Qa €. Sin tocar ninguna nube, la partida va un 20 % más lenta y sigue
-  dentro de los rangos salvo el primer cierre (3 h 6 min).
+  dentro de los rangos salvo el primer cierre (3 h 6 min). Más tarde, al encarecer la afluencia, la
+  Cumbre volvió a 15 B € y el Glaciar bajó a 220 B € (ver [Afluencia más cara](#afluencia-más-cara)).
 - En el HUD, si la fila de cifras no cabe (pantalla estrecha, letra grande o nevada), se recorta con
   «…» la de esquiadores, que también sale en la barra de debajo. Así el HUD nunca cambia de altura.
 
@@ -519,7 +524,7 @@ cambian algo visible.
 - Si un anuncio no carga (sin conexión o sin anuncios que dar), se reintenta a los 30 s, 1, 2, 4, 8
   y 16 min, y cada vez que se vuelve a la app. Si se pierde la conexión con un anuncio ya cargado,
   su botón sigue mientras se pueda enseñar; si falla al enseñarlo, no pasa nada.
-- Con el Turbo siempre activo, el bot llega a todo un 46 % antes (8 h 41 min frente a 16 h 6 min).
+- Con el Turbo siempre activo, el bot llega a todo un 47 % antes (8 h 33 min frente a 16 h 11 min).
   Sin anuncios cumple todos los hitos, así que el Turbo no hace falta para ninguno.
 
 **Pulido**
@@ -546,7 +551,8 @@ cambian algo visible.
   - el cuello de botella tiene su aviso con texto;
   - el Turbo enseña «×2» o su cuenta atrás.
 - El balance final es el de las fases anteriores: el bot sin anuncios cumple todos los objetivos, y
-  con el Turbo va un 46 % más rápido. No hizo falta tocar ningún número.
+  con el Turbo va un 46 % más rápido. No hizo falta tocar ningún número. (Después, la afluencia se
+  encareció: ver [Afluencia más cara](#afluencia-más-cara).)
 - Versión 0.2.0 (`versionCode` 2).
 
 **Aviso de estación a tope** (opcional)
@@ -881,6 +887,56 @@ líneas, la tarjeta coloreada…), eligió la más sencilla:
   que el aviso lleva hasta ella y que se mueve al comprarla.
 
 La economía y el ritmo no cambian.
+
+## Afluencia más cara
+
+El jugador contó que, en cuanto salió el Autobús, en un segundo tenía dinero para 13 de golpe: la
+demanda llegó al 1.000 % de la capacidad, las colas hundieron la satisfacción y el dinero se vino
+abajo. Pidió revisar toda la afluencia, no solo el Autobús.
+
+**Qué pasaba.** El bot del test de ritmo juega la partida entera, y en cada minuto de juego se probó
+a gastar unos segundos de ingresos en Máx de cada generador. Los generadores costaban casi lo mismo
+toda la partida, mientras lo que deja cada esquiador crece ×20.000 o más (zonas, servicios y
+mejoras). Desde la Zona media, +10 % de demanda costaba 0–5 s de ingresos, frente a 13–423 s para
++10 % de capacidad. Cada tipo nuevo salía tan barato que Máx compraba docenas.
+
+**Qué cambia.**
+
+- Cada unidad de un generador cuesta un 25 % más que la anterior (antes, un 15 %), así que el
+  mismo dinero compra menos de golpe.
+- Desde la Web, cada tipo cuesta más cuanto más tarde aparece: la Web 2,4 K € (antes 1,2 K), el
+  Autobús 100 K € (13 K), la Agencia 3,6 M € (145 K), el Hotel 85 M € (1,7 M), el Tren 1,25 B €
+  (21 M), el Aeropuerto 40 B € (280 M), el AVE 1,75 T € (3,5 B) y los Vuelos internacionales
+  22,5 T € (45 B). Sus mejoras ×2 suben más o menos igual. El Taquillero y el Cartel conservan su
+  precio base, pero también suben un 25 % por unidad: los primeros minutos van algo más despacio.
+- Para que el ritmo no se alargue, la Cumbre baja de 20 B € a 15 B € y el Glaciar de 300 B € a
+  220 B €.
+- Los textos dicen «esquiadores» en vez de «producción», que podía leerse como dinero: la mejora
+  de un generador dice «Web de reservas: esquiadores ×2».
+- «Quince mejoras» llega ahora con la Cumbre, así que pasa detrás de «Los cuatro colores» en la
+  lista de logros, que sigue el orden en que llegan.
+
+**Antes y después**, con la partida entera del bot (970 minutos de juego):
+
+| Dinero gastado en Máx de un generador | Antes: la demanda sube como mucho | Ahora |
+|---|---:|---:|
+| 1 s de ingresos | +3.792 % de la capacidad | +78 % |
+| 10 s de ingresos | +18.961 % | +171 % |
+| 1 min de ingresos | +28.820 % | +701 % |
+
+Con 1 s de ingresos, Máx ya nunca sube la demanda más de un 100 % de la capacidad (antes pasaba de
+ahí en el 59 % de los minutos). El ritmo apenas cambia: la Zona media llega a los 24,8 min, la
+Cumbre a la 1 h 38 min, el primer cierre a las 2 h 36 min y todo completo a las 16 h 11 min (antes,
+23,5 min, 1 h 36 min, 2 h 27 min y 16 h 6 min).
+
+**Lo que queda.** El primer lote de un tipo nuevo sigue pesando: con 1 min de ingresos ahorrados,
+Máx de un tipo que aún no se tiene compra 10 o más y pasa el hito ×2 de las 10 unidades, y la
+demanda puede subir hasta +700 %. Y al empezar temporada con «Plantilla fija», los 10 Taquilleros
+dejan la demanda al 333–400 % hasta comprar el primer remonte (el bot tarda 1 s).
+
+`PacingTest` lo vigila: en toda la partida, Máx con 10 s de ingresos no puede subir la demanda más
+de un 200 % de la capacidad. Con los precios de antes, el test falla. Detalles y medidas en
+[docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado).
 
 ## Limitaciones conocidas
 

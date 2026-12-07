@@ -110,7 +110,7 @@
     <string name="eff_click_mult">Cada toque vale ×%1$s</string>
     <string name="eff_click_share">Cada toque suma un %1$s más de los ingresos/s</string>
     <string name="eff_demand">Afluencia +%1$s</string>
-    <string name="eff_generator">%1$s: producción ×%2$s</string>
+    <string name="eff_generator">%1$s: esquiadores ×%2$s</string>
     <string name="eff_service">%1$s: gasto ×%2$s</string>
     <string name="eff_lift_cap">Capacidad de remontes +%1$s</string>
     <string name="eff_slope_cap">Capacidad de pistas +%1$s</string>

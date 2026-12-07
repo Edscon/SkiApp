@@ -15,7 +15,7 @@ class PreviewTest {
     fun `la ganancia de un generador es la que luego da la economia`() {
         val s = start.copy(generators = mapOf("taquillero" to 9))
         val eco = Economy.of(s)
-        // La décima unidad cruza el hito de 10: la producción del generador se duplica.
+        // La décima unidad cruza el hito de 10: los esquiadores del generador se duplican.
         val gain = Preview.generatorGain(s, eco, "taquillero", 1)
         val after = Economy.of(GameEngine.buyGenerator(s.copy(money = 1e9), "taquillero", BuyMode.ONE)!!)
         assertEquals(after.demand - eco.demand, gain, 1e-9)

@@ -32,13 +32,14 @@ class GameEngineTest {
 
     @Test
     fun `comprar x10 y maximo`() {
-        val ten = Costs.bulk(15.0, 1.15, 0, 10)
+        val base = Stations.first.generator("taquillero").baseCost
+        val ten = Costs.bulk(base, Balance.GENERATOR_GROWTH, 0, 10)
         val s = GameEngine.buyGenerator(fresh.copy(money = ten), "taquillero", BuyMode.TEN)!!
         assertEquals(10, s.generatorCount("taquillero"))
         assertEquals(0.0, s.money, 1e-6)
 
         val max = GameEngine.buyGenerator(fresh.copy(money = 1_000.0), "taquillero", BuyMode.MAX)!!
-        assertEquals(Costs.maxAffordable(15.0, 1.15, 0, 1_000.0), max.generatorCount("taquillero"))
+        assertEquals(Costs.maxAffordable(base, Balance.GENERATOR_GROWTH, 0, 1_000.0), max.generatorCount("taquillero"))
         assertTrue(max.money >= 0)
     }
 

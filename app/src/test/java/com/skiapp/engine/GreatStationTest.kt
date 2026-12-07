@@ -92,8 +92,9 @@ class GreatStationTest {
         val st = Stations.great
         // Precio de su zona 4 y contenido propio (generadores, servicios, mejoras).
         assertEquals(Balance.BASE_TICKET_PRICE * st.zone(4).priceMult, Economy.of(s).ticketPrice, 1e-9)
-        assertTrue(GameEngine.buyGenerator(s.copy(money = 1e12), "ave", BuyMode.ONE) != null)
-        assertNull(GameEngine.buyGenerator(fresh.copy(money = 1e12), "ave", BuyMode.ONE))
+        val ave = st.generator("ave").baseCost
+        assertTrue(GameEngine.buyGenerator(s.copy(money = ave), "ave", BuyMode.ONE) != null)
+        assertNull(GameEngine.buyGenerator(fresh.copy(money = ave), "ave", BuyMode.ONE))
         assertTrue(GameEngine.serviceAvailable(s, "helisqui"))
         assertFalse(GameEngine.serviceAvailable(fresh.copy(zone = 3), "helisqui"))
         assertNotNull(st.upgrade("forfait_picos"))

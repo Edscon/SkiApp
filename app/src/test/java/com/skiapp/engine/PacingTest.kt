@@ -95,9 +95,55 @@ class PacingTest {
     }
 
     /**
+     * La afluencia no se dispara. En toda la partida (una foto por minuto), gastar 10 s de ingresos
+     * en Máx de cualquier generador a la vista sube la demanda como mucho un 200 % de la capacidad.
+     * Con los precios de antes, 10 s de ingresos llegaban a subirla 190 veces la capacidad: un
+     * jugador compró 13 Autobuses de golpe y la puso al 1.000 %.
+     */
+    @Test
+    fun `el Max de un generador no dispara la demanda`() {
+        val jumps = listOf(1.0, 10.0, 60.0).associateWith { maxJumps(fullGame, it) }
+        for ((seconds, j) in jumps) {
+            println("Máx con %.0f s de ingresos: la demanda sube como mucho un %.0f %% de la capacidad (%s); más de un 100 %% en %d de %d minutos".format(
+                seconds, j.worst * 100, j.where, j.over, fullGame.snapshots.size,
+            ))
+        }
+        val j = jumps.getValue(10.0)
+        assertTrue("Máx con 10 s de ingresos: la demanda sube un ${j.worst * 100} % de la capacidad (${j.where})", j.worst <= 2.0)
+    }
+
+    /** La mayor subida de demanda (en veces la capacidad), dónde fue y en cuántas fotos pasó de 1. */
+    private class Jumps(val worst: Double, val where: String, val over: Int)
+
+    /** Repasa la partida de [bot] gastando [seconds] de ingresos en Máx de cada generador a la vista. */
+    private fun maxJumps(bot: PacingBot, seconds: Double): Jumps {
+        var worst = 0.0
+        var where = "-"
+        var over = 0
+        for ((time, s) in bot.snapshots) {
+            val e = Economy.of(s)
+            if (e.capacity <= 0.0 || e.incomePerSecond <= 0.0) continue
+            var here = 0.0
+            for (g in s.station.generators) {
+                if (!s.isRevealed(Unlocks.generatorKey(g.id))) continue
+                val after = GameEngine.buyGenerator(s.copy(money = e.incomePerSecond * seconds), g.id, BuyMode.MAX) ?: continue
+                val jump = (Economy.of(after).demand - e.demand) / e.capacity
+                here = maxOf(here, jump)
+                if (jump > worst) {
+                    worst = jump
+                    val bought = after.generatorCount(g.id) - s.generatorCount(g.id)
+                    where = "%d × %s en el min %.0f".format(bought, g.id, time / 60)
+                }
+            }
+            if (here > 1.0) over++
+        }
+        return Jumps(worst, where, over)
+    }
+
+    /**
      * Perfil «Turbo siempre activo»: el mismo bot, pero viendo un anuncio cada vez que cabe otra hora
      * de Turbo. Llega a todo al menos un 20 % antes que sin anuncios. Que el Turbo no sea
-     * imprescindible lo comprueba el test anterior, que cumple todos los hitos sin anuncios.
+     * imprescindible lo comprueba el test de la partida entera, que cumple todos los hitos sin anuncios.
      */
     @Test
     fun `con el Turbo siempre activo la partida va al menos un 20 % mas rapida`() {

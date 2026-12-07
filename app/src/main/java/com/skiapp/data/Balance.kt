@@ -137,17 +137,17 @@ object Balance {
     const val OFFLINE_REPORT_MIN_SECONDS = 60.0
 
     // --- Afluencia (generadores) ---
-    const val GENERATOR_GROWTH = 1.15
+    const val GENERATOR_GROWTH = 1.25
     val MILESTONES = intArrayOf(10, 25, 50, 100)
     val generators: List<GeneratorDef> = listOf(
         GeneratorDef("taquillero", 15.0, 2.0),
         GeneratorDef("cartel", 110.0, 9.0),
-        GeneratorDef("web", 1_200.0, 48.0),
-        GeneratorDef("autobus", 13_000.0, 250.0),
-        GeneratorDef("agencia", 145_000.0, 1_300.0),
-        GeneratorDef("hotel", 1_700_000.0, 7_000.0),
-        GeneratorDef("tren", 21_000_000.0, 38_000.0),
-        GeneratorDef("aeropuerto", 280_000_000.0, 210_000.0),
+        GeneratorDef("web", 2_400.0, 48.0),
+        GeneratorDef("autobus", 100_000.0, 250.0),
+        GeneratorDef("agencia", 3_600_000.0, 1_300.0),
+        GeneratorDef("hotel", 85_000_000.0, 7_000.0),
+        GeneratorDef("tren", 1_250_000_000.0, 38_000.0),
+        GeneratorDef("aeropuerto", 40_000_000_000.0, 210_000.0),
     )
 
     // --- Servicios (gasto por esquiador) ---
@@ -201,7 +201,7 @@ object Balance {
     val zones: List<ZoneDef> = listOf(
         ZoneDef(1, unlockCost = 0.0, priceMult = 1.0, capacityMult = 1.0, costMult = 1.0),
         ZoneDef(2, unlockCost = 100_000.0, priceMult = 2.5, capacityMult = 5.0, costMult = 120.0),
-        ZoneDef(3, unlockCost = 20_000_000_000.0, priceMult = 7.5, capacityMult = 60.0, costMult = 900.0),
+        ZoneDef(3, unlockCost = 15_000_000_000.0, priceMult = 7.5, capacityMult = 60.0, costMult = 900.0),
     )
 
     // --- Temporadas y Cristales ---
@@ -266,10 +266,10 @@ object Balance {
         AchievementDef("esq_1k", Goal.Served(1_000.0)),
         AchievementDef("telecabina", Goal.LiftType("telecabina")),
         AchievementDef("euros_1m", Goal.Income(1e6)),
-        AchievementDef("mejoras_15", Goal.Upgrades(15)),
         AchievementDef("esq_100k", Goal.Served(100_000.0)),
         AchievementDef("cumbre", Goal.Zone(1, 3)),
         AchievementDef("colores", Goal.Colors(4)),
+        AchievementDef("mejoras_15", Goal.Upgrades(15)),
         AchievementDef("servicios", Goal.AllServices),
         AchievementDef("euros_1b", Goal.Income(1e9)),
         AchievementDef("temporada", Goal.Seasons(1)),
@@ -297,24 +297,24 @@ object Balance {
         UpgradeDef("forfait_digital", 7_500.0, Effect.DemandMult(1.25), listOf(Req.Earned(5_000.0))),
         UpgradeDef("menu", 10_000.0, Effect.ServiceMult("cafeteria", 2.0), listOf(Req.Service("cafeteria", 10))),
         UpgradeDef("fidelidad", 15_000.0, Effect.ClickIncomeShare(0.02), listOf(Req.Taps(500))),
-        UpgradeDef("web_idiomas", 45_000.0, Effect.GeneratorMult("web", 2.0), listOf(Req.Generator("web", 10))),
+        UpgradeDef("web_idiomas", 90_000.0, Effect.GeneratorMult("web", 2.0), listOf(Req.Generator("web", 10))),
         UpgradeDef("premium", 80_000.0, Effect.ServiceMult("alquiler", 2.0), listOf(Req.Service("alquiler", 10))),
         UpgradeDef("megafonia", 100_000.0, Effect.QueueTolerance(1.1), listOf(Req.Earned(60_000.0))),
         UpgradeDef("canones", 250_000.0, Effect.SatisfactionFloor(0.6), listOf(Req.Zone(2))),
         UpgradeDef("vigilancia", 300_000.0, Effect.OfflineHours(4.0), listOf(Req.Zone(2))),
-        UpgradeDef("autobuses_e", 550_000.0, Effect.GeneratorMult("autobus", 2.0), listOf(Req.Generator("autobus", 10))),
+        UpgradeDef("autobuses_e", 4_500_000.0, Effect.GeneratorMult("autobus", 2.0), listOf(Req.Generator("autobus", 10))),
         UpgradeDef("torniquetes", 800_000.0, Effect.LiftCapacityMult(1.25), listOf(Req.Zone(2), Req.LiftLevels(8))),
         UpgradeDef("patrulla", 1_200_000.0, Effect.SlopeCapacityMult(1.25), listOf(Req.SlopesOpen(6))),
         UpgradeDef("temporada", 2_000_000.0, Effect.TicketMult(1.5), listOf(Req.Zone(2), Req.Earned(1_000_000.0))),
         UpgradeDef("monitores", 3_000_000.0, Effect.ServiceMult("escuela", 2.0), listOf(Req.Service("escuela", 10))),
-        UpgradeDef("paquetes", 6_000_000.0, Effect.GeneratorMult("agencia", 2.0), listOf(Req.Generator("agencia", 10))),
+        UpgradeDef("paquetes", 150_000_000.0, Effect.GeneratorMult("agencia", 2.0), listOf(Req.Generator("agencia", 10))),
         UpgradeDef("app", 10_000_000.0, Effect.ClickIncomeShare(0.03), listOf(Req.Taps(2_000))),
         UpgradeDef("escaparate", 40_000_000.0, Effect.ServiceMult("tienda", 2.0), listOf(Req.Service("tienda", 10))),
-        UpgradeDef("spa", 80_000_000.0, Effect.GeneratorMult("hotel", 2.0), listOf(Req.Generator("hotel", 10))),
+        UpgradeDef("spa", 4_000_000_000.0, Effect.GeneratorMult("hotel", 2.0), listOf(Req.Generator("hotel", 10))),
         UpgradeDef("marca", 150_000_000.0, Effect.TicketMult(2.0), listOf(Req.Zone(3))),
-        UpgradeDef("tren_directo", 1_000_000_000.0, Effect.GeneratorMult("tren", 2.0), listOf(Req.Generator("tren", 10))),
+        UpgradeDef("tren_directo", 60_000_000_000.0, Effect.GeneratorMult("tren", 2.0), listOf(Req.Generator("tren", 10))),
         UpgradeDef("terraza", 10_000_000_000.0, Effect.ServiceMult("restaurante", 2.0), listOf(Req.Service("restaurante", 10))),
-        UpgradeDef("vuelos", 15_000_000_000.0, Effect.GeneratorMult("aeropuerto", 2.0), listOf(Req.Generator("aeropuerto", 10))),
+        UpgradeDef("vuelos", 2.2e12, Effect.GeneratorMult("aeropuerto", 2.0), listOf(Req.Generator("aeropuerto", 10))),
         UpgradeDef("dj", 150_000_000_000.0, Effect.ServiceMult("apres", 2.0), listOf(Req.Service("apres", 10))),
     )
 
@@ -328,13 +328,13 @@ object Balance {
     val greatZones: List<ZoneDef> = listOf(
         ZoneDef(1, unlockCost = 0.0, priceMult = 1.0, capacityMult = 1.0, costMult = 1.0),
         ZoneDef(2, unlockCost = 1e6, priceMult = 2.5, capacityMult = 5.0, costMult = 110.0),
-        ZoneDef(3, unlockCost = 3e11, priceMult = 7.5, capacityMult = 60.0, costMult = 1_200.0),
+        ZoneDef(3, unlockCost = 2.2e11, priceMult = 7.5, capacityMult = 60.0, costMult = 1_200.0),
         ZoneDef(4, unlockCost = 5e15, priceMult = 25.0, capacityMult = 800.0, costMult = 15_000.0),
     )
     /** Generadores y servicios que solo hay en la Gran Estación (se suman a los de siempre). */
     val greatGenerators: List<GeneratorDef> = listOf(
-        GeneratorDef("ave", 3_500_000_000.0, 1_200_000.0),
-        GeneratorDef("internacional", 45_000_000_000.0, 6_500_000.0),
+        GeneratorDef("ave", 1.75e12, 1_200_000.0),
+        GeneratorDef("internacional", 2.25e13, 6_500_000.0),
     )
     val greatServices: List<ServiceDef> = listOf(
         ServiceDef("balneario", 3, 50_000_000_000.0, 360.0),
@@ -347,9 +347,9 @@ object Balance {
         UpgradeDef("rampas", 200_000_000.0, Effect.SlopeCapacityMult(1.25), listOf(Req.Zone(2), Req.SlopesOpen(9))),
         UpgradeDef("app_gran", 1_000_000_000.0, Effect.ClickIncomeShare(0.05), listOf(Req.Taps(5_000))),
         UpgradeDef("cabinas_xl", 20_000_000_000.0, Effect.LiftCapacityMult(1.25), listOf(Req.Zone(3))),
-        UpgradeDef("ave_express", 30_000_000_000.0, Effect.GeneratorMult("ave", 2.0), listOf(Req.Generator("ave", 10))),
+        UpgradeDef("ave_express", 1.5e13, Effect.GeneratorMult("ave", 2.0), listOf(Req.Generator("ave", 10))),
         UpgradeDef("pisapistas_gps", 50_000_000_000.0, Effect.SlopeCapacityMult(1.25), listOf(Req.Zone(3))),
-        UpgradeDef("hub", 400_000_000_000.0, Effect.GeneratorMult("internacional", 2.0), listOf(Req.Generator("internacional", 10))),
+        UpgradeDef("hub", 2e14, Effect.GeneratorMult("internacional", 2.0), listOf(Req.Generator("internacional", 10))),
         UpgradeDef("forfait_glaciar", 500_000_000_000.0, Effect.TicketMult(2.0), listOf(Req.Zone(3))),
         UpgradeDef("colas_vip", 1e12, Effect.QueueTolerance(1.2), listOf(Req.Zone(3))),
         UpgradeDef("termas", 5e12, Effect.ServiceMult("balneario", 2.0), listOf(Req.Service("balneario", 10))),

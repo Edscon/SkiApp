@@ -50,6 +50,9 @@ class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Bool
     /** Anuncios de Turbo vistos (solo con [turbo]). */
     var turboAds = 0
         private set
+    /** Una foto de la partida por minuto de juego: (tiempo total en s, estado). */
+    val snapshots = ArrayList<Pair<Double, GameState>>()
+    private var nextSnapshot = SNAPSHOT_SECONDS
     /** Las nubes salen al azar, pero con semilla fija: cada ejecución del test es igual. */
     private val random = Random(SEED)
 
@@ -111,6 +114,10 @@ class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Bool
             }
             state = GameEngine.tick(state, dt, random)
             time += dt
+            if (time >= nextSnapshot) {
+                snapshots += time to state
+                nextSnapshot += SNAPSHOT_SECONDS
+            }
             if (turbo && GameEngine.canGrantTurbo(state)) {
                 state = GameEngine.grantTurbo(state) ?: state
                 turboAds++
@@ -502,6 +509,7 @@ class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Bool
     companion object {
         private const val SEED = 2026
         private const val CHECKPOINT_SECONDS = 600.0
+        private const val SNAPSHOT_SECONDS = 60.0
         /** Se cierra cuando la tasa de Cristales/h baja un 0,5 % desde su máximo. */
         private const val RATE_DROP = 0.005
         private const val MAX_SEASON_SECONDS = 8 * 3600.0

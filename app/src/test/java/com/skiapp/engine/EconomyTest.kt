@@ -136,7 +136,7 @@ class EconomyTest {
     }
 
     @Test
-    fun `los hitos duplican la produccion`() {
+    fun `los hitos duplican los esquiadores`() {
         assertEquals(1.0, Generators.milestoneMult(9), 0.0)
         assertEquals(2.0, Generators.milestoneMult(10), 0.0)
         assertEquals(16.0, Generators.milestoneMult(100), 0.0)
