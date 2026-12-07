@@ -86,7 +86,7 @@ class MountainScreenshotTest {
     private fun closeUp(file: File, state: GameState, x: Float, y: Float, wDp: Float, hDp: Float) {
         val image = ImageIO.read(file)
         val density = compose.density.density
-        val cam = Camera(state.station.map, state.zone).apply { fit(image.width.toFloat(), image.height.toFloat()) }
+        val cam = Camera(state.station.map, state.zone).apply { fit(image.width.toFloat(), image.height.toFloat(), density) }
         val w = (wDp * density).toInt()
         val h = (hDp * density).toInt()
         val left = (cam.sx(x) - w / 2f).toInt().coerceIn(0, image.width - w)

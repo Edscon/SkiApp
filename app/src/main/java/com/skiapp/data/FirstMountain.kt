@@ -42,7 +42,7 @@ object FirstMountain {
             LiftSlot("prado", zone = 1, minType = 1, fromNode = BASE, toNode = "p2",
                 bottom = P(0.575f, 0.918f), top = P2, mainSlope = "prado", queueDir = 1),
             LiftSlot("collado", zone = 2, minType = 1, fromNode = BASE, toNode = "m1",
-                bottom = P(0.165f, 0.918f), top = M1, mainSlope = "pinar", queueDir = -1),
+                bottom = P(0.165f, 0.918f), top = M1, mainSlope = "pinar", queueDir = 1),
             LiftSlot("bosque", zone = 2, minType = 1, fromNode = BASE, toNode = "m2",
                 bottom = P(0.835f, 0.918f), top = M2, mainSlope = "bosque", queueDir = 1),
             LiftSlot("cumbre", zone = 3, minType = 2, fromNode = "m1", toNode = "s1",
@@ -52,7 +52,7 @@ object FirstMountain {
         ),
         slopes = listOf(
             SlopeSlot("conejo", 1, Difficulty.GREEN, "p1", BASE, P1, P(0.345f, 0.800f), P(0.300f, 0.870f), P(0.335f, 0.915f)),
-            SlopeSlot("ardilla", 1, Difficulty.GREEN, "p1", BASE, P1, P(0.440f, 0.810f), P(0.500f, 0.860f), P(0.470f, 0.915f)),
+            SlopeSlot("ardilla", 1, Difficulty.GREEN, "p1", BASE, P1, P(0.440f, 0.810f), P(0.515f, 0.865f), P(0.500f, 0.915f)),
             SlopeSlot("prado", 1, Difficulty.BLUE, "p2", BASE, P2, P(0.680f, 0.780f), P(0.700f, 0.870f), P(0.665f, 0.915f)),
             SlopeSlot("mirador", 1, Difficulty.BLUE, "p2", BASE, P2, P(0.580f, 0.790f), P(0.530f, 0.860f), P(0.525f, 0.915f)),
             SlopeSlot("pinar", 2, Difficulty.BLUE, "m1", BASE, M1, P(0.160f, 0.600f), P(0.070f, 0.780f), P(0.080f, 0.915f)),
@@ -65,14 +65,12 @@ object FirstMountain {
             SlopeSlot("diablo", 3, Difficulty.BLACK, "s2", BASE, S2, P(0.950f, 0.400f), P(1.020f, 0.700f), P(0.975f, 0.915f)),
         ),
         ticketOffice = P(0.500f, 0.955f),
-        spawnPoint = P(0.500f, 0.940f),
-        exitPoint = P(0.500f, 0.995f),
         serviceSpots = mapOf(
             "cafeteria" to P(0.395f, 0.958f),
             "alquiler" to P(0.605f, 0.958f),
             "escuela" to P(0.300f, 0.958f),
             "tienda" to P(0.700f, 0.958f),
-            "restaurante" to P(0.560f, 0.150f),
+            "restaurante" to P(0.506f, 0.250f),
             "apres" to P(0.205f, 0.958f),
         ),
         behind = listOf(

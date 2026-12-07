@@ -29,21 +29,37 @@ class SkierSimTest {
     private fun waitingAtLeast(sim: SkierSim, seconds: Float) =
         (0 until SkierSim.N).count { sim.state[it] == SkierSim.QUEUE && sim.wait[it] >= seconds }
 
+    /**
+     * La cola que se ve (sin los que ya esperan dentro de la estación, en el embarque), de media
+     * durante los [seconds] segundos siguientes.
+     */
+    private fun visibleQueue(sim: SkierSim, s: GameState, seconds: Int): Double {
+        sim.sync(s, Economy.of(s))
+        var sum = 0.0
+        val steps = seconds * 20
+        repeat(steps) {
+            sim.step(0.05f, wpd)
+            sum += maxOf(0, sim.queueLen[cinta] - sim.insideSlots(cinta))
+        }
+        return sum / steps
+    }
+
     @Test
     fun `la cola crece con cuello de botella y se vacia al mejorar el remonte`() {
         val saturated = cola
         assertEquals(Bottleneck.LIFTS, Economy.of(saturated).bottleneck)
         val sim = SkierSim(Stations.first)
-        run(sim, saturated, 180)
-        val before = sim.queueLen[cinta]
-        assertTrue("cola larga: $before", before >= 12)
+        run(sim, saturated, 160)
+        val before = visibleQueue(sim, saturated, 20)
+        assertTrue("cola larga: $before", before >= 10)
         assertTrue("hay puntos naranjas", waitingAtLeast(sim, SkierSim.PATIENCE_ORANGE) > 0)
 
         // Telesilla de 2 (60 esq/min): los remontes dejan de ser el cuello de botella.
         val upgraded = saturated.copy(lifts = mapOf("debutantes" to 3))
         assertTrue(Economy.of(upgraded).liftCapacity > Economy.of(upgraded).demand)
-        run(sim, upgraded, 40)
-        assertTrue("la cola baja: $before → ${sim.queueLen[cinta]}", sim.queueLen[cinta] <= before / 3)
+        run(sim, upgraded, 20)
+        val after = visibleQueue(sim, upgraded, 20)
+        assertTrue("la cola baja: $before → $after", after <= before / 3)
     }
 
     @Test
@@ -51,8 +67,9 @@ class SkierSimTest {
         val fluid = fluida
         assertEquals(Bottleneck.NONE, Economy.of(fluid).bottleneck)
         val sim = SkierSim(Stations.first)
-        run(sim, fluid, 180)
-        assertTrue("cola corta: ${sim.queueLen[cinta]}", sim.queueLen[cinta] <= 3)
+        run(sim, fluid, 160)
+        val queue = visibleQueue(sim, fluid, 20)
+        assertTrue("cola corta: $queue", queue <= 1.5)
         assertEquals(0, waitingAtLeast(sim, SkierSim.PATIENCE_ORANGE))
     }
 
@@ -84,8 +101,18 @@ class SkierSimTest {
         val changes: List<Pair<Float, GameState>> = emptyList(),
     )
 
-    /** Lo que se ha visto al simularla. */
-    private class Seen(val rules: DotRules, val skiing: Double, val visible: Double, val hidden: Double, val maxQueue: Int)
+    /**
+     * Lo que se ha visto al simularla (medias por frame): esquiadores bajando, puntos visibles y
+     * tapados, la cola más larga y la parte de las pistas abiertas con alguien bajando.
+     */
+    private class Seen(
+        val rules: DotRules,
+        val skiing: Double,
+        val visible: Double,
+        val hidden: Double,
+        val maxQueue: Int,
+        val slopesWithSkiers: Double,
+    )
 
     /**
      * Simula [seconds] segundos a 60 fps como `MountainView` (sync, cámara, step), después de un
@@ -107,6 +134,8 @@ class SkierSimTest {
         var hidden = 0L
         var frames = 0
         var maxQueue = 0
+        var withSkiers = 0.0
+        val onSlope = BooleanArray(scene.station.map.slopes.size)
         while (t < seconds) {
             if (next < scene.changes.size && t >= scene.changes[next].first) s = scene.changes[next++].second
             sim.sync(s, Economy.of(s))
@@ -115,26 +144,44 @@ class SkierSimTest {
             cam.fit(W, H)
             sim.step(dt, 1f / cam.scale)
             rules.check(sim, s, dt, cam, W, H)
+            onSlope.fill(false)
             for (d in 0 until SkierSim.N) {
                 val st = sim.state[d]
                 if (st == SkierSim.FREE) continue
                 if (sim.alpha[d] > 0f) visible++ else hidden++
-                if (st == SkierSim.SKI) skiing++
+                if (st == SkierSim.SKI) {
+                    skiing++
+                    if (sim.alpha[d] > 0f) onSlope[sim.slopeOf[d]] = true
+                }
             }
+            val open = scene.station.map.slopes.count { s.slopeLevel(it.id) > 0 }
+            if (open > 0) withSkiers += onSlope.count { it } / open.toDouble()
             for (q in sim.queueLen) maxQueue = maxOf(maxQueue, q)
             frames++
             t += dt
         }
-        return Seen(rules, skiing / frames.toDouble(), visible / frames.toDouble(), hidden / frames.toDouble(), maxQueue)
+        return Seen(
+            rules, skiing / frames.toDouble(), visible / frames.toDouble(), hidden / frames.toDouble(), maxQueue,
+            withSkiers / frames,
+        )
     }
 
-    private fun assertRules(scene: Scene) {
+    /**
+     * Comprueba las reglas en [scene] y, con [minSlopesWithSkiers], que esa parte de las pistas
+     * abiertas tiene alguien bajando (de media).
+     */
+    private fun assertRules(scene: Scene, minSlopesWithSkiers: Double = 0.0) {
         val seen = simulate(scene)
         println(
             "${scene.name}: esquiando ${"%.0f".format(seen.skiing)} de ${"%.0f".format(seen.visible)} visibles " +
-                "(${"%.0f".format(seen.hidden)} ocultos), cola máx. ${seen.maxQueue}\n${seen.rules.report()}",
+                "(${"%.0f".format(seen.hidden)} ocultos), cola máx. ${seen.maxQueue}, " +
+                "pistas con esquiadores ${"%.0f".format(seen.slopesWithSkiers * 100)} %\n${seen.rules.report()}",
         )
         assertTrue("${scene.name}: ${seen.rules.report()}", seen.rules.failures.isEmpty())
+        assertTrue(
+            "${scene.name}: pistas con esquiadores ${"%.2f".format(seen.slopesWithSkiers)} < $minSlopesWithSkiers",
+            seen.slopesWithSkiers >= minSlopesWithSkiers,
+        )
     }
 
     @Test
@@ -157,17 +204,20 @@ class SkierSimTest {
     @Test
     fun `primera estacion con la cumbre`() = assertRules(Scene("cumbre", Stations.first, cumbre))
 
-    @Test
-    fun `gran estacion valle`() = assertRules(Scene("gran valle", Stations.great, GreatFixtures.valle))
+    // En la Gran Estación las pistas se ven con esquiadores: más de la mitad de las abiertas tiene
+    // a alguien bajando en cada momento, también con los remontes como cuello de botella.
 
     @Test
-    fun `gran estacion lagos`() = assertRules(Scene("gran lagos", Stations.great, GreatFixtures.lagos))
+    fun `gran estacion valle`() = assertRules(Scene("gran valle", Stations.great, GreatFixtures.valle), GREAT_SLOPES)
 
     @Test
-    fun `gran estacion glaciar`() = assertRules(Scene("gran glaciar", Stations.great, GreatFixtures.glaciar))
+    fun `gran estacion lagos`() = assertRules(Scene("gran lagos", Stations.great, GreatFixtures.lagos), GREAT_SLOPES)
 
     @Test
-    fun `gran estacion picos`() = assertRules(Scene("gran picos", Stations.great, GreatFixtures.picos))
+    fun `gran estacion glaciar`() = assertRules(Scene("gran glaciar", Stations.great, GreatFixtures.glaciar), GREAT_SLOPES)
+
+    @Test
+    fun `gran estacion picos`() = assertRules(Scene("gran picos", Stations.great, GreatFixtures.picos), GREAT_SLOPES)
 
     @Test
     fun `mejoras y una zona nueva a mitad de la simulacion`() {
@@ -201,6 +251,8 @@ class SkierSimTest {
         const val W = 392f
         const val H = 420f
         const val PREWARM = 60f
+        /** Parte de las pistas abiertas de la Gran Estación con alguien bajando (de media). */
+        const val GREAT_SLOPES = 0.55
 
         val fluida: GameState = GameEngine.newGame().copy(generators = mapOf("taquillero" to 3))
         val cola: GameState = GameEngine.newGame().copy(generators = mapOf("taquillero" to 9, "cartel" to 1))

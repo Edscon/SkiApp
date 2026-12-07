@@ -363,5 +363,6 @@ object Balance {
     /** Bajadas que hace de media cada esquiador (entre 3 y 6). */
     const val LAPS_MIN = 3
     const val LAPS_MAX = 6
-    const val MAX_DOTS = 300
+    /** Puntos a la vez, con los que van tapados en estaciones y cabinas (la escala deja unos 200 a la vista). */
+    const val MAX_DOTS = 400
 }

@@ -65,7 +65,7 @@ object GreatMountain {
             LiftSlot("abedul", zone = 1, minType = 1, fromNode = BASE, toNode = "v3",
                 bottom = P(0.285f, 0.918f), top = V3, mainSlope = "abedul", queueDir = 1),
             LiftSlot("ibon", zone = 2, minType = 1, fromNode = BASE, toNode = "l1",
-                bottom = P(0.125f, 0.918f), top = L1, mainSlope = "ibon", queueDir = -1),
+                bottom = P(0.125f, 0.918f), top = L1, mainSlope = "ibon", queueDir = 1),
             LiftSlot("laguna", zone = 2, minType = 1, fromNode = BASE, toNode = "l2",
                 bottom = P(0.875f, 0.918f), top = L2, mainSlope = "laguna", queueDir = -1),
             LiftSlot("morrena", zone = 3, minType = 2, fromNode = "l1", toNode = "g1",
@@ -83,9 +83,9 @@ object GreatMountain {
         slopes = listOf(
             // Valle
             SlopeSlot("corzo", 1, Difficulty.GREEN, "v1", BASE, V1, P(0.340f, 0.810f), P(0.320f, 0.870f), P(0.360f, 0.915f)),
-            SlopeSlot("liebre", 1, Difficulty.GREEN, "v1", BASE, V1, P(0.440f, 0.815f), P(0.500f, 0.862f), P(0.490f, 0.915f)),
+            SlopeSlot("liebre", 1, Difficulty.GREEN, "v1", BASE, V1, P(0.440f, 0.815f), P(0.505f, 0.862f), P(0.495f, 0.915f)),
             SlopeSlot("solana", 1, Difficulty.BLUE, "v2", BASE, V2, P(0.690f, 0.790f), P(0.715f, 0.870f), P(0.690f, 0.915f)),
-            SlopeSlot("arroyo", 1, Difficulty.BLUE, "v2", BASE, V2, P(0.585f, 0.800f), P(0.540f, 0.862f), P(0.545f, 0.915f)),
+            SlopeSlot("arroyo", 1, Difficulty.BLUE, "v2", BASE, V2, P(0.585f, 0.800f), P(0.525f, 0.865f), P(0.520f, 0.915f)),
             SlopeSlot("abedul", 1, Difficulty.RED, "v3", BASE, V3, P(0.170f, 0.830f), P(0.175f, 0.880f), P(0.215f, 0.915f)),
             // Lagos
             SlopeSlot("ibon", 2, Difficulty.BLUE, "l1", BASE, L1, P(0.090f, 0.670f), P(0.040f, 0.820f), P(0.060f, 0.915f)),
@@ -107,17 +107,15 @@ object GreatMountain {
             SlopeSlot("gran_bajada", 4, Difficulty.BLACK, "k2", BASE, K2, P(0.900f, 0.200f), P(1.030f, 0.600f), P(0.985f, 0.915f)),
         ),
         ticketOffice = P(0.500f, 0.955f),
-        spawnPoint = P(0.500f, 0.940f),
-        exitPoint = P(0.500f, 0.995f),
         serviceSpots = mapOf(
             "cafeteria" to P(0.395f, 0.958f),
             "alquiler" to P(0.605f, 0.958f),
             "escuela" to P(0.300f, 0.958f),
             "tienda" to P(0.700f, 0.958f),
             "apres" to P(0.205f, 0.958f),
-            "restaurante" to P(0.555f, 0.385f),
+            "restaurante" to P(0.603f, 0.405f),
             "balneario" to P(0.505f, 0.650f),
-            "helisqui" to P(0.800f, 0.110f),
+            "helisqui" to P(0.740f, 0.210f),
         ),
         behind = listOf(
             Shape(listOf(P(-0.35f, 1.0f), P(-0.12f, 0.42f), P(-0.02f, 0.30f), P(0.10f, 0.40f), P(0.25f, 1.0f)), Fill.BACK),

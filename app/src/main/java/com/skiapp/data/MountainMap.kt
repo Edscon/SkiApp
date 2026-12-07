@@ -60,10 +60,9 @@ class MountainMap(
     val startSlope: String,
     val lifts: List<LiftSlot>,
     val slopes: List<SlopeSlot>,
+    /** Dónde está la Taquilla (su x; la plaza la coloca en su fila de edificios). */
     val ticketOffice: P,
-    val spawnPoint: P,
-    val exitPoint: P,
-    /** Dónde se dibuja el edificio de cada servicio. */
+    /** Dónde se dibuja el edificio de cada servicio: los de la plaza, en su fila (solo cuenta su x). */
     val serviceSpots: Map<String, P>,
     /** Relieve detrás de la montaña principal. */
     val behind: List<Shape>,

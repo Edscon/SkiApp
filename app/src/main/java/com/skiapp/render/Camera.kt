@@ -5,7 +5,7 @@ import kotlin.math.min
 
 /**
  * Cámara 2D: encuadra el rectángulo de mapa de la zona abierta dentro del lienzo (sin recortarlo,
- * pegado abajo para que el pueblo quede siempre en la base) y hace un zoom out suave al abrir zonas.
+ * con la plaza del pueblo siempre abajo y del mismo alto) y hace un zoom out suave al abrir zonas.
  *
  * Con [intro] (al estrenar una estación) la llegada es un momento: un destello blanco, la montaña
  * entera sin velo y, tras una pausa, la bajada hasta el valle mientras el velo vuelve a cubrir lo
@@ -81,14 +81,19 @@ class Camera(private val map: MountainMap, initialZone: Int, intro: Boolean = fa
         for (i in 0..3) cur[i] = from[i] + (to[i] - from[i]) * e
     }
 
-    fun fit(width: Float, height: Float) {
+    /**
+     * Encaja el encuadre en un lienzo de [width] × [height] píxeles. La plaza ocupa siempre una
+     * franja de [Layout.PLAZA_DP] dp abajo, con cualquier zoom; la montaña (hasta `plazaTop`) se
+     * encaja en el resto.
+     */
+    fun fit(width: Float, height: Float, density: Float = 1f) {
+        val plaza = min(Layout.PLAZA_DP * density, height / 2f)
         val rw = cur[2] - cur[0]
-        val rh = cur[3] - cur[1]
-        scale = min(width / rw, height / rh)
+        val rh = map.plazaTop - cur[1]
+        scale = min(width / rw, (height - plaza) / rh)
         val visibleW = width / scale
-        val visibleH = height / scale
         left = (cur[0] + cur[2]) / 2f - visibleW / 2f
-        top = cur[3] - visibleH
+        top = map.plazaTop - (height - plaza) / scale
     }
 
     fun sx(x: Float): Float = (x - left) * scale

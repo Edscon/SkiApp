@@ -110,7 +110,7 @@ fun MountainView(
 
     fun worldPerDp(): Float {
         if (canvasSize[0] == 0 || canvasSize[1] == 0) return 0f
-        camera.fit(canvasSize[0].toFloat(), canvasSize[1].toFloat())
+        camera.fit(canvasSize[0].toFloat(), canvasSize[1].toFloat(), density)
         return density / camera.scale
     }
 

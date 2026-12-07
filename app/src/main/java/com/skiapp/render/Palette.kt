@@ -11,6 +11,13 @@ object Palette {
     val BackMountain = Color(0xFFDCE6F1)
     val Plaza = Color(0xFFF2F5F9)
     val PlazaEdge = Color(0xFFE1E7EF)
+    /** El paseo de la plaza, por donde se anda. */
+    val Walkway = Color(0xFFE3E9F0)
+    /** Vallas del zigzag de las colas. */
+    val Fence = Color(0xFFAAB7C7)
+    /** Estaciones de los remontes y sus tejados. */
+    val Station = Color(0xFF6B7A90)
+    val StationRoof = Color(0xFF4A5568)
     /** Puntos y texto. */
     val Ink = Color(0xFF1F2A44)
     /** Texto secundario: contraste ≥ 4,5:1 sobre blanco, cielo y gris claro. */

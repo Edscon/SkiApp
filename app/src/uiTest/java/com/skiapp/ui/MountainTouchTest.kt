@@ -15,6 +15,7 @@ import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.render.Camera
+import com.skiapp.render.MountainRenderer
 import com.skiapp.render.Selection
 import com.skiapp.ui.theme.SkiTheme
 import org.junit.Assert.assertEquals
@@ -62,7 +63,7 @@ class MountainTouchTest {
         // En un móvil la montaña siempre se ha dibujado antes del primer toque.
         compose.onRoot().captureToImage()
         val size = mountain().fetchSemanticsNode().size
-        cam = Camera(s.station.map, s.zone).apply { fit(size.width.toFloat(), size.height.toFloat()) }
+        cam = Camera(s.station.map, s.zone).apply { fit(size.width.toFloat(), size.height.toFloat(), compose.density.density) }
     }
 
     private fun tapAt(x: Float, y: Float): Selection? {
@@ -75,9 +76,9 @@ class MountainTouchTest {
     @Test
     fun losEdificiosSeTocanA24dpDeSuCentro() {
         show(GameEngine.newGame().copy(services = mapOf("cafeteria" to 1)))
-        val spot = state.station.map.serviceSpots.getValue("cafeteria")
-        val x = cam.sx(spot.x)
-        val y = cam.sy(spot.y)
+        val c = MountainRenderer(compose.density.density).serviceCenter(cam, state.station.map, "cafeteria")!!
+        val x = c.x
+        val y = c.y
         // Por debajo queda el borde de la pantalla.
         for ((dx, dy) in listOf(-1f to 0f, 1f to 0f, 0f to -1f)) {
             assertEquals(Selection.Service("cafeteria"), tapAt(x + dx * edge, y + dy * edge))

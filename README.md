@@ -138,7 +138,7 @@ Son 132 tests JVM, rápidos y sin emulador:
 | `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe, devuelve a la calma una nube o una nevada imposibles y recorta un Turbo imposible |
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
-| `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras a mitad) simuladas 2 min a 60 fps. En cada paso, ningún punto salta, se sale de su pista, silla, cola o plaza, entra en un edificio ni desborda su cola. Además, la cola crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda |
+| `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio o una estación ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda |
 | `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales y los ajustes del aviso de estación a tope |
 
 ```bash
@@ -235,7 +235,8 @@ app/src/main/java/com/skiapp/
 │   └── SaveRepository.kt    DataStore: carga, guardado en segundo plano, archivo corrupto
 ├── render/                  Montaña y puntos
 │   ├── MountainRenderer.kt  Dibujo plano de relieve, pistas, remontes, edificios y puntos
-│   ├── SkierSim.kt          Simulación visual de los puntos (pool fijo de 300)
+│   ├── SkierSim.kt          Simulación visual de los puntos (pool fijo de 400)
+│   ├── Layout.kt            Medidas compartidas: plaza, paseo, estaciones, colas en zigzag, pistas
 │   ├── Camera.kt            Encuadre por zona, zoom out al abrir zonas y llegada a una estación
 │   ├── Geo.kt               Geometría precalculada (curvas de las pistas, longitudes)
 │   └── Palette.kt           Paleta del juego
@@ -325,10 +326,12 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   golpe.
 - **Render a cada frame.** `MountainView` redibuja el `Canvas` con `withFrameNanos`. Compose solo se
   recompone cuando cambia el estado del juego, no en cada frame.
-- **Puntos.** `SkierSim` vive en arrays de tamaño fijo, un pool de 300 puntos, y no crea objetos por
-  frame. Representa las mismas tasas que la economía divididas por una escala (● = 1, 2, 5, 10…
-  esquiadores). Cuando la economía dice que los remontes son el cuello de botella, cada remonte
-  embarca solo su capacidad y la cola crece sola.
+- **Puntos.** `SkierSim` vive en arrays de tamaño fijo, un pool de 400 puntos, y no crea objetos por
+  frame. Representa las mismas tasas que la economía divididas por una escala (● = 1, 2, 3, 5, 10…
+  esquiadores) y no cambia nada de ella. Cuando la economía dice que los remontes son el cuello de
+  botella, cada remonte embarca solo la parte que atiende (1 / ocupación) de los que le llegan, y
+  las colas crecen en todos a la vez. Los puntos van por los caminos de `Layout`, que el renderer
+  dibuja con las mismas medidas.
 - **Guardado y offline.** Se guarda cada 15 s y al pasar a segundo plano (`onStop`). Al volver
   (`onStart`), una vez cargada la partida, se suma lo ganado fuera y aparece «Mientras no
   estabas…». Hasta que la carga termina no se guarda nada, para no pisar la partida buena.
@@ -374,8 +377,10 @@ cambian algo visible.
   (simulación, cámara y pestañas desde cero) y conserva los ajustes.
 - El aviso offline solo aparece si la ausencia pasa de 60 s y se ganó algo; las ausencias más
   cortas se suman sin avisar.
-- La escala de los puntos se elige con los esquiadores atendidos, de modo que la montaña no pase de
-  ~300 puntos. La leyenda «● = 10 esquiadores» aparece al pasar de 1.
+- La escala de los puntos se elige con los que se ven (sin contar a los que van tapados en las
+  estaciones y las cabinas), medidos con lo que dura de verdad cada esquiador: unos 200 a la vista
+  como mucho, y que las colas puedan avanzar al ritmo de su remonte. La leyenda «● = 10
+  esquiadores» aparece al pasar de 1.
 - La vibración usa el *haptic feedback* de la vista, así que no hace falta el permiso `VIBRATE`.
 
 **Temporadas y Cristales** (detalles en [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado))
@@ -605,12 +610,36 @@ código de esta fase, como se esperaba. Lo que fallaba:
   a 5 veces menos puntos de los previstos.
 - Con la montaña entera, la plaza mide 24 dp: no caben edificios, colas y paseo.
 
+**Fase 1, esquiadores sin bugs.** Los 12 tests de `SkierSimTest` pasan, con `DotRules` reescrito
+para medir con la geometría exacta que se dibuja.
+
+- Las medidas que comparten la simulación, el dibujo y los tests están en `Layout`. La plaza es una
+  franja de 45 dp abajo, con cualquier zoom: puerta de las estaciones, cola, paseo y fila de
+  edificios. La cámara encaja la montaña en el resto.
+- Por la plaza se anda por caminos: de la puerta de la Taquilla al paseo, por el paseo hasta la
+  cola, y del final de una pista al paseo. Los que se van se desvanecen en el paseo, sin moverse.
+- La cola entra por la puerta de su estación: un zigzag de tres carriles en un pasillo vallado bajo
+  ella y, si no cabe, sigue por el paseo. En la montaña, una fila recta desde el costado de la
+  estación. Las estaciones de telesilla, telecabina y teleférico tapan a los que esperan dentro y
+  a los que suben y bajan.
+- Las sillas y cabinas se guardan una a una, así que sus pasajeros van siempre en ellas, también
+  si cambia el ritmo o el remonte mejora a mitad. Salen siempre del embarque. En el telesquí se
+  coge la percha a ras de suelo. En las cabinas cerradas los pasajeros se funden al subir.
+- En las pistas salen en fila, se abren poco a poco y se juntan al acabar. Su ancho cambia poco a
+  poco al mejorarlas o saturarse.
+- En un nodo sin salida, el punto se desvanece en la estación: nadie cruza la montaña andando.
+- Gran Estación: con los remontes como cuello de botella, cada uno embarca la parte que atiende de
+  los que le llegan. La escala se elige con los que se ven y con el tiempo que dura de verdad cada
+  esquiador, medido en esquiadores para que no se dispare al cambiarla, con pasos 1, 2, 3, 5 y un
+  pool de 400. Ahora tienen a alguien bajando el 98 % de las pistas abiertas en el Valle, el 81 %
+  en los Lagos, el 62 % en el Glaciar (con los remontes muy saturados) y el 73 % en los Picos.
+- Mapas: tres finales de pista se apartan unos dp para no caer en el zigzag de un remonte, dos colas
+  crecen hacia el centro para no salirse de la pantalla, y el restaurante de la primera estación,
+  el de la Gran Estación y el helisquí salen de encima de las pistas.
+
 **Qué va a cambiar:**
 
-1. **Esquiadores.** Van por caminos: en fila al empezar y acabar la pista, la cola en zigzag y el
-   paseo de la plaza. Entran y salen de las estaciones y aparecen y desaparecen con fundido. La
-   escala se elige con los puntos que se ven. Si faltan remontes, la falta de capacidad se reparte
-   entre todos.
+1. **Esquiadores.** Hecho en la fase 1.
 2. **Pistas.** Más estrechas en los extremos, con borde blanco y una señal de dificultad con
    símbolo.
 3. **Remontes.** Estaciones según el tipo, torres y cabinas más pequeñas. La cola va en un pasillo
@@ -627,7 +656,9 @@ código de esta fase, como se esperaba. Lo que fallaba:
 - El ritmo se mide con un bot que juega perfecto y toca todas las nubes. Un jugador real irá algo
   más lento; por eso el bot queda en la mitad baja de cada rango.
 - En la Gran Estación, con los remontes muy mejorados, casi todos acaban siendo teleféricos y los
-  puntos viajan dentro de las cabinas. Por eso las pistas se ven con menos puntos que en la primera.
+  puntos viajan dentro de las cabinas, sin verse. La escala lo tiene en cuenta, pero cuando los
+  remontes están muy saturados (el Glaciar de las pruebas) muchos puntos esperan en las colas y
+  las pistas se ven con menos gente.
 - **AdMob y UMP sin probar en un móvil.** Sin emulador ni dispositivo, la integración se ha
   comprobado compilando (también la versión R8) y siguiendo la guía de Google; la lógica de los
   premios se prueba con un `AdService` falso. Conviene probarla en un móvil con la versión de

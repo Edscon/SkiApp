@@ -85,6 +85,21 @@ class Geo private constructor(map: MountainMap) {
     val lifts: List<LiftGeo> = map.lifts.map { LiftGeo(it) }
     val slopes: List<SlopeGeo> = map.slopes.map { SlopeGeo(it) }
 
+    /** Nodo de montaña: donde acaba un remonte (y de donde salen pistas y quizá otro remonte). */
+    class NodeGeo(val id: String, val x: Float, val y: Float)
+
+    /** Los nodos de montaña (la plaza, [MountainMap.BASE], no cuenta). */
+    val nodes: List<NodeGeo> = map.lifts.map { NodeGeo(it.toNode, it.top.x, it.top.y) }.distinctBy { it.id }
+    private val nodeIndex = nodes.withIndex().associate { it.value.id to it.index }
+
+    /** Nodo de cada extremo (índice en [nodes], o -1 si es la plaza). */
+    val liftBottomNode = IntArray(lifts.size) { nodeOf(lifts[it].slot.fromNode) }
+    val liftTopNode = IntArray(lifts.size) { nodeOf(lifts[it].slot.toNode) }
+    val slopeFromNode = IntArray(slopes.size) { nodeOf(slopes[it].slot.fromNode) }
+    val slopeToNode = IntArray(slopes.size) { nodeOf(slopes[it].slot.toNode) }
+
+    private fun nodeOf(id: String): Int = nodeIndex[id] ?: -1
+
     companion object {
         private val cache = HashMap<MountainMap, Geo>()
 
