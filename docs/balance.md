@@ -28,8 +28,9 @@ satisfacción    = 1                si ocupación' ≤ 1
                   1 / ocupación'²  si no               (ocupación' = ocupación / tolerancia a la cola)
                   y nunca menos que el suelo de las mejoras (Cañones de nieve: 60 %)
 mult_permanente = 1 + 2 % × Cristales ganados en total + 1 % × logros   (gastarlos no lo baja)
-ingresos (€/s)  = atendidos / 60 × (forfait + gasto × satisfacción) × mult_permanente
-toque (€)       = forfait × mult_toque × mult_permanente + parte_toque × ingresos/s
+mult_nevada     = ×3 mientras nieva (1 min tras tocar la nube); ×1 si no
+ingresos (€/s)  = atendidos / 60 × (forfait + gasto × satisfacción) × mult_permanente × mult_nevada
+toque (€)       = forfait × mult_toque × mult_permanente × mult_nevada + parte_toque × ingresos/s
                                                                        (parte_toque = 1 % + mejoras)
 cuello botella  = ninguno si ocupación ≤ 1; si no, el menor de remontes / pistas
 ```
@@ -140,8 +141,8 @@ El gasto es por esquiador atendido y por unidad, antes del multiplicador de prec
 | Zona | Coste de apertura | Precios (forfait y servicios) | Capacidad de sus ranuras | Coste de sus ranuras |
 |---|---:|---:|---:|---:|
 | Debutantes | — | ×1 | ×1 | ×1 |
-| Zona media | 60 K € | ×2,5 | ×5 | ×80 |
-| Cumbre | 12 B € | ×7,5 | ×60 | ×900 |
+| Zona media | 100 K € | ×2,5 | ×5 | ×120 |
+| Cumbre | 20 B € | ×7,5 | ×60 | ×900 |
 
 ### Ranuras del mapa (`MountainMap.kt`)
 
@@ -190,7 +191,7 @@ Cumbre.
 | Vuelos chárter | 15 B € | Aeropuerto regional ×2 | 10 × Aeropuerto regional |
 | DJ en la terraza | 150 B € | Après-ski ×2 | 10 × Après-ski |
 
-### Ventajas de la tienda (7, 375 Cristales en total)
+### Ventajas de la tienda (8, 415 Cristales en total)
 
 Se compran una vez con Cristales en la hoja Progreso y duran toda la partida.
 
@@ -200,6 +201,7 @@ Se compran una vez con Cristales en la hoja Progreso y duran toda la partida.
 | Plantilla fija | 10 | Empiezas cada temporada con 10 Taquilleros | desde la temporada siguiente |
 | Remonte renovado | 20 | La Cinta empieza 2 tipos más arriba (Telesilla 2) | desde la temporada siguiente |
 | Guardas nocturnos | 30 | +4 h de tope de progreso offline | al momento |
+| Meteorólogo propio | 40 | Las nubes de nevada pasan el doble de a menudo (cada 4–7,5 min) | al momento |
 | Proveedores de confianza | 60 | Mejoras únicas a mitad de precio | al momento |
 | Prensa especializada | 100 | +10 % de Cristales al cerrar la temporada | al momento |
 | Accesos abiertos | 150 | Empiezas cada temporada con la Zona media abierta | desde la temporada siguiente |
@@ -214,9 +216,9 @@ Se estrena al cerrar una temporada con **90 Cristales ganados** en total
 | Zona | Coste de apertura | Precios | Capacidad de sus ranuras | Coste de sus ranuras |
 |---|---:|---:|---:|---:|
 | Valle | — | ×1 | ×1 | ×1 |
-| Lagos | 1 M € | ×2,5 | ×5 | ×80 |
-| Glaciar | 300 B € | ×7,5 | ×60 | ×900 |
-| Picos | 4 Qa € | ×25 | ×800 | ×15.000 |
+| Lagos | 1 M € | ×2,5 | ×5 | ×110 |
+| Glaciar | 300 B € | ×7,5 | ×60 | ×1.200 |
+| Picos | 5 Qa € | ×25 | ×800 | ×15.000 |
 
 **Teleférico.** Un tipo de remonte más, después de la Telecabina: 40 plazas, 1.600 esq/min y
 1,1 M € en la zona 1. Desde ahí, «Teleférico +k».
@@ -290,31 +292,46 @@ es también el de la lista en Progreso.
 | Zona media | abrir la Zona media | 0 h 23 min |
 | 1.000 € por segundo | ingresos de 1.000 €/s | 0 h 27 min |
 | 1.000 esquiadores | 1.000 esq/min atendidos | 0 h 29 min |
-| Primera telecabina | un remonte en Telecabina | 0 h 33 min |
-| 1 M € por segundo | ingresos de 1 M €/s | 0 h 50 min |
-| Quince mejoras | 15 mejoras en una temporada | 0 h 59 min |
-| 100.000 esquiadores | 100.000 esq/min atendidos | 1 h 06 min |
-| La Cumbre | abrir la Cumbre | 1 h 33 min |
-| Los cuatro colores | pistas verde, azul, roja y negra abiertas a la vez | 1 h 33 min |
-| Todos los servicios | al menos 1 de cada servicio de la estación | 1 h 37 min |
+| Primera telecabina | un remonte en Telecabina | 0 h 32 min |
+| 1 M € por segundo | ingresos de 1 M €/s | 0 h 43 min |
+| Quince mejoras | 15 mejoras en una temporada | 0 h 50 min |
+| 100.000 esquiadores | 100.000 esq/min atendidos | 1 h 03 min |
+| La Cumbre | abrir la Cumbre | 1 h 35 min |
+| Los cuatro colores | pistas verde, azul, roja y negra abiertas a la vez | 1 h 35 min |
+| Todos los servicios | al menos 1 de cada servicio de la estación | 1 h 38 min |
 | 1 B € por segundo | ingresos de 1 B €/s | 1 h 46 min |
-| Primera temporada | cerrar 1 temporada | 2 h 36 min |
-| Primera ventaja | comprar 1 ventaja | 2 h 36 min |
-| La Gran Estación | estrenarla | 6 h 01 min |
-| Primer teleférico | un remonte en Teleférico | 6 h 13 min |
-| Snowpark | abrir un snowpark | 6 h 15 min |
-| El Glaciar | abrir el Glaciar | 7 h 15 min |
-| 1 T € por segundo | ingresos de 1 T €/s | 7 h 35 min |
-| Los Picos | abrir los Picos | 8 h 11 min |
-| Helisquí | 1 Helisquí | 8 h 11 min |
-| 100 Cristales | 100 Cristales ganados en total | 9 h 17 min |
-| 300 Cristales | 300 Cristales ganados en total | 14 h 58 min |
-| Diez temporadas | cerrar 10 temporadas | 17 h 29 min |
-| Tienda completa | las 7 ventajas | 17 h 29 min |
+| Primera temporada | cerrar 1 temporada | 2 h 27 min |
+| Primera ventaja | comprar 1 ventaja | 2 h 27 min |
+| La Gran Estación | estrenarla | 5 h 49 min |
+| Primer teleférico | un remonte en Teleférico | 5 h 59 min |
+| Snowpark | abrir un snowpark | 6 h 01 min |
+| El Glaciar | abrir el Glaciar | 6 h 54 min |
+| 1 T € por segundo | ingresos de 1 T €/s | 7 h 14 min |
+| Los Picos | abrir los Picos | 7 h 54 min |
+| Helisquí | 1 Helisquí | 7 h 54 min |
+| 100 Cristales | 100 Cristales ganados en total | 8 h 44 min |
+| 300 Cristales | 300 Cristales ganados en total | 14 h 19 min |
+| Diez temporadas | cerrar 10 temporadas | 15 h 14 min |
+| Tienda completa | las 8 ventajas | 16 h 05 min |
 
 Las barras de Progreso enseñan cuánto falta (`Achievements.progress`, de 0 a 1). Abrir una zona y
 estrenar la Gran Estación miden el dinero o los Cristales que faltan, pero se quedan en el 99 %
 hasta hacerlo.
+
+### Nevadas
+
+| Constante | Valor |
+|---|---|
+| Entre una nube y la siguiente (`CLOUD_MIN_SECONDS`–`CLOUD_MAX_SECONDS`) | 8–15 min de juego, al azar; la mitad con «Meteorólogo propio» |
+| Primera nube de cada temporada | a los 8 min (`Weather()` empieza con `CLOUD_MIN_SECONDS`) |
+| Lo que tarda la nube en cruzar (`CLOUD_SECONDS`) | 20 s |
+| Nevada (`SNOW_SECONDS`) | 60 s |
+| Ingresos y toques durante la nevada (`SNOW_MULT`) | ×3 |
+
+Los tres contadores (`GameState.weather`) son segundos de juego: solo bajan en el tick, con la app
+abierta. Fuera de la app no nieva (el progreso offline va sin el ×3) y la nube no se acerca, así
+que cambiar la hora del móvil no hace nada. Si la nube se escapa, la siguiente se sortea igual que
+si se hubiera tocado.
 
 ### Otras constantes
 
@@ -360,39 +377,47 @@ remontes, pistas y afluencia hasta tener un 25 % más de esquiadores atendidos. 
 remontes, pistas y demanda van igualados ninguna compra suelta mejora nada y el bot se quedaba
 parado (en el Glaciar de la Gran Estación, más de 5 h sin comprar).
 
+El bot toca todas las nubes de nevada en cuanto aparecen (el azar va con semilla fija, así que cada
+ejecución da lo mismo). En el registro, lo que pasa mientras nieva lleva la marca «(nevada)»: esos
+ingresos son ×3.
+
 | Hito | Objetivo | Resultado del bot |
 |---|---|---|
 | Primera automatización (primer generador) | < 1 min | 2,3 s |
 | Primera mejora de remonte | < 5 min | 0,6 min (construye El Prado); sube la Cinta a Telesquí a los 2,0 min |
 | Zona media | 20–40 min | 23,5 min |
-| Cumbre | 1,5–3 h | 1 h 35 min (94,6 min) |
-| Rato más largo sin nada que merezca la pena comprar | < 25 min (comprobación extra de fluidez) | 15,0 min (ahorrando para la Cumbre) |
+| Cumbre | 1,5–3 h | 1 h 36 min (96,5 min) |
+| Rato más largo sin nada que merezca la pena comprar | < 25 min (comprobación extra de fluidez) | 17,7 min (ahorrando para la Cumbre) |
 
 Partida del bot:
 
 | Minuto | Zona | Ingresos | Demanda | Capacidad |
 |---:|---|---:|---:|---:|
-| 10 | Debutantes | 36,5 €/s | 151 esq/min | 150 esq/min |
-| 20 | Debutantes | 159 €/s | 375 | 375 |
-| 23,5 | → abre la Zona media | 397 €/s | | |
+| 10 | Debutantes | 44 €/s | 180 esq/min | 179 esq/min |
+| 20 | Debutantes | 192 €/s | 375 | 375 |
+| 23,5 | → abre la Zona media | 480 €/s | | |
 | 30 | Zona media | 2,8 K €/s | 1,3 K | 1,2 K |
-| 40 | Zona media | 65,8 K €/s | 5,8 K | 5,4 K |
-| 50 | Zona media | 658 K €/s | 22,7 K | 21,0 K |
-| 60 | Zona media | 3,3 M €/s | 69,7 K | 64,5 K |
-| 70 | Zona media | 5,9 M €/s | 107 K | 101 K |
-| 80 | Zona media | 11,9 M €/s | 190 K | 189 K |
-| 90 | Zona media | 11,9 M €/s | 190 K | 189 K |
-| 94,6 | → abre la Cumbre | 35,8 M €/s | | |
+| 40 | Zona media | 93,1 K €/s | 6,6 K | 6,3 K |
+| 50 | Zona media | 1,1 M €/s | 34,7 K | 32,9 K |
+| 60 | Zona media | 4,3 M €/s | 78,6 K | 78,6 K |
+| 70 | Zona media | 9,0 M €/s | 150 K | 148 K |
+| 80 | Zona media | 13,7 M €/s | 210 K | 205 K |
+| 90 | Zona media | 13,7 M €/s | 210 K | 205 K |
+| 96,5 | → abre la Cumbre | 41,1 M €/s | | |
+
+(Ninguna de estas filas cae en plena nevada. Las 9 nevadas de esta partida se notan en el registro
+como saltos de ×3 que duran un minuto.)
 
 Lo que se ve en la partida:
 
 - **Debutantes (0–23 min).** Al principio manda el toque. En segundos llega el primer Taquillero, y
   enseguida hay que alternar Taquilleros con remontes y pistas. La estación va casi siempre al
   límite de su capacidad, que es la gracia de la gestión.
-- **Zona media (23–95 min).** Abrirla multiplica los precios ×2,5 y trae ranuras de capacidad ×5.
-  Los ingresos crecen deprisa hasta el minuto 80. Los últimos ~15 min se ahorra para la Cumbre,
-  cuyo cartel enseña el progreso. Por el camino llegan una docena de logros, uno cada pocos minutos.
-- **Cumbre (desde 1 h 35 min).** Triplica los precios (×7,5) y trae ranuras ×60, el Restaurante y el
+- **Zona media (23–96 min).** Abrirla multiplica los precios ×2,5 y trae ranuras de capacidad ×5.
+  Los ingresos crecen deprisa hasta el minuto 80. Los últimos ~18 min se ahorra para la Cumbre,
+  cuyo cartel enseña el progreso. Por el camino llegan una docena de logros, uno cada pocos minutos,
+  y una nube de nevada cada 8–15 min.
+- **Cumbre (desde 1 h 36 min).** Triplica los precios (×7,5) y trae ranuras ×60, el Restaurante y el
   Après-ski. Desde aquí se puede cerrar la temporada a cambio de Cristales (ver la sección
   siguiente).
 
@@ -409,35 +434,37 @@ más barata que pueda pagar, una tras otra.
 
 | Objetivo | Resultado del bot |
 |---|---|
-| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 36 min, 26 Cristales |
-| Cada temporada llega antes a la última zona de su estación, sin bajar de ~30 min (el test exige ≥ 25) | Primera estación: 94 → 60 → 40 → 33 min. Gran Estación: 130 → 95 → 78 → 67 → 55 → 49 min |
-| La Gran Estación se puede estrenar entre las 5 y las 8 h | 6 h 1 min |
-| Su primera temporada llega a la última zona (Picos) en 2–4 h | 2 h 10 min |
-| Tienda, logros y las dos estaciones completas entre las 15 y las 25 h | 17 h 29 min |
+| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 27 min, 26 Cristales |
+| Cada temporada llega antes a la última zona de su estación, sin bajar de ~30 min (el test exige ≥ 25) | Primera estación: 95 → 63 → 42 → 35 min. Gran Estación: 126 → 81 → 64 → 57 → 51 → 43 → 39 min |
+| La Gran Estación se puede estrenar entre las 5 y las 8 h | 5 h 49 min |
+| Su primera temporada llega a la última zona (Picos) en 2–4 h | 2 h 6 min |
+| Tienda, logros y las dos estaciones completas entre las 15 y las 25 h | 16 h 6 min |
 | Varios logros en la primera hora, para tener siempre uno cerca (el test exige ≥ 6) | 12 |
-| Ningún rato de más de 25 min sin nada útil que comprar | 18,9 min (ahorrando para el Glaciar en la primera temporada allí) |
+| Ningún rato de más de 25 min sin nada útil que comprar | 19,2 min (ahorrando para la Cumbre en la primera temporada) |
+| (Nevadas tocadas en toda la partida) | 114 |
 
 Zona 2, 3 y 4 son la Zona media y la Cumbre en la primera estación, y los Lagos, el Glaciar y los
 Picos en la Gran Estación. «Bonus» es el de la temporada siguiente: Cristales ganados y logros.
 
 | Temporada | Estación | Empieza | Zona 2 | Zona 3 | Zona 4 | Cierre | Cristales | Total | Bonus | Compra |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 1 | Primera | 0 h | 23,5 min | 94 min | — | 2 h 36 min | 26 | 26 | +71 % | Capital inicial, Plantilla fija |
-| 2 | Primera | 2,6 h | 14,5 min | 60 min | — | 1 h 41 min | 26 | 52 | +123 % | Remonte renovado |
-| 3 | Primera | 4,3 h | 4,2 min | 40 min | — | 1 h 7 min | 25 | 77 | +173 % | Guardas nocturnos |
-| 4 | Primera | 5,4 h | 3,4 min | 33 min | — | 36 min | 13 | 90 | +200 % | (estrena la Gran Estación) |
-| 5 | Gran | 6,0 h | 9,9 min | 74 min | 130 min | 3 h 17 min | 54 | 144 | +315 % | Proveedores de confianza |
-| 6 | Gran | 9,3 h | 6,7 min | 54 min | 95 min | 2 h 7 min | 48 | 192 | +411 % | (ahorra) |
-| 7 | Gran | 11,4 h | 5,5 min | 45 min | 78 min | 1 h 54 min | 53 | 245 | +517 % | Prensa especializada |
-| 8 | Gran | 13,3 h | 4,6 min | 38 min | 67 min | 1 h 40 min | 59 | 304 | +636 % | (ahorra) |
-| 9 | Gran | 15,0 h | 3,9 min | 32 min | 55 min | 1 h 23 min | 59 | 363 | +754 % | (ahorra) |
-| 10 | Gran | 16,4 h | 3,4 min | 28 min | 49 min | 1 h 8 min | 57 | 420 | +870 % | Accesos abiertos (tienda completa) |
+| 1 | Primera | 0 h | 23,5 min | 95 min | — | 2 h 27 min | 26 | 26 | +71 % | Capital inicial, Plantilla fija |
+| 2 | Primera | 2,5 h | 14,9 min | 63 min | — | 1 h 40 min | 26 | 52 | +123 % | Remonte renovado |
+| 3 | Primera | 4,1 h | 6,2 min | 42 min | — | 1 h 3 min | 24 | 76 | +171 % | Guardas nocturnos |
+| 4 | Primera | 5,2 h | 5,1 min | 35 min | — | 39 min | 14 | 90 | +200 % | (estrena la Gran Estación) |
+| 5 | Gran | 5,8 h | 8,6 min | 65 min | 126 min | 2 h 55 min | 53 | 143 | +313 % | Meteorólogo propio |
+| 6 | Gran | 8,7 h | 7,2 min | 44 min | 81 min | 1 h 51 min | 51 | 194 | +415 % | Proveedores de confianza |
+| 7 | Gran | 10,6 h | 5,5 min | 35 min | 64 min | 1 h 26 min | 51 | 245 | +517 % | (ahorra) |
+| 8 | Gran | 12,0 h | 4,6 min | 31 min | 57 min | 1 h 14 min | 50 | 295 | +617 % | Prensa especializada |
+| 9 | Gran | 13,3 h | 4,0 min | 27 min | 51 min | 1 h 4 min | 52 | 347 | +722 % | (ahorra) |
+| 10 | Gran | 14,3 h | 3,5 min | 23 min | 43 min | 55 min | 52 | 399 | +827 % | (ahorra) |
+| 11 | Gran | 15,2 h | 3,1 min | 20 min | 39 min | 52 min | 56 | 455 | +940 % | Accesos abiertos (tienda completa) |
 
 Un bonus de ingresos ×m equivale a jugar la misma temporada m veces más deprisa. El bot cierra en el
 mismo punto de la curva y gana los mismos Cristales, pero en menos tiempo. Por eso las temporadas se
-acortan solas mientras los Cristales por temporada se mantienen (~25 en la primera estación, ~55 en
-la Gran Estación). La cuarta temporada se cierra en cuanto se abre la Cumbre: sus 13 Cristales ya
-llegan a los 90 y el bot se muda.
+acortan solas mientras los Cristales por temporada se mantienen (~25 en la primera estación, ~52 en
+la Gran Estación). La cuarta temporada se cierra a los 4 min de abrir la Cumbre, en cuanto sus 14
+Cristales llegan a los 90, y el bot se muda.
 
 La primera temporada en la Gran Estación solo depende de lo que se lleva al mudarse (90 Cristales y
 20 logros, +200 %, y las ventajas compradas), porque allí se empieza de cero. Por eso es la
@@ -482,6 +509,7 @@ Qué tocar según lo que quieras cambiar:
 | Más o menos Cristales por temporada en la Gran Estación | `GREAT_CRYSTAL_BASE` |
 | Que los logros pesen más o menos | `ACHIEVEMENT_BONUS` (+1 % de ingresos por logro) |
 | Qué logros hay y su objetivo | `Balance.achievements`; cada tipo de objetivo (`Goal`) se mide en `Achievements.progress` |
+| Que las nevadas pesen más o menos | `SNOW_MULT` y `SNOW_SECONDS` (lo que dan), `CLOUD_MIN_SECONDS` y `CLOUD_MAX_SECONDS` (cada cuánto pasan) |
 
 **Ahorro antes de cada zona.** El bot deja de comprar cuando abrir la zona siguiente se amortiza
 antes que cualquier otra cosa. A partir de ahí, el rato de ahorro es más o menos
@@ -510,25 +538,26 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   parón de 47 min sin nada útil que comprar antes de la Cumbre.
 - **Construir un remonte abre su pista principal** (su coste va incluido), para que ningún remonte
   quede sin bajada.
-- **Ranuras de la Zona media ×80 de coste.** Frenan la subida de la Zona media para que no se agote
-  mucho antes de la Cumbre.
+- **Ranuras de la Zona media ×120 de coste.** Frenan la subida de la Zona media para que no se agote
+  mucho antes de la Cumbre. Eran ×80 hasta que llegaron las nevadas (ver más abajo).
 - **Servicios y mejoras de la Cumbre caros** (Restaurante 300 M €, Après-ski 4 B €). Están pensados
-  para los ingresos con los que se llega a la Cumbre (~35 M €/s). Con precios más bajos, el
+  para los ingresos con los que se llega a la Cumbre (~40 M €/s). Con precios más bajos, el
   Restaurante se amortizaba en segundos y la Cumbre se «ganaba» en 4 minutos.
 - **Tocar nunca empeora la satisfacción.** El toque da dinero directamente y su punto solo aparece si
   hay hueco en la cola (`SkierSim.spawnFromTap`), tal como pide el enunciado.
 - **Raíz octava para los Cristales.** Tras abrir la Cumbre, las ganancias se disparan durante unos
   45–60 min. Con una raíz más fuerte (1/6, 1/7), el mejor momento para cerrar la primera temporada
-  caía a las 3 h o más. Con 1/8 cae a las 2 h 47 min, y la constante 7 deja unos 25 Cristales en ese
-  cierre.
-- **Siete ventajas en la tienda.** Se descartó «empezar con todo desvelado», porque lo desvelado ya
-  se conserva entre temporadas (nunca vuelve a ocultarse).
+  caía a las 3 h o más. Con 1/8 cae entre las 2 y las 3 h (hoy, a las 2 h 27 min), y la constante 7
+  deja unos 25 Cristales en ese cierre.
+- **Ocho ventajas en la tienda.** Se descartó «empezar con todo desvelado», porque lo desvelado ya
+  se conserva entre temporadas (nunca vuelve a ocultarse). «Meteorólogo propio» (nevadas el doble de
+  frecuentes) llegó con las nevadas.
 - **Cerrar la temporada exige la última zona.** Así el primer cierre llega con ganancias de verdad y
   el botón no distrae durante la primera hora.
 - **Récords por estación y zona** (`"1:2"` = Zona media de la primera estación), guardados como el
   menor tiempo de temporada en abrirla.
 - **La Gran Estación se estrena con 90 Cristales ganados.** Al ritmo del bot llega en la cuarta
-  temporada (6 h 1 min), dentro de las 5–8 h pedidas. Cuentan los ganados y no los que se tienen,
+  temporada (5 h 49 min), dentro de las 5–8 h pedidas. Cuentan los ganados y no los que se tienen,
   así que comprar ventajas nunca la retrasa.
 - **La mudanza es para siempre.** Elegir estación al cerrar cada temporada obligaría a equilibrar
   las dos a la vez durante toda la partida. La primera queda en Progreso, con sus récords.
@@ -553,8 +582,9 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   | 2 M € | 400 B € | 6 Qa € | 160 min | 26,5 min | rato largo |
   | **1 M €** | **300 B €** | **4 Qa €** | **139 min** | **21,6 min** | **elegido** |
 
-  Medido antes de los logros. Con ellos llega a los Picos en 130 min y el rato más largo baja a
-  18,9 min. Las nevadas la acelerarán más, así que se revisará en el balance final.
+  Medido antes de los logros y las nevadas. Con las nevadas cambió el coste de su contenido y los
+  Picos pasaron a 5 Qa € (ver «Nevadas» abajo): hoy la primera temporada allí llega a los Picos en
+  126 min.
 - **Cambios del bot para la Gran Estación.** Se muda en cuanto puede. En mapas grandes (más de 80
   parejas remonte + pista) solo prueba parejas entre los 4 remontes y las 6 pistas que más capacidad
   dan por euro, para no tardar. Y tiene la opción «crecer en equilibrio» (ver §4).
@@ -570,7 +600,7 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   Estación miden cuánto falta para poder pagarlo. Pero poder pagarlo no basta, así que la barra no
   llega al 100 % hasta hacerlo.
 - **«Quince mejoras» y no veinte.** Con 20 el bot no lo conseguía hasta las 7 h, ya en la Gran
-  Estación. Con 15 llega en la primera temporada, hacia el minuto 60, cuando más falta hace tener
+  Estación. Con 15 llega en la primera temporada, hacia el minuto 50, cuando más falta hace tener
   objetivos cerca. Las mejoras, los ingresos y los esquiadores se miden en la temporada en curso,
   así que pueden conseguirse en cualquiera.
 - **El orden de la lista es el orden en que llegan** al ritmo del bot (ver la tabla de §2): primero
@@ -578,3 +608,34 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   cercanos» siguen ese orden.
 - **El bot y los logros.** Apunta cuándo llega cada uno, y la partida entera no acaba hasta tenerlos
   todos. No los persigue: le llegan jugando como siempre.
+- **Nevadas en segundos de juego, no con el reloj.** `GameState.weather` guarda tres contadores
+  (hasta la próxima nube, lo que le queda a la que cruza y lo que queda de nevada) que solo baja el
+  tick. Así no depende de la hora del móvil y el progreso offline no tiene que simular nubes: fuera
+  de la app no nieva y se cobra sin el ×3.
+- **Cuánto dan.** Una nube cada 8–15 min (11,5 de media) que da un minuto a ×3 suma 2 min de
+  ingresos cada 11,5: un +17 % de media para quien las toca todas, como el bot. Con «Meteorólogo
+  propio», un +35 %. Si se escapa no se pierde nada: la siguiente se sortea igual.
+- **Cada temporada empieza en calma**: la temporada nueva empieza con `Weather()`, así que se pierde
+  la nevada en curso (como mucho un minuto) y la primera nube sale a los 8 min. Es lo más simple, y
+  las primeras zonas no dependen de la suerte.
+- **El azar va aparte.** `tick` recibe el `Random` con el que se sortea la próxima nube. El juego usa
+  el de Kotlin; el bot, uno con semilla fija, para que el test de ritmo dé siempre lo mismo.
+- **Zonas más caras por las nevadas.** Con ellas el bot tardaba un 15–17 % menos y se salía de los
+  rangos: la Cumbre a los 80 min (se pide 1,5–3 h) y la Gran Estación a las 4 h 58 min (5–8 h). Se
+  probaron estos cambios con el bot:
+
+  | Prueba | Primera estación | Gran Estación | Cumbre | Gran Estación estrenada | Llega a los Picos | Todo completo | Rato más largo | Por qué no |
+  |---|---|---|---:|---:|---:|---:|---:|---|
+  | Sin cambios | — | — | 80 min | 4 h 58 min | 112 min | 14 h 28 min | 16,9 min | todo demasiado deprisa |
+  | A | Zona media ×110, Cumbre 15 B € | Lagos ×110, Glaciar ×1.200, Picos 5 Qa € | 87 min | 5 h 21 min | 125 min | 15 h 43 min | 19,0 min | Cumbre demasiado pronto |
+  | B | Zona media ×130 | Lagos ×130, Glaciar ×1.300 | 84 min | 5 h 12 min | 122 min | 15 h 26 min | 19,0 min | Cumbre demasiado pronto |
+  | D | Precios de la Zona media ×2 (no ×2,5) | como A | 93 min | 5 h 44 min | 126 min | 16 h 1 min | 19,0 min | Cumbre muy justa y rompe la escalera ×2,5 / ×7,5 |
+  | E | como C | como A, Picos 6 Qa € | 96,5 min | 5 h 49 min | 128 min | 16 h 26 min | 20,4 min | más rato ahorrando sin ganar nada |
+  | **C** | **Zona media 100 K € y ×120, Cumbre 20 B €** | **como A** | **96,5 min** | **5 h 49 min** | **126 min** | **16 h 6 min** | **19,2 min** | **elegida** |
+
+  C es la que deja más margen en el hito más justo (la Cumbre) sin tocar los precios de las zonas.
+- **Sin tocar ninguna nube** (medido con C y el bot dejándolas pasar todas): la Cumbre a 1 h 56 min,
+  el primer cierre a las 3 h 6 min, la Gran Estación a las 7 h, los Picos en 2 h 25 min y todo
+  completo a las 19 h 22 min, con un rato más largo de 23,5 min. Es un 20 % más lento y todo sigue
+  dentro de los rangos salvo el primer cierre, 6 min por encima de las 3 h. Tocar las nubes compensa,
+  y perderlas no deja la partida atascada.

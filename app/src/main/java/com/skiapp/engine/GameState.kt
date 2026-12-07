@@ -36,6 +36,8 @@ data class GameState(
     /** Nivel de cada pista (0 = cerrada). */
     val slopes: Map<String, Int> = mapOf(FirstMountain.map.startSlope to 1),
     val upgrades: Set<String> = emptySet(),
+    /** La nube y la nevada (también vuelven a empezar con cada temporada). */
+    val weather: Weather = Weather(),
     // ------------------------------------------------------------------ Para siempre
     /** Elementos de interfaz ya desvelados (pestañas, tarjetas): una vez vistos, no desaparecen. */
     val revealed: Set<String> = setOf("gen:taquillero"),
@@ -65,6 +67,23 @@ data class GameState(
         /** 1: v0.1 (una sola temporada). 2: temporadas y Cristales ([progress]). */
         const val CURRENT_VERSION = 2
     }
+}
+
+/**
+ * Nube y nevada, contadas en segundos de juego activo: solo avanzan con la app abierta (en el tick)
+ * y no dependen de la hora del reloj, así que los cambios de hora no les afectan.
+ */
+@Serializable
+data class Weather(
+    /** Segundos de juego hasta que salga la próxima nube. */
+    val nextCloudIn: Double = Balance.CLOUD_MIN_SECONDS,
+    /** Segundos que le quedan a la nube cruzando el cielo (0 = no hay nube). */
+    val cloudLeft: Double = 0.0,
+    /** Segundos que le quedan a la nevada (0 = no nieva). */
+    val snowLeft: Double = 0.0,
+) {
+    val cloud: Boolean get() = cloudLeft > 0.0
+    val snowing: Boolean get() = snowLeft > 0.0
 }
 
 /** Lo que se conserva al cerrar una temporada. */

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Settings
@@ -145,6 +146,11 @@ fun GameScreen(
                     sim = sim,
                     // La pantalla se recrea al estrenar estación: si empieza con ese aviso, hay llegada.
                     intro = notice is Notice.StationOpened,
+                )
+                SnowLayer(snowing = state.weather.snowing)
+                CloudLayer(
+                    cloudLeft = state.weather.cloudLeft,
+                    onCatch = { if (actions.catchCloud()) onBought() },
                 )
                 BottleneckChip(
                     bottleneck = eco.bottleneck,
@@ -267,6 +273,8 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
                     )
                 }
             )
+            Notice.SnowStarted -> Icons.Filled.AcUnit to
+                stringResource(R.string.notice_snow, Fmt.compact(Balance.SNOW_MULT), Fmt.duration(Balance.SNOW_SECONDS))
         }
         Surface(
             shape = RoundedCornerShape(20.dp),

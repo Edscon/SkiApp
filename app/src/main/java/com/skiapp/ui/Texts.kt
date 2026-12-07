@@ -58,6 +58,7 @@ fun perkEffect(def: PerkDef, st: StationDef): String = when (val e = def.effect)
     is PerkEffect.UpgradeDiscount -> stringResource(R.string.perk_ofertas_desc, Fmt.percent(1.0 - e.mult))
     is PerkEffect.CrystalMult -> stringResource(R.string.perk_prensa_desc, Fmt.percent(e.mult - 1.0))
     is PerkEffect.StartZone -> stringResource(R.string.perk_zona2_desc, stringResource(ContentNames.zone(st, e.zone)))
+    is PerkEffect.CloudFrequency -> stringResource(R.string.perk_nevadas_desc, Fmt.compact(e.mult))
 }
 
 /** Icono de una mejora según lo que mejora. */

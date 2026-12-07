@@ -18,6 +18,9 @@ las ventajas, los logros y los récords.
 Por el camino hay 30 **logros**, como abrir la Cumbre, llegar a 5 estrellas o tener todos los
 servicios. Cada uno da +1 % de ingresos para siempre.
 
+Y mientras juegas, cada 8–15 min cruza una **nube de nevada**. Si la tocas, nieva durante un minuto
+y los ingresos se triplican. Si se escapa, no pasa nada.
+
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
   <img src="docs/img/cuello_botella.png" width="240" alt="Cuello de botella en los remontes: cola naranja y roja">
@@ -33,6 +36,7 @@ servicios. Cada uno da +1 % de ingresos para siempre.
 </p>
 <p>
   <img src="docs/img/logros.png" width="240" alt="Hoja Progreso: los tres logros más cercanos, cada uno con su barra y su porcentaje">
+  <img src="docs/img/nevada.png" width="240" alt="Nevada: copos sobre la montaña, el aviso «¡Nevada! Ingresos ×3 durante 1 min» y «×3» junto a los €/s del HUD">
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
@@ -88,7 +92,7 @@ clave (`apksigner`) o añade un `signingConfig` en `app/build.gradle.kts`.
 ./gradlew test
 ```
 
-Son 90 tests JVM, rápidos y sin emulador:
+Son 97 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -100,25 +104,26 @@ Son 90 tests JVM, rápidos y sin emulador:
 | `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía |
 | `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
 | `engine/GreatStationTest` | Cuándo se puede estrenar la Gran Estación, qué se conserva al mudarse, que allí se siguen cerrando temporadas, sus tablas propias (teleférico, contenido nuevo) y el snowpark como quinto color |
+| `engine/WeatherTest` | Nevadas: la primera nube a los 8 min de juego, el azar entre 8 y 15 min (la mitad con la ventaja), el ×3 de ingresos y toques durante 1 min, que fuera de la app ni nieva ni pasan nubes (tampoco con el reloj hacia atrás) y que cada temporada empieza en calma |
 | `engine/AchievementsTest` | Que haya unos 30 logros, su bonus (que se suma al de los Cristales), que el tick los apunte una sola vez, el progreso de cada tipo de objetivo (abrir una zona o mudarse no cuentan hasta hacerlo), los 3 más cercanos y que se conserven al cerrar la temporada y al mudarse |
 | `engine/PacingTest` | **Test de ritmo**: un bot juega la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo) |
 | `data/MountainMapTest` | Que cada mapa sea coherente: ids únicos, cada pista sale de un remonte y lleva a algún sitio, la cadena de requisitos, un sitio para cada servicio y todo dentro de la pantalla |
-| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1 y corrige una estación que no existe |
+| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe y devuelve a la calma una nube o una nevada imposibles |
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
 | `render/SkierSimTest` | La cola de puntos crece con cuello de botella y se vacía al mejorar el remonte; el pool nunca se desborda |
-| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación y avisos de logros (varios a la vez van en uno) |
+| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno) y la nevada al tocar la nube |
 
 ```bash
 ./gradlew test -PuiTests
 ```
 
-Añade 38 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 41 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella,
-las fichas, el aviso offline, los ajustes y la hoja Progreso (cerrar la temporada, comprar ventajas,
-estrenar la Gran Estación y la lista de logros). También guardan capturas en `app/screenshots/`,
-entre ellas la llegada a la Gran Estación y sus zonas con estados sacados de la partida del bot. Son
-más lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan
-con `-PuiTests`.
+las fichas, el aviso offline, los ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas,
+estrenar la Gran Estación y la lista de logros) y tocar la nube de nevada. También guardan capturas
+en `app/screenshots/`, entre ellas la llegada a la Gran Estación y sus zonas con estados sacados de
+la partida del bot. Son más lentos y la primera vez descargan la imagen de Android de Robolectric,
+así que solo se compilan con `-PuiTests`.
 
 ## Ajustar el balance
 
@@ -133,28 +138,28 @@ Después de cambiar algo, lanza el test de ritmo con la partida del bot en panta
 ./gradlew testDebugUnitTest --tests com.skiapp.engine.PacingTest -PshowTestOutput --rerun
 ```
 
-El bot toca 2 veces por segundo y compra siempre lo que antes se amortiza. Estos son sus
-resultados actuales:
+El bot toca 2 veces por segundo, compra siempre lo que antes se amortiza y toca todas las nubes.
+Estos son sus resultados actuales:
 
 | Hito | Objetivo | Bot |
 |---|---|---|
 | Primera automatización | < 1 min | 2,3 s |
 | Primera mejora de remonte | < 5 min | 0,6 min |
 | Zona media | 20–40 min | 23,5 min |
-| Cumbre | 1,5–3 h | 1 h 35 min |
-| Rato más largo sin nada útil que comprar (extra) | < 25 min | 15,0 min |
+| Cumbre | 1,5–3 h | 1 h 36 min |
+| Rato más largo sin nada útil que comprar (extra) | < 25 min | 17,7 min |
 
 Y cuando juega la partida entera, con temporadas, logros y Gran Estación:
 
 | Objetivo | Bot |
 |---|---|
-| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 36 min, 26 Cristales |
-| Cada temporada llega antes a la última zona, sin bajar de ~30 min | Primera estación: 94 → 60 → 40 → 33 min. Gran Estación: 130 → 95 → 78 → 67 → 55 → 49 min |
-| La Gran Estación se puede estrenar entre las 5 y las 8 h | 6 h 1 min |
-| Su primera temporada llega a los Picos en 2–4 h | 2 h 10 min |
-| Tienda, logros y las dos estaciones completas entre las 15 y las 25 h | 17 h 29 min |
-| Varios logros en la primera hora | 12 (el último logro llega a las 17 h 29 min) |
-| Ningún rato de más de 25 min sin nada útil que comprar | 18,9 min |
+| Cerrar la primera temporada compensa entre las 2 y las 3 h | 2 h 27 min, 26 Cristales |
+| Cada temporada llega antes a la última zona, sin bajar de ~30 min | Primera estación: 95 → 63 → 42 → 35 min. Gran Estación: 126 → 81 → 64 → 57 → 51 → 43 → 39 min |
+| La Gran Estación se puede estrenar entre las 5 y las 8 h | 5 h 49 min |
+| Su primera temporada llega a los Picos en 2–4 h | 2 h 6 min |
+| Tienda, logros y las dos estaciones completas entre las 15 y las 25 h | 16 h 6 min |
+| Varios logros en la primera hora | 12 (el último logro llega a las 16 h 5 min) |
+| Ningún rato de más de 25 min sin nada útil que comprar | 19,2 min |
 
 La tabla completa de temporadas está en [docs/balance.md §4](docs/balance.md#la-partida-entera), y
 cuándo llega cada logro, en [§2](docs/balance.md#logros).
@@ -168,7 +173,7 @@ app/src/main/java/com/skiapp/
 ├── MainActivity.kt          Única Activity: tema, pantalla y ciclo de vida (onStart/onStop → ViewModel)
 ├── engine/                  Lógica y fórmulas en Kotlin puro (sin Android)
 │   ├── GameState.kt         Estado serializable e inmutable de la partida
-│   ├── GameEngine.kt        tick(dt), toque, presupuestos, compras, zonas y progreso offline
+│   ├── GameEngine.kt        tick(dt), toque, presupuestos, compras, zonas, nevadas y progreso offline
 │   ├── Economy.kt           Foto derivada del estado: demanda, capacidad, satisfacción, ingresos…
 │   ├── Costs.kt             Costes geométricos y compra múltiple
 │   ├── Unlocks.kt           Desbloqueo progresivo de pestañas y tarjetas
@@ -195,6 +200,7 @@ app/src/main/java/com/skiapp/
     ├── GameScreen.kt        HUD + montaña + panel; aviso de cuello de botella, fichas y diálogos
     ├── Hud.kt               Dinero, €/s, esq/min, reputación y barra demanda/capacidad
     ├── MountainView.kt      Canvas con bucle de frames, toques y texto flotante «+5 €»
+    ├── WeatherLayer.kt      La nube de nevada que cruza la pantalla y los copos mientras nieva
     ├── ShopPanel.kt         Panel plegable con pestañas y selector ×1 / ×10 / Máx
     ├── OfferCard.kt         Tarjeta de compra con barra de progreso hasta poder pagarla
     ├── DetailSheet.kt       Ficha de remonte, pista, edificio o zona
@@ -219,12 +225,13 @@ cambio.
 | `generators`, `services` | Unidades compradas de cada uno, por id |
 | `lifts`, `slopes` | Nivel de cada ranura por id (0 = sin construir o cerrada) |
 | `upgrades` | Mejoras únicas compradas |
+| `weather` | Nevadas (`Weather`): segundos de juego hasta la próxima nube, los que le quedan a la que cruza y los que quedan de nevada |
 | `revealed` | Pestañas y tarjetas ya desveladas (no vuelven a ocultarse, ni al cerrar la temporada; al estrenar una estación solo se olvidan sus zonas) |
 | `progress` | Lo que dura toda la partida (`Progress`, abajo) |
 | `lastSeenEpochMs` | Última vez que se vio la partida, para el progreso offline |
 | `vibration` | Ajuste de vibración |
 
-Todo lo de arriba hasta `upgrades` es de la temporada en curso: al cerrarla vuelve a empezar.
+Todo lo de arriba hasta `weather` es de la temporada en curso: al cerrarla vuelve a empezar.
 **`Progress`** se conserva:
 
 | Campo | Qué es |
@@ -318,7 +325,7 @@ cambian algo visible.
   puede cerrar la temporada, comprar una ventaja o hay logros sin ver.
 - Cristales = `⌊7 × (ganado / 1 B €)^(1/8)⌋`. Con una raíz tan suave, el mejor momento para cerrar
   la primera temporada cae entre las 2 y las 3 h.
-- La tienda tiene 7 ventajas (375 Cristales). No hay «empezar con todo desvelado», porque lo
+- La tienda tiene 8 ventajas (415 Cristales). No hay «empezar con todo desvelado», porque lo
   desvelado ya se conserva entre temporadas.
 - Las ventajas de inicio (dinero, Taquilleros, remonte, Zona media) se notan desde la temporada
   siguiente, y la tienda lo indica. Las demás actúan al momento.
@@ -330,7 +337,7 @@ cambian algo visible.
 
 - Se estrena con **90 Cristales ganados** en total (gastarlos no cuenta en contra), desde la hoja
   Progreso. El botón «Estrenar la Gran Estación» cierra la temporada como «Cerrar temporada» y,
-  además, se muda. Al ritmo del bot llega en la cuarta temporada, a las 6 h 1 min.
+  además, se muda. Al ritmo del bot llega en la cuarta temporada, a las 5 h 49 min.
 - La mudanza es para siempre: no se vuelve a la primera estación, que queda en Progreso con sus
   récords. Elegir estación en cada temporada habría duplicado el balance.
 - Se conservan los Cristales, las ventajas, los logros, los récords y las pestañas desveladas. Las
@@ -367,6 +374,27 @@ cambian algo visible.
   basta.
 - La lista entera enseña desde el principio los de la Gran Estación, como anticipo de lo que viene.
 
+**Nevadas** (detalles en [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado))
+
+- Todo se cuenta en segundos de juego, no con el reloj: la nube sale tras 8–15 min jugando, al azar,
+  y nunca con la app cerrada. Cambiar la hora del móvil no la adelanta ni la retrasa.
+- La nube cruza la montaña de izquierda a derecha en 20 s, por debajo del HUD. Se toca en un área de
+  92 × 52 dp (el mínimo es 48 dp) y lleva «×3» escrito, no solo el color.
+- Tocarla da 1 min de nevada: ingresos ×3, también los de los toques. El €/s del HUD ya lo incluye y
+  a su lado aparece «❄ ×3». Si se escapa, la siguiente sale a los 8–15 min.
+- Fuera de la app no nieva: lo ganado offline va sin el ×3, y la nevada y la nube siguen donde
+  estaban al volver.
+- Cada temporada empieza en calma: la primera nube sale a los 8 min.
+- La tienda gana una 8.ª ventaja, «Meteorólogo propio» (40 Cristales): las nubes pasan el doble de a
+  menudo.
+- El bot toca todas las nubes. Con ellas tardaba un 15–17 % menos y se salía de los rangos, así que
+  se encarecieron las zonas: la Zona media pasa de 60 K a 100 K € y su contenido cuesta ×120 en vez de
+  ×80; la Cumbre, de 12 B a 20 B €. En la Gran Estación, el contenido de los Lagos cuesta ×110, el del
+  Glaciar ×1.200 y los Picos 5 Qa €. Sin tocar ninguna nube, la partida va un 20 % más lenta y sigue
+  dentro de los rangos salvo el primer cierre (3 h 6 min).
+- En el HUD, si la fila de cifras no cabe (pantalla estrecha, letra grande o nevada), se recorta con
+  «…» la de esquiadores, que también sale en la barra de debajo. Así el HUD nunca cambia de altura.
+
 **Técnica**
 
 - El Kotlin integrado de AGP 9 sustituye al plugin `kotlin-android`.
@@ -389,7 +417,7 @@ Se hace por partes, cada una en su commit:
   teleférico, snowpark, contenido nuevo y una llegada animada.
 - [x] **Logros**: 30 logros con +1 % de ingresos cada uno, aviso al conseguirlos y lista en Progreso
   con los más cercanos primero.
-- [ ] **Nevadas.**
+- [x] **Nevadas**: cada 8–15 min de juego cruza una nube; tocarla da 1 min de ingresos ×3.
 - [ ] **Anuncios recompensados**, siempre opcionales.
 
 Fuera de esta fase, la arquitectura admite sin rehacer nada:
@@ -406,8 +434,8 @@ Fuera de esta fase, la arquitectura admite sin rehacer nada:
   está pensado para ello: pool fijo de puntos, nada de objetos nuevos por frame, geometría
   precalculada y recomposición solo cuando cambia el estado. Aun así, conviene comprobarlo con el
   perfilador en un gama media.
-- El ritmo se mide con un bot que juega perfecto. Un jugador real irá algo más lento; por eso el
-  bot queda en la mitad baja de cada rango.
+- El ritmo se mide con un bot que juega perfecto y toca todas las nubes. Un jugador real irá algo
+  más lento; por eso el bot queda en la mitad baja de cada rango.
 - En la Gran Estación, con los remontes muy mejorados, casi todos acaban siendo teleféricos y los
   puntos viajan dentro de las cabinas. Por eso las pistas se ven con menos puntos que en la primera.
 - El APK de publicación sale sin firmar.

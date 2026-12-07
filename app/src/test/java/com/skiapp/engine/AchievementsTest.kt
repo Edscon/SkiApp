@@ -64,7 +64,7 @@ class AchievementsTest {
         assertEquals(1.0, progress(colors, Goal.Colors(4)), 0.0)
         assertEquals(0.75, progress(colors.copy(slopes = colors.slopes - "aguila"), Goal.Colors(4)), 1e-12)
         // La zona siguiente se llena con lo ahorrado; las anteriores a la siguiente, no.
-        assertEquals(0.5, progress(fresh.copy(money = 30_000.0), Goal.Zone(1, 2)), 1e-12)
+        assertEquals(0.5, progress(fresh.copy(money = Stations.first.zone(2).unlockCost / 2), Goal.Zone(1, 2)), 1e-12)
         assertEquals(0.0, progress(fresh.copy(money = 1e12), Goal.Zone(1, 3)), 0.0)
         assertEquals(1.0, progress(fresh.copy(zone = 2), Goal.Zone(1, 2)), 0.0)
         // Poder pagarla no basta: hay que abrirla.

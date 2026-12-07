@@ -15,8 +15,8 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Multiplicadores acumulados: los de las mejoras de la temporada y los permanentes (Cristales,
- * logros y ventajas). Es el único sitio que los suma.
+ * Multiplicadores acumulados: los de las mejoras de la temporada, los permanentes (Cristales,
+ * logros y ventajas) y los de un rato (nevada). Es el único sitio que los suma.
  */
 data class Modifiers(
     val clickMult: Double = 1.0,
@@ -36,18 +36,28 @@ data class Modifiers(
     val upgradeCostMult: Double = 1.0,
     /** Múltiplo de Cristales al cerrar la temporada (ventaja «Prensa»). */
     val crystalMult: Double = 1.0,
+    /** Nevada en curso: ×3 ingresos mientras nieva. */
+    val snowMult: Double = 1.0,
+    /** Las nubes pasan este múltiplo de veces más a menudo (ventaja «Meteorólogo»). */
+    val cloudFrequency: Double = 1.0,
 ) {
     fun generator(id: String): Double = generatorMult[id] ?: 1.0
     fun service(id: String): Double = serviceMult[id] ?: 1.0
 
     /** Todo lo que multiplica los ingresos (y el valor de cada toque). */
-    val incomeMult: Double get() = permanentBonus
+    val incomeMult: Double get() = permanentBonus * snowMult
 
     companion object {
         fun of(s: GameState): Modifiers {
             val p = s.progress
-            if (s.upgrades.isEmpty() && p.crystalsEarned == 0L && p.perks.isEmpty() && p.achievements.isEmpty()) return NONE
-            var m = Modifiers(permanentBonus = 1.0 + p.incomeBonus)
+            val snowing = s.weather.snowing
+            if (s.upgrades.isEmpty() && p.crystalsEarned == 0L && p.perks.isEmpty() && p.achievements.isEmpty() && !snowing) {
+                return NONE
+            }
+            var m = Modifiers(
+                permanentBonus = 1.0 + p.incomeBonus,
+                snowMult = if (snowing) Balance.SNOW_MULT else 1.0,
+            )
             for (u in s.station.upgrades) {
                 if (u.id !in s.upgrades) continue
                 m = when (val e = u.effect) {
@@ -70,6 +80,7 @@ data class Modifiers(
                     is PerkEffect.OfflineHours -> m.copy(offlineHours = m.offlineHours + e.add)
                     is PerkEffect.UpgradeDiscount -> m.copy(upgradeCostMult = m.upgradeCostMult * e.mult)
                     is PerkEffect.CrystalMult -> m.copy(crystalMult = m.crystalMult * e.mult)
+                    is PerkEffect.CloudFrequency -> m.copy(cloudFrequency = m.cloudFrequency * e.mult)
                     // El resto actúa al empezar la temporada (GameEngine.newSeason).
                     is PerkEffect.StartMoney, is PerkEffect.StartGenerators, is PerkEffect.StartLiftLevels,
                     is PerkEffect.StartZone -> m

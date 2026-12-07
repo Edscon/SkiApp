@@ -58,6 +58,8 @@ sealed interface PerkEffect {
     data class UpgradeDiscount(val mult: Double) : PerkEffect
     /** Cada cierre de temporada da este múltiplo de Cristales. */
     data class CrystalMult(val mult: Double) : PerkEffect
+    /** Las nubes de las nevadas pasan este múltiplo de veces más a menudo. */
+    data class CloudFrequency(val mult: Double) : PerkEffect
 }
 
 /** Ventaja permanente: se compra una vez con Cristales y vale para todas las temporadas. */
@@ -198,8 +200,8 @@ object Balance {
     // --- Zonas (primera estación) ---
     val zones: List<ZoneDef> = listOf(
         ZoneDef(1, unlockCost = 0.0, priceMult = 1.0, capacityMult = 1.0, costMult = 1.0),
-        ZoneDef(2, unlockCost = 60_000.0, priceMult = 2.5, capacityMult = 5.0, costMult = 80.0),
-        ZoneDef(3, unlockCost = 12_000_000_000.0, priceMult = 7.5, capacityMult = 60.0, costMult = 900.0),
+        ZoneDef(2, unlockCost = 100_000.0, priceMult = 2.5, capacityMult = 5.0, costMult = 120.0),
+        ZoneDef(3, unlockCost = 20_000_000_000.0, priceMult = 7.5, capacityMult = 60.0, costMult = 900.0),
     )
 
     // --- Temporadas y Cristales ---
@@ -220,10 +222,22 @@ object Balance {
         PerkDef("plantilla", 10, PerkEffect.StartGenerators("taquillero", 10)),
         PerkDef("telesilla", 20, PerkEffect.StartLiftLevels(2)),
         PerkDef("vigilantes", 30, PerkEffect.OfflineHours(4.0)),
+        PerkDef("nevadas", 40, PerkEffect.CloudFrequency(2.0)),
         PerkDef("ofertas", 60, PerkEffect.UpgradeDiscount(0.5)),
         PerkDef("prensa", 100, PerkEffect.CrystalMult(1.1)),
         PerkDef("zona2", 150, PerkEffect.StartZone(2)),
     )
+
+    // --- Nevadas ---
+    /**
+     * Cada 8–15 min de juego activo (al azar) cruza el cielo una nube durante 20 s. La primera de
+     * cada temporada sale a los 8 min. Tocarla desata una nevada: ×3 ingresos durante 1 min.
+     */
+    const val CLOUD_MIN_SECONDS = 8 * 60.0
+    const val CLOUD_MAX_SECONDS = 15 * 60.0
+    const val CLOUD_SECONDS = 20.0
+    const val SNOW_SECONDS = 60.0
+    const val SNOW_MULT = 3.0
 
     // --- Logros ---
     /** Cada logro conseguido da este bonus de ingresos para siempre (+1 %). */
@@ -302,9 +316,9 @@ object Balance {
     val teleferico = LiftTypeDef("teleferico", seats = 40, capacity = 1_600.0, speed = 0.050f, cost = 1_100_000.0)
     val greatZones: List<ZoneDef> = listOf(
         ZoneDef(1, unlockCost = 0.0, priceMult = 1.0, capacityMult = 1.0, costMult = 1.0),
-        ZoneDef(2, unlockCost = 1e6, priceMult = 2.5, capacityMult = 5.0, costMult = 80.0),
-        ZoneDef(3, unlockCost = 3e11, priceMult = 7.5, capacityMult = 60.0, costMult = 900.0),
-        ZoneDef(4, unlockCost = 4e15, priceMult = 25.0, capacityMult = 800.0, costMult = 15_000.0),
+        ZoneDef(2, unlockCost = 1e6, priceMult = 2.5, capacityMult = 5.0, costMult = 110.0),
+        ZoneDef(3, unlockCost = 3e11, priceMult = 7.5, capacityMult = 60.0, costMult = 1_200.0),
+        ZoneDef(4, unlockCost = 5e15, priceMult = 25.0, capacityMult = 800.0, costMult = 15_000.0),
     )
     /** Generadores y servicios que solo hay en la Gran Estación (se suman a los de siempre). */
     val greatGenerators: List<GeneratorDef> = listOf(

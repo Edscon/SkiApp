@@ -2,6 +2,7 @@ package com.skiapp.data
 
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Progress
+import com.skiapp.engine.Weather
 import kotlinx.serialization.json.Json
 
 /**
@@ -45,6 +46,13 @@ object SaveCodec {
         }
         if (p.station !in 1..Stations.all.size) {
             state = state.copy(progress = state.progress.copy(station = p.station.coerceIn(1, Stations.all.size)))
+        }
+        // Una nevada o una nube imposibles (×3 para siempre, o nunca más nubes) vuelven a la calma.
+        val w = state.weather
+        if (w.nextCloudIn !in 0.0..Balance.CLOUD_MAX_SECONDS || w.cloudLeft !in 0.0..Balance.CLOUD_SECONDS ||
+            w.snowLeft !in 0.0..Balance.SNOW_SECONDS
+        ) {
+            state = state.copy(weather = Weather())
         }
         return state.copy(zone = state.zone.coerceIn(1, state.station.lastZone))
     }

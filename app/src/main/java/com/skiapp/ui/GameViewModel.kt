@@ -174,6 +174,12 @@ class GameViewModel(
         return true
     }
 
+    override fun catchCloud(): Boolean {
+        if (!act { GameEngine.catchCloud(it) }) return false
+        push(Notice.SnowStarted)
+        return true
+    }
+
     override fun markAchievementsSeen() {
         val s = _state.value
         val p = s.progress

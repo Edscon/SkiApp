@@ -274,11 +274,20 @@
     <string name="perk_ofertas_desc">Las mejoras cuestan un %1$s menos.</string>
     <string name="perk_prensa">Prensa especializada</string>
     <string name="perk_prensa_desc">Cada cierre de temporada da un %1$s más de Cristales.</string>
+    <string name="perk_nevadas">Meteorólogo propio</string>
+    <string name="perk_nevadas_desc">Las nubes de nevada pasan %1$s veces más a menudo.</string>
     <string name="perk_zona2">Accesos abiertos</string>
     <string name="perk_zona2_desc">Empiezas cada temporada con la segunda zona abierta (%1$s).</string>
     <string name="perk_next_season">Desde la próxima temporada</string>
     <string name="perk_owned">Comprada</string>
     <string name="crystals_cd">%1$s Cristales</string>
+
+    <!-- Nevadas -->
+    <string name="cloud_label">×%1$s</string>
+    <string name="a11y_cloud">Nube de nevada. Tócala: ingresos ×%1$s durante %2$s.</string>
+    <string name="notice_snow">¡Nevada! Ingresos ×%1$s durante %2$s</string>
+    <string name="hud_snow">×%1$s</string>
+    <string name="hud_snow_cd">Nevada: ingresos ×%1$s</string>
 
     <!-- Logros -->
     <string name="achievements_title">Logros: %1$d de %2$d</string>

@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.DirectionsRailway
 import androidx.compose.material.icons.filled.DownhillSkiing
@@ -258,6 +259,7 @@ object ContentNames {
         "plantilla" -> R.string.perk_plantilla
         "telesilla" -> R.string.perk_telesilla
         "vigilantes" -> R.string.perk_vigilantes
+        "nevadas" -> R.string.perk_nevadas
         "ofertas" -> R.string.perk_ofertas
         "prensa" -> R.string.perk_prensa
         else -> R.string.perk_zona2
@@ -268,6 +270,7 @@ object ContentNames {
         "plantilla" -> Icons.Filled.Person
         "telesilla" -> SkiIcons.Lift
         "vigilantes" -> Icons.Filled.NightsStay
+        "nevadas" -> Icons.Filled.Cloud
         "ofertas" -> Icons.Filled.Sell
         "prensa" -> Icons.Filled.Newspaper
         else -> Icons.Filled.Landscape

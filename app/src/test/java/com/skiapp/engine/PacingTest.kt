@@ -7,8 +7,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Test de ritmo. Un bot ([PacingBot]) juega con el motor real y comprueba los hitos del diseño.
- * Para ajustar el ritmo se tocan los números de Balance.kt; `-PshowTestOutput` imprime la partida.
+ * Test de ritmo. Un bot ([PacingBot]) juega con el motor real (tocando todas las nubes de las
+ * nevadas) y comprueba los hitos del diseño. Para ajustar el ritmo se tocan los números de
+ * Balance.kt; `-PshowTestOutput` imprime la partida.
  */
 class PacingTest {
 
@@ -58,6 +59,7 @@ class PacingTest {
         println(bot.seasonTable())
         println(bot.achievementTable())
         println("Pausa más larga sin compras: %.1f min (desde el min %.1f)".format(bot.longestWait / 60, bot.longestWaitFrom / 60))
+        println("Nevadas: ${bot.snowfalls}")
         println("Todo completo a las %.2f h".format(bot.time / 3600))
 
         val first = bot.seasons.first()

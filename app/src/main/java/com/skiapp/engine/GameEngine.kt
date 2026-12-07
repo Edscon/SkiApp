@@ -9,8 +9,10 @@ import com.skiapp.data.Stations
 import com.skiapp.data.UpgradeDef
 import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.random.Random
 
 /** Precio de una compra: cuántas unidades/niveles y cuánto cuestan en total. */
 data class Quote(val quantity: Int, val cost: Double, val affordable: Boolean)
@@ -67,8 +69,11 @@ object GameEngine {
 
     // ------------------------------------------------------------------ Tiempo
 
-    /** Avanza la simulación [dt] segundos: dinero, reputación, lo que se desvela y los logros. */
-    fun tick(s: GameState, dt: Double): GameState {
+    /**
+     * Avanza la simulación [dt] segundos: dinero, reputación, la nube y la nevada, lo que se desvela
+     * y los logros. [random] decide cuándo sale la próxima nube.
+     */
+    fun tick(s: GameState, dt: Double, random: Random = Random.Default): GameState {
         val eco = Economy.of(s)
         val earned = eco.incomePerSecond * dt
         val k = 1.0 - exp(-dt / Balance.REP_TAU_SECONDS)
@@ -79,14 +84,44 @@ object GameEngine {
             totalSkiers = s.totalSkiers + eco.served / 60.0 * dt,
             playSeconds = s.playSeconds + dt,
             reputation = (s.reputation + (target - s.reputation) * k).coerceIn(0.0, Balance.REP_MAX),
+            weather = weather(s, dt, random),
         )
-        val nextEco = Economy.of(next, eco.modifiers)
+        // Si la nevada acaba de terminar, sus multiplicadores ya no valen.
+        val mods = if (next.weather.snowing == s.weather.snowing) eco.modifiers else Modifiers.of(next)
+        val nextEco = Economy.of(next, mods)
         return Achievements.update(Unlocks.update(next, nextEco), nextEco)
+    }
+
+    // ------------------------------------------------------------------ Nevadas
+
+    /** La nube cruza el cielo; si nadie la toca, se va y la siguiente sale 8–15 min después. */
+    private fun weather(s: GameState, dt: Double, random: Random): Weather {
+        val w = s.weather
+        val snow = max(0.0, w.snowLeft - dt)
+        return when {
+            w.cloud && w.cloudLeft > dt -> w.copy(cloudLeft = w.cloudLeft - dt, snowLeft = snow)
+            w.cloud -> Weather(nextCloudIn = nextCloudDelay(s, random), snowLeft = snow)
+            w.nextCloudIn > dt -> w.copy(nextCloudIn = w.nextCloudIn - dt, snowLeft = snow)
+            else -> Weather(nextCloudIn = 0.0, cloudLeft = Balance.CLOUD_SECONDS, snowLeft = snow)
+        }
+    }
+
+    /** Segundos de juego hasta la próxima nube: 8–15 min al azar (la mitad con «Meteorólogo»). */
+    fun nextCloudDelay(s: GameState, random: Random = Random.Default): Double {
+        val delay = Balance.CLOUD_MIN_SECONDS + random.nextDouble() * (Balance.CLOUD_MAX_SECONDS - Balance.CLOUD_MIN_SECONDS)
+        return delay / Modifiers.of(s).cloudFrequency
+    }
+
+    /** Toque en la nube: empieza una nevada de 1 min con ×3 ingresos. Sin nube, no hace nada. */
+    fun catchCloud(s: GameState, random: Random = Random.Default): GameState? {
+        if (!s.weather.cloud) return null
+        return s.copy(weather = Weather(nextCloudIn = nextCloudDelay(s, random), snowLeft = Balance.SNOW_SECONDS))
     }
 
     /**
      * Progreso mientras la app estaba cerrada: se gana al ritmo del momento del cierre,
-     * con tope de horas. Los tiempos negativos (cambios de hora) se ignoran.
+     * con tope de horas. Los tiempos negativos (cambios de hora) se ignoran. La nevada no cuenta
+     * (solo nieva jugando) y la nube y la nevada siguen donde estaban al volver.
      */
     fun applyOffline(s: GameState, nowMs: Long): OfflineResult {
         val last = s.lastSeenEpochMs
@@ -94,7 +129,7 @@ object GameEngine {
         if (elapsed <= 0.0) {
             return OfflineResult(s.copy(lastSeenEpochMs = nowMs), 0.0, 0.0, 0.0, 0.0, capped = false)
         }
-        val eco = Economy.of(s)
+        val eco = Economy.of(if (s.weather.snowing) s.copy(weather = s.weather.copy(snowLeft = 0.0)) else s)
         val cap = eco.offlineCapHours * 3600.0
         val counted = min(elapsed, cap)
         val earned = eco.incomePerSecond * counted
@@ -336,7 +371,8 @@ object GameEngine {
                 is PerkEffect.StartLiftLevels -> s.copy(lifts = s.lifts + (map.startLift to s.liftLevel(map.startLift) + e.levels))
                 is PerkEffect.StartZone ->
                     if (e.zone > s.zone) s.copy(zone = e.zone, revealed = s.revealed + Unlocks.zoneKey(e.zone)) else s
-                is PerkEffect.OfflineHours, is PerkEffect.UpgradeDiscount, is PerkEffect.CrystalMult -> s
+                is PerkEffect.OfflineHours, is PerkEffect.UpgradeDiscount, is PerkEffect.CrystalMult,
+                is PerkEffect.CloudFrequency -> s
             }
         }
         return s
@@ -347,7 +383,7 @@ object GameEngine {
     /** Las ventajas que actúan al empezar cada temporada se notan a partir de la siguiente. */
     fun perkStartsNextSeason(def: PerkDef): Boolean = when (def.effect) {
         is PerkEffect.StartMoney, is PerkEffect.StartGenerators, is PerkEffect.StartLiftLevels, is PerkEffect.StartZone -> true
-        is PerkEffect.OfflineHours, is PerkEffect.UpgradeDiscount, is PerkEffect.CrystalMult -> false
+        is PerkEffect.OfflineHours, is PerkEffect.UpgradeDiscount, is PerkEffect.CrystalMult, is PerkEffect.CloudFrequency -> false
     }
 
     /** Compra una ventaja con Cristales. Gastarlos no quita su bonus de ingresos. */

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Star
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.skiapp.R
+import com.skiapp.data.Balance
 import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameState
@@ -43,8 +45,8 @@ import com.skiapp.render.Palette
 import com.skiapp.ui.theme.Tabular
 
 /**
- * Barra superior: dinero en grande; debajo, €/s, esquiadores/min y reputación; y una barra
- * compacta de demanda frente a capacidad que se pone roja al pasar del 100 %.
+ * Barra superior: dinero en grande; debajo, €/s (con «×3» mientras nieva), esquiadores/min y
+ * reputación; y una barra compacta de demanda frente a capacidad que se pone roja al pasar del 100 %.
  */
 @Composable
 fun Hud(
@@ -70,7 +72,19 @@ fun Hud(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             HudStat(Icons.Filled.Payments, stringResource(R.string.hud_income, Fmt.compact(eco.incomePerSecond)))
-            HudStat(Icons.Filled.Groups, stringResource(R.string.hud_skiers, Fmt.compact(eco.served)))
+            if (state.weather.snowing) {
+                val mult = Fmt.compact(Balance.SNOW_MULT)
+                HudStat(
+                    Icons.Filled.AcUnit, stringResource(R.string.hud_snow, mult), tint = Palette.Blue,
+                    description = stringResource(R.string.hud_snow_cd, mult),
+                )
+            }
+            // Si no cabe todo (pantalla estrecha, letra grande o nevada), se recorta esta cifra, que
+            // también sale en la barra de abajo; así el HUD nunca cambia de altura.
+            HudStat(
+                Icons.Filled.Groups, stringResource(R.string.hud_skiers, Fmt.compact(eco.served)),
+                Modifier.weight(1f, fill = false),
+            )
             HudStat(
                 Icons.Filled.Star, rep, tint = Palette.Accent,
                 description = stringResource(R.string.hud_reputation_cd, rep),
@@ -129,11 +143,23 @@ private fun LoadBar(eco: Economy, modifier: Modifier = Modifier) {
 private const val LOAD_FULL = 1.5
 
 @Composable
-private fun HudStat(icon: ImageVector, text: String, tint: Color = Palette.Muted, description: String? = null) {
-    val m = if (description != null) Modifier.semantics(mergeDescendants = true) { contentDescription = description } else Modifier
+private fun HudStat(
+    icon: ImageVector,
+    text: String,
+    modifier: Modifier = Modifier,
+    tint: Color = Palette.Muted,
+    description: String? = null,
+) {
+    val m = if (description != null) modifier.semantics(mergeDescendants = true) { contentDescription = description } else modifier
     Row(m, verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge.merge(Tabular), color = Palette.Ink)
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge.merge(Tabular),
+            color = Palette.Ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

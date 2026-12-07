@@ -3,11 +3,12 @@ package com.skiapp.engine
 import com.skiapp.data.Balance
 import com.skiapp.data.Stations
 import kotlin.math.min
+import kotlin.random.Random
 
 /**
  * Jugador automático «codicioso» para medir el ritmo. Toca la Taquilla [tapsPerSecond] veces por
- * segundo y compra siempre lo que antes se amortiza (espera hasta poder pagarlo + coste / ganancia),
- * viendo solo lo que la interfaz enseñaría.
+ * segundo, toca cada nube en cuanto sale y compra siempre lo que antes se amortiza (espera hasta
+ * poder pagarlo + coste / ganancia), viendo solo lo que la interfaz enseñaría.
  *
  * Con `closeSeasons`, además juega varias temporadas: cierra cada una cuando sus Cristales por hora
  * dejan de subir, gasta los Cristales en la tienda (siempre la ventaja más barata que pueda pagar) y
@@ -40,6 +41,11 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         private set
     /** Cuándo se consiguió cada logro (tiempo total, s), por orden de llegada. */
     val achievementAt = LinkedHashMap<String, Double>()
+    /** Nevadas desatadas (nubes tocadas). */
+    var snowfalls = 0
+        private set
+    /** Las nubes salen al azar, pero con semilla fija: cada ejecución del test es igual. */
+    private val random = Random(SEED)
 
     /** La tienda, todos los logros y la última estación jugada hasta su última zona: el juego, completo. */
     val finished: Boolean
@@ -91,14 +97,18 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
             if (time >= nextCheckpoint && seasons.isEmpty()) {
                 nextCheckpoint += CHECKPOINT_SECONDS
                 val e = Economy.of(state)
-                log += "%7.1f min  ··· zona %d, %s, demanda %s, capacidad %s (remontes %s, pistas %s), gasto %s/esq, ★ %s".format(
+                log += "%7.1f min  ··· zona %d, %s, demanda %s, capacidad %s (remontes %s, pistas %s), gasto %s/esq, ★ %s%s".format(
                     time / 60, state.zone, Fmt.perSecond(e.incomePerSecond), Fmt.compact(e.demand), Fmt.compact(e.capacity),
                     Fmt.compact(e.liftCapacity), Fmt.compact(e.slopeCapacity), Fmt.money(e.serviceSpend),
-                    Fmt.oneDecimal(state.reputation),
+                    Fmt.oneDecimal(state.reputation), snowNote(),
                 )
             }
-            state = GameEngine.tick(state, dt)
+            state = GameEngine.tick(state, dt, random)
             time += dt
+            if (state.weather.cloud) {
+                state = GameEngine.catchCloud(state, random) ?: state
+                snowfalls++
+            }
             val got = state.progress.achievements
             if (got.size != achievementAt.size) for (id in got) if (id !in achievementAt) achievementAt[id] = time
             taps += dt * tapsPerSecond
@@ -408,6 +418,9 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         lastPurchase = t
     }
 
+    /** En el registro, los ingresos de mientras nieva llevan la marca: son ×3. */
+    private fun snowNote() = if (state.weather.snowing) "  (nevada)" else ""
+
     private fun record(label: String) {
         val t = time
         markPurchase()
@@ -422,8 +435,8 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
         if (seasons.isEmpty()) {
             counts[label] = (counts[label] ?: 0) + 1
             if (label.startsWith("zone:") || label.startsWith("upg:") || counts[label] == 1) {
-                log += "%7.1f min  %-22s  dinero %s  ingresos %s".format(
-                    t / 60, label, Fmt.money(state.money), Fmt.perSecond(Economy.of(state).incomePerSecond),
+                log += "%7.1f min  %-22s  dinero %s  ingresos %s%s".format(
+                    t / 60, label, Fmt.money(state.money), Fmt.perSecond(Economy.of(state).incomePerSecond), snowNote(),
                 )
             }
         }
@@ -445,6 +458,7 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
             ),
         )
         appendLine("Pausa más larga sin compras: %.1f min (desde el min %.1f)".format(longestWait / 60, longestWaitFrom / 60))
+        appendLine("Nevadas: $snowfalls")
         appendLine("Compras de la primera temporada: $counts")
         if (seasons.isNotEmpty()) append(seasonTable())
     }
@@ -476,6 +490,7 @@ class PacingBot(private val tapsPerSecond: Double = 2.0) {
     }
 
     companion object {
+        private const val SEED = 2026
         private const val CHECKPOINT_SECONDS = 600.0
         /** Se cierra cuando la tasa de Cristales/h baja un 0,5 % desde su máximo. */
         private const val RATE_DROP = 0.005

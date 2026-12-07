@@ -9,6 +9,7 @@ import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Progress
 import com.skiapp.engine.Unlocks
+import com.skiapp.engine.Weather
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -151,7 +152,7 @@ class GameViewModelTest {
 
     @Test
     fun `abrir una zona avisa y apunta el record`() = runTest(dispatcher) {
-        val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(money = 70_000.0, playSeconds = 1_500.0)))
+        val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(money = Stations.first.zone(2).unlockCost + 10_000.0, playSeconds = 1_500.0)))
         vm.onStart()
         runCurrent()
         assertTrue(vm.unlockZone())
@@ -215,6 +216,30 @@ class GameViewModelTest {
         val n = vm.notices.value.single() as Notice.AchievementsEarned
         assertEquals(listOf("servicio", "mejora"), n.ids)
         vm.onStop()
+    }
+
+    @Test
+    fun `tocar la nube desata la nevada y avisa una vez`() = runTest(dispatcher) {
+        val cloudy = GameEngine.newGame(now).copy(
+            generators = mapOf("taquillero" to 1),
+            progress = Progress(achievements = setOf("taquillero"), achievementsSeen = 1),
+            weather = Weather(nextCloudIn = 0.0, cloudLeft = 5.0),
+        )
+        val vm = newVm(MemoryStore(cloudy))
+        vm.onStart()
+        runCurrent()
+        try {
+            assertTrue(vm.catchCloud())
+            val s = vm.state.value
+            assertTrue(s.weather.snowing)
+            assertEquals((1.0 + s.progress.incomeBonus) * Balance.SNOW_MULT, vm.economy.value.incomeMult, 1e-12)
+            assertEquals(listOf(Notice.SnowStarted), vm.notices.value)
+            // La nube ya no está: un segundo toque no hace nada.
+            assertFalse(vm.catchCloud())
+            assertEquals(1, vm.notices.value.size)
+        } finally {
+            vm.onStop() // si algo falla, que el bucle de ticks no deje el test colgado
+        }
     }
 
     @Test

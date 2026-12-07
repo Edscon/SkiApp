@@ -24,6 +24,8 @@ interface GameActions {
     fun buyPerk(id: String): Boolean
     /** Se ha abierto Progreso: los logros conseguidos ya no son novedad. */
     fun markAchievementsSeen()
+    /** Toque en la nube: empieza una nevada (×3 ingresos durante 1 min). */
+    fun catchCloud(): Boolean
 
     /** Ajuste: vibrar al tocar y al comprar. */
     fun setVibration(enabled: Boolean)
@@ -45,4 +47,6 @@ sealed interface Notice {
     data class StationOpened(val station: Int, val bonus: Double) : Notice
     /** Logros recién conseguidos (varios a la vez van en un solo aviso). */
     data class AchievementsEarned(val ids: List<String>) : Notice
+    /** Empieza una nevada. */
+    data object SnowStarted : Notice
 }

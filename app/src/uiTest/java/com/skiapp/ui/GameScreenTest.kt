@@ -33,6 +33,7 @@ import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
 import com.skiapp.engine.Progress
 import com.skiapp.engine.Unlocks
+import com.skiapp.engine.Weather
 import com.skiapp.render.Selection
 import com.skiapp.ui.theme.SkiTheme
 import org.junit.Assert.assertEquals
@@ -59,6 +60,9 @@ class GameScreenTest {
     private val dir = File(System.getProperty("skiapp.screenshotDir") ?: "build/screenshots").apply { mkdirs() }
 
     private companion object {
+        /** Lo que cuesta abrir la Zona media. */
+        val ZONE_2 = Stations.first.zone(2).unlockCost
+
         /** Como tras un tick: lo que toca desvelar y los logros ya cumplidos. */
         fun revealedFresh(s: GameState): GameState {
             val eco = Economy.of(s)
@@ -97,6 +101,7 @@ class GameScreenTest {
         }
 
         override fun buyPerk(id: String) = apply(GameEngine.buyPerk(state, id))
+        override fun catchCloud() = apply(GameEngine.catchCloud(state))
         override fun markAchievementsSeen() {
             state = state.copy(progress = state.progress.copy(achievementsSeen = state.progress.achievements.size))
         }
@@ -164,10 +169,10 @@ class GameScreenTest {
         ),
     )
 
-    /** Final de la zona 1: la Zona media ya está a tiro. */
+    /** Final de la zona 1: la Zona media ya está a tiro (y sobran 4.000 €). */
     private fun zoneReady() = revealed(
         GameEngine.newGame().copy(
-            money = 64_000.0, totalEarned = 150_000.0, taps = 700, reputation = 4.4,
+            money = ZONE_2 + 4_000.0, totalEarned = 1.5 * ZONE_2, taps = 700, reputation = 4.4,
             generators = mapOf("taquillero" to 20, "cartel" to 10),
             lifts = mapOf("debutantes" to 4, "prado" to 4),
             slopes = mapOf("conejo" to 6, "ardilla" to 5, "prado" to 5, "mirador" to 4),
@@ -274,7 +279,7 @@ class GameScreenTest {
         compose.onNodeWithText(context.getString(R.string.zone_card_title, context.getString(R.string.zone_2))).assertExists()
         compose.onNodeWithText(context.getString(R.string.action_unlock_zone)).performClick()
         assertEquals(2, game.state.zone)
-        assertEquals(64_000.0 - 60_000.0, game.state.money, 1e-6)
+        assertEquals(4_000.0, game.state.money, 1e-6)
         // La tarjeta de la Cumbre no aparece hasta acercarse a su precio.
         compose.onNodeWithText(context.getString(R.string.zone_card_title, context.getString(R.string.zone_2))).assertDoesNotExist()
     }
@@ -299,7 +304,7 @@ class GameScreenTest {
 
         compose.onNodeWithText(context.getString(R.string.settings_reset)).performClick()
         compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
-        assertEquals(64_000.0, game.state.money, 0.0)
+        assertEquals(ZONE_2 + 4_000.0, game.state.money, 0.0)
 
         compose.onNodeWithText(context.getString(R.string.settings_reset)).performClick()
         compose.onNodeWithText(context.getString(R.string.reset_confirm)).performClick()
@@ -562,5 +567,39 @@ class GameScreenTest {
         show(FakeGame(zoneReady()), notice = Notice.AchievementsEarned(listOf("zona_media")))
         repeat(40) { compose.mainClock.advanceTimeByFrame() }
         compose.onRoot().captureRoboImage(File(dir, "pantalla_18_aviso_logro.png").path)
+    }
+
+    @Test
+    fun `tocar la nube desata la nevada y el HUD lo dice`() {
+        val game = FakeGame(zoneReady().copy(weather = Weather(nextCloudIn = 0.0, cloudLeft = 12.0)))
+        val before = Economy.of(game.state).incomePerSecond
+        show(game)
+        val mult = Fmt.compact(Balance.SNOW_MULT)
+        val cloud = compose.onNodeWithContentDescription(
+            context.getString(R.string.a11y_cloud, mult, Fmt.duration(Balance.SNOW_SECONDS)),
+        )
+        compose.onNodeWithContentDescription(context.getString(R.string.hud_snow_cd, mult)).assertDoesNotExist()
+
+        cloud.performClick()
+        assertTrue(game.state.weather.snowing)
+        assertEquals(before * Balance.SNOW_MULT, Economy.of(game.state).incomePerSecond, 1e-9 * before)
+        compose.onNodeWithContentDescription(context.getString(R.string.hud_snow_cd, mult)).assertExists()
+        // La nube se ha ido: no se puede tocar dos veces.
+        cloud.assertDoesNotExist()
+        assertFalse(game.catchCloud())
+    }
+
+    @Test
+    fun capturaNube() {
+        shot("pantalla_19_nube", FakeGame(zoneReady().copy(weather = Weather(nextCloudIn = 0.0, cloudLeft = 11.0))))
+    }
+
+    @Test
+    fun capturaNevada() {
+        compose.mainClock.autoAdvance = false
+        val snowing = zoneReady().copy(weather = Weather(nextCloudIn = 600.0, snowLeft = 50.0))
+        show(FakeGame(snowing), notice = Notice.SnowStarted)
+        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().captureRoboImage(File(dir, "pantalla_20_nevada.png").path)
     }
 }

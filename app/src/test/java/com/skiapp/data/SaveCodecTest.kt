@@ -4,6 +4,7 @@ import com.skiapp.engine.BuyMode
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Progress
+import com.skiapp.engine.Weather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -62,6 +63,7 @@ class SaveCodecTest {
             progress = Progress(station = 1, seasons = 3, crystals = 12, crystalsEarned = 75, perks = setOf("capital", "plantilla"),
                 records = mapOf("1:2" to 600.0, "1:3" to 2400.0), achievements = setOf("taquillero", "cumbre"),
                 achievementsSeen = 1, pastEarned = 1e14, pastTaps = 9_000),
+            weather = Weather(nextCloudIn = 321.5, cloudLeft = 0.0, snowLeft = 42.0),
         )
         assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
     }
@@ -100,5 +102,11 @@ class SaveCodecTest {
         assertEquals(0.0, s.money, 0.0)
         assertEquals(3, s.zone)
         assertEquals(20L, s.progress.crystals)
+        // Una nevada eterna o una nube que no llega nunca vuelven a la calma.
+        assertEquals(Weather(), SaveCodec.decode("""{"weather":{"snowLeft":1e9}}""")!!.weather)
+        assertEquals(Weather(), SaveCodec.decode("""{"weather":{"nextCloudIn":NaN}}""")!!.weather)
+        assertEquals(Weather(), SaveCodec.decode("""{"weather":{"cloudLeft":-5}}""")!!.weather)
+        val fine = Weather(nextCloudIn = 0.0, cloudLeft = 12.0, snowLeft = 30.0)
+        assertEquals(fine, SaveCodec.decode(SaveCodec.encode(GameEngine.newGame().copy(weather = fine)))!!.weather)
     }
 }
