@@ -134,13 +134,13 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 150 tests JVM, rápidos y sin emulador:
+Son 152 tests JVM, rápidos y sin emulador:
 
 | Archivo | Qué comprueba |
 |---|---|
 | `engine/CostsTest` | Costes geométricos, compra ×10 y Máx (serie geométrica) y bordes de lo asequible |
 | `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos; y que las cuentas de los pop-ups del HUD dan justo sus cifras |
-| `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick y reinicio |
+| `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick, reinicio y el dinero infinito de pruebas |
 | `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos, cuándo se avisa y a qué hora sale «Tu estación está a tope» (nunca con el aviso apagado ni sin nada que ganar) |
 | `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), las cifras exactas (104.321) y los multiplicadores (×1,38) de los pop-ups, lo que sube la capacidad en la ficha (+2,7 %), duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
 | `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía; cuánto sube la capacidad de la estación cada compra (construir un remonte cuenta la pista que abre; con ×1, ×10 y Máx) y que la estrella vaya a la que más da por cada €, también cuando aún caben todos |
@@ -158,13 +158,13 @@ Son 150 tests JVM, rápidos y sin emulador:
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
 | `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
-| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales y los ajustes del aviso de estación a tope |
+| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes) |
 
 ```bash
 ./gradlew test -PuiTests
 ```
 
-Añade 73 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 74 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las fichas, el aviso offline, los
 ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas, estrenar la Gran Estación y la
@@ -306,6 +306,7 @@ cambio.
 | `lastSeenEpochMs` | Última vez que se vio la partida, para el progreso offline |
 | `vibration`, `notifyFull` | Ajustes: vibración y aviso de estación a tope |
 | `notifyAsked` | Si ya se pidió el permiso de los avisos (se pide una sola vez) |
+| `infiniteMoney`, `moneyBeforeInfinite` | Ajuste de la versión de pruebas: dinero infinito, y el dinero que había al encenderlo (vuelve al apagarlo) |
 
 Todo lo de arriba hasta `weather` es de la temporada en curso: al cerrarla vuelve a empezar.
 **`Progress`** se conserva:
@@ -405,7 +406,8 @@ cambian algo visible.
 - Tocar la Taquilla siempre vende, así que no tiene ficha. Los remontes, pistas, edificios y el
   cartel de la zona siguiente sí abren su ficha.
 - Los ajustes van en un diálogo (engranaje del HUD) con vibración, aviso de estación a tope,
-  estadísticas, versión y «Reiniciar partida» con confirmación. Reiniciar crea la pantalla de nuevo
+  estadísticas, versión y «Reiniciar partida» con confirmación. En la versión de pruebas (debug),
+  también «Dinero infinito (pruebas)» (ver «Dinero infinito para probar»). Reiniciar crea la pantalla de nuevo
   (simulación, cámara y pestañas desde cero) y conserva los ajustes.
 - El aviso offline solo aparece si la ausencia pasa de 60 s y se ganó algo; las ausencias más
   cortas se suman sin avisar.
@@ -938,6 +940,28 @@ dejan la demanda al 333–400 % hasta comprar el primer remonte (el bot tarda 1 
 `PacingTest` lo vigila: en toda la partida, Máx con 10 s de ingresos no puede subir la demanda más
 de un 200 % de la capacidad. Con los precios de antes, el test falla. Detalles y medidas en
 [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado).
+
+## Dinero infinito para probar
+
+El jugador pidió, de forma temporal, una opción en Ajustes que le diera dinero infinito para probar
+la app.
+
+- **«Dinero infinito (pruebas)»** es un interruptor más de Ajustes. Solo sale en la versión de
+  pruebas (el APK debug); la de la tienda no lo tiene.
+- Encendido, la cartera se llena hasta 1 trillón de € (1,0 Qi €), más que la compra más cara del
+  juego, y lo que se gasta vuelve al momento. Ojo con Máx: compra todo lo que permite ese dinero
+  (unos 160 Taquilleros de golpe).
+- Lo que se desvela al ganar dinero (tarjetas, pestañas, la zona siguiente y las mejoras que piden
+  dinero ganado) sale ya, para no tener que esperar.
+- Lo ganado no cambia: el dinero de la cartera no cuenta como ganado, así que los Cristales del
+  cierre de temporada siguen siendo los de verdad.
+- Al apagarlo vuelve el dinero que había al encenderlo; lo comprado se queda. Como los demás
+  ajustes, sobrevive al cierre de temporada y al reinicio. Para volver a empezar de verdad, «Reiniciar
+  partida».
+
+`GameEngineTest` y `GameViewModelTest` comprueban que lo gastado vuelve (también con Máx), que la
+Zona media sale y se abre, que al apagarlo vuelve el dinero de antes y que lo ganado no cambia;
+`GameScreenTest`, el interruptor de Ajustes.
 
 ## Limitaciones conocidas
 

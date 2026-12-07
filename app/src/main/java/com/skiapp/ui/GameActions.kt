@@ -42,6 +42,8 @@ interface GameActions {
     fun setNotify(enabled: Boolean)
     /** Ya se ha pedido el permiso de los avisos (tras la primera vuelta): no se vuelve a pedir solo. */
     fun markNotifyAsked()
+    /** Ajuste de la versión de pruebas: dinero infinito; al apagarlo vuelve el dinero de antes. */
+    fun setInfiniteMoney(enabled: Boolean)
     /** Borra la partida (conserva los ajustes). */
     fun resetGame()
     /** Cierra el aviso «Mientras no estabas…». */

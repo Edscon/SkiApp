@@ -172,6 +172,35 @@ class GameViewModelTest {
     }
 
     @Test
+    fun `el dinero infinito no se acaba al comprar y al apagarlo vuelve el de antes`() = runTest(dispatcher) {
+        val store = MemoryStore(GameEngine.newGame(now).copy(money = 500.0, totalEarned = 500.0))
+        val vm = newVm(store)
+        vm.onStart()
+        runCurrent()
+        try {
+            vm.setInfiniteMoney(true)
+            assertTrue(store.saved!!.infiniteMoney)
+            assertEquals(Balance.INFINITE_MONEY, vm.state.value.money, 0.0)
+            // Lo gastado vuelve al momento, también con Máx.
+            assertTrue(vm.buyGenerator("taquillero", BuyMode.MAX))
+            assertTrue(vm.state.value.generatorCount("taquillero") > 100)
+            assertEquals(Balance.INFINITE_MONEY, vm.state.value.money, 0.0)
+            // La Zona media ya está a la vista y se puede abrir.
+            assertTrue(vm.state.value.isRevealed(Unlocks.zoneKey(2)))
+            assertTrue(vm.unlockZone())
+            assertEquals(2, vm.state.value.zone)
+            assertEquals(Balance.INFINITE_MONEY, vm.state.value.money, 0.0)
+
+            vm.setInfiniteMoney(false)
+            assertEquals(500.0, vm.state.value.money, 0.0)
+            assertEquals(2, vm.state.value.zone)
+            assertFalse(store.saved!!.infiniteMoney)
+        } finally {
+            vm.onStop()
+        }
+    }
+
+    @Test
     fun `abrir una zona avisa y apunta el record`() = runTest(dispatcher) {
         val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(money = Stations.first.zone(2).unlockCost + 10_000.0, playSeconds = 1_500.0)))
         vm.onStart()

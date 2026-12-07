@@ -113,6 +113,10 @@ object Balance {
     const val TICK_SECONDS = 0.1
     const val AUTOSAVE_SECONDS = 15.0
 
+    // --- Dinero infinito (Ajustes, solo en la versión de pruebas) ---
+    /** Lo que hay en la cartera mientras está encendido: más que la compra más cara del juego. */
+    const val INFINITE_MONEY = 1e18
+
     // --- Taquilla (clic) ---
     const val BASE_TICKET_PRICE = 5.0
     /** Parte de los ingresos/s que suma cada toque (1 %), ampliable con mejoras. */

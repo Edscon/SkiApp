@@ -51,6 +51,10 @@ data class GameState(
     val notifyFull: Boolean = true,
     /** Ya se pidió el permiso de los avisos (tras la primera vuelta): no se vuelve a pedir solo. */
     val notifyAsked: Boolean = false,
+    /** Dinero infinito, para probar el juego (solo en la versión de pruebas). */
+    val infiniteMoney: Boolean = false,
+    /** El dinero que había al encender el dinero infinito: vuelve al apagarlo. */
+    val moneyBeforeInfinite: Double = 0.0,
 ) {
     fun generatorCount(id: String): Int = generators[id] ?: 0
     fun serviceCount(id: String): Int = services[id] ?: 0

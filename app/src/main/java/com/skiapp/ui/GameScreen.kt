@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.skiapp.BuildConfig
 import com.skiapp.R
 import com.skiapp.ads.AdService
 import com.skiapp.ads.NoAds
@@ -271,6 +272,8 @@ fun GameScreen(
                 }
             },
             onPrivacy = if (adsOn && privacy && activity != null) ({ ads.showPrivacyOptions(activity) }) else null,
+            // Para probar el juego: solo en la versión de pruebas, nunca en la de la tienda.
+            onInfiniteMoney = if (BuildConfig.DEBUG) actions::setInfiniteMoney else null,
             onReset = {
                 showSettings = false
                 actions.resetGame()

@@ -130,4 +130,31 @@ class GameEngineTest {
         assertTrue(r.notifyAsked)
         assertEquals(1234L, r.lastSeenEpochMs)
     }
+
+    @Test
+    fun `dinero infinito y al apagarlo vuelve el de antes`() {
+        val s = fresh.copy(money = 42.0)
+        val on = GameEngine.setInfiniteMoney(s, true)
+        assertEquals(Balance.INFINITE_MONEY, on.money, 0.0)
+        // Lo que se gasta (aquí, casi todo, con Máx) vuelve al rellenar la cartera.
+        val spent = GameEngine.buyGenerator(on, "taquillero", BuyMode.MAX)!!
+        val bought = spent.generatorCount("taquillero")
+        assertTrue(spent.money < 0.5 * Balance.INFINITE_MONEY && bought > 100)
+        assertEquals(Balance.INFINITE_MONEY, GameEngine.refill(spent).money, 0.0)
+        // Apagado, vuelve el dinero de antes; lo comprado se queda y ya no se rellena.
+        val off = GameEngine.setInfiniteMoney(spent, false)
+        assertEquals(42.0, off.money, 0.0)
+        assertEquals(bought, off.generatorCount("taquillero"))
+        assertEquals(off, GameEngine.refill(off))
+        // Lo que se desvela al ganar dinero sale ya: la tarjeta de la Zona media, por ejemplo.
+        assertFalse(Unlocks.update(s, Economy.of(s)).isRevealed(Unlocks.zoneKey(2)))
+        assertTrue(Unlocks.update(on, Economy.of(on)).isRevealed(Unlocks.zoneKey(2)))
+        // Sobrevive al reinicio, como los demás ajustes; al apagarlo, vuelve el dinero de la partida nueva.
+        val reset = GameEngine.reset(on, 0L)
+        assertTrue(reset.infiniteMoney)
+        assertEquals(Balance.INFINITE_MONEY, reset.money, 0.0)
+        assertEquals(0.0, GameEngine.setInfiniteMoney(reset, false).money, 0.0)
+        // Lo ganado no cambia: los Cristales de la temporada siguen siendo los de verdad.
+        assertEquals(s.totalEarned, on.totalEarned, 0.0)
+    }
 }

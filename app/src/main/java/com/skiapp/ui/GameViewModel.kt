@@ -210,6 +210,8 @@ class GameViewModel(
 
     override fun markNotifyAsked() = setting { it.copy(notifyAsked = true) }
 
+    override fun setInfiniteMoney(enabled: Boolean) = setting { GameEngine.setInfiniteMoney(it, enabled) }
+
     /** Cambia un ajuste y lo guarda al momento. */
     private inline fun setting(change: (GameState) -> GameState) {
         val s = change(_state.value)
@@ -234,8 +236,9 @@ class GameViewModel(
         return true
     }
 
+    /** Publica [s]; con el dinero infinito encendido, con la cartera llena (lo que acaba de gastar vuelve). */
     private fun publish(s: GameState, eco: Economy = Economy.of(s)) {
-        _state.value = s
+        _state.value = GameEngine.refill(s)
         _economy.value = eco
     }
 

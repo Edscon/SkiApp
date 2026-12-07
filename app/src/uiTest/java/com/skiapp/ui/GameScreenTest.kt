@@ -131,6 +131,9 @@ class GameScreenTest {
             state = state.copy(progress = state.progress.copy(achievementsSeen = state.progress.achievements.size))
         }
         override fun dismissNotice() = Unit
+        override fun setInfiniteMoney(enabled: Boolean) {
+            state = GameEngine.setInfiniteMoney(state, enabled)
+        }
         override fun setVibration(enabled: Boolean) {
             state = state.copy(vibration = enabled)
         }
@@ -461,6 +464,22 @@ class GameScreenTest {
         assertTrue(game.state.generators.isEmpty())
         assertFalse("los ajustes se conservan", game.state.vibration)
         compose.onNodeWithText(context.getString(R.string.settings_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `en la version de pruebas, Ajustes da dinero infinito`() {
+        val game = FakeGame(revealed(GameEngine.newGame().copy(money = 42.0)))
+        show(game)
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        val toggle = compose.onNodeWithText(context.getString(R.string.settings_infinite_money))
+        toggle.assertIsOff()
+        toggle.performClick()
+        toggle.assertIsOn()
+        assertEquals(Balance.INFINITE_MONEY, game.state.money, 0.0)
+        // Al apagarlo vuelve el dinero de antes.
+        toggle.performClick()
+        toggle.assertIsOff()
+        assertEquals(42.0, game.state.money, 0.0)
     }
 
     @Test

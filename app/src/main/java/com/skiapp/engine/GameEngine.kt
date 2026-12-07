@@ -68,9 +68,32 @@ object GameEngine {
     /** Borra la partida entera (Cristales y ventajas incluidos) conservando los ajustes. */
     fun reset(s: GameState, nowMs: Long): GameState = newGame(nowMs).withSettingsOf(s)
 
-    /** Los ajustes (vibración y avisos) sobreviven a todo: al cierre de temporada y al reinicio. */
-    private fun GameState.withSettingsOf(old: GameState): GameState =
-        copy(vibration = old.vibration, notifyFull = old.notifyFull, notifyAsked = old.notifyAsked)
+    /**
+     * Los ajustes (vibración, avisos y dinero infinito) sobreviven a todo: al cierre de temporada y
+     * al reinicio. Con el dinero infinito encendido, al apagarlo vuelve el dinero de la partida nueva.
+     */
+    private fun GameState.withSettingsOf(old: GameState): GameState = refill(
+        copy(
+            vibration = old.vibration, notifyFull = old.notifyFull, notifyAsked = old.notifyAsked,
+            infiniteMoney = old.infiniteMoney, moneyBeforeInfinite = if (old.infiniteMoney) money else 0.0,
+        ),
+    )
+
+    // ------------------------------------------------------------------ Dinero infinito
+
+    /**
+     * Enciende o apaga el dinero infinito (Ajustes, para probar el juego). Al encenderlo se apunta el
+     * dinero de ahora, y al apagarlo vuelve ese dinero; lo comprado mientras tanto se queda.
+     */
+    fun setInfiniteMoney(s: GameState, on: Boolean): GameState = when {
+        on == s.infiniteMoney -> s
+        on -> refill(s.copy(infiniteMoney = true, moneyBeforeInfinite = s.money))
+        else -> s.copy(infiniteMoney = false, money = s.moneyBeforeInfinite, moneyBeforeInfinite = 0.0)
+    }
+
+    /** Con el dinero infinito encendido, vuelve a llenar la cartera hasta [Balance.INFINITE_MONEY]. */
+    fun refill(s: GameState): GameState =
+        if (s.infiniteMoney && s.money < Balance.INFINITE_MONEY) s.copy(money = Balance.INFINITE_MONEY) else s
 
     // ------------------------------------------------------------------ Tiempo
 
@@ -276,7 +299,8 @@ object GameEngine {
         u.id !in s.upgrades && u.reqs.all { isMet(s, it) }
 
     fun isMet(s: GameState, r: Req): Boolean = when (r) {
-        is Req.Earned -> s.totalEarned >= r.amount
+        // Con el dinero infinito, lo que pide dinero ganado ya se cumple.
+        is Req.Earned -> s.infiniteMoney || s.totalEarned >= r.amount
         is Req.Generator -> s.generatorCount(r.id) >= r.count
         is Req.Service -> s.serviceCount(r.id) >= r.count
         is Req.Zone -> s.zone >= r.zone
