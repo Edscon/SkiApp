@@ -4,6 +4,7 @@ import com.skiapp.engine.BuyMode
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Progress
+import com.skiapp.engine.Purchases
 import com.skiapp.engine.Weather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -111,6 +112,22 @@ class SaveCodecTest {
         assertEquals(Weather(), SaveCodec.decode("""{"weather":{"cloudLeft":-5}}""")!!.weather)
         val fine = Weather(nextCloudIn = 0.0, cloudLeft = 12.0, snowLeft = 30.0)
         assertEquals(fine, SaveCodec.decode(SaveCodec.encode(GameEngine.newGame().copy(weather = fine)))!!.weather)
+    }
+
+    @Test
+    fun `guarda y carga lo comprado sin recortar los Cristales comprados`() {
+        val s = GameEngine.newGame().copy(
+            progress = Progress(crystals = 230, crystalsEarned = 30),
+            purchases = Purchases(doubleIncome = true, crystalsBought = 200, tokens = setOf("a", "b"), offerDay = 20_000),
+        )
+        assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
+        // Más de lo ganado y lo comprado juntos sí es imposible: se recorta a la suma.
+        val odd = SaveCodec.decode("""{"progress":{"crystals":500,"crystalsEarned":30},"purchases":{"crystalsBought":200}}""")!!
+        assertEquals(230L, odd.progress.crystals)
+        val negative = SaveCodec.decode("""{"purchases":{"crystalsBought":-5}}""")!!
+        assertEquals(0L, negative.purchases.crystalsBought)
+        // Una partida de antes de la tienda no ha comprado nada.
+        assertEquals(Purchases(), SaveCodec.decode("""{"money":5.0}""")!!.purchases)
     }
 
     @Test

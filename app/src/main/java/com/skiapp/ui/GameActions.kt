@@ -1,6 +1,8 @@
 package com.skiapp.ui
 
+import android.app.Activity
 import com.skiapp.engine.BuyMode
+import com.skiapp.engine.Grant
 
 /**
  * Lo que la interfaz puede pedirle al juego. Cada compra devuelve si se ha hecho.
@@ -54,6 +56,28 @@ interface GameActions {
     fun dismissIntro()
     /** Cierra el mensaje de la Cumbre: no vuelve a salir en esta partida. */
     fun dismissSummitTip()
+
+    // Tienda con dinero real («Comprar», en Progreso). Lo que pasa llega por GameViewModel.shopStatus.
+    /** Abre la ventana de pago de Google Play para [productId]. */
+    fun buyProduct(activity: Activity, productId: String) = Unit
+    /** «Restaurar compras»: vuelve a preguntar a Play por lo comprado. */
+    fun restorePurchases() = Unit
+    /** Se ha cerrado Progreso: la línea de la última compra ya no hace falta. */
+    fun clearShopStatus() = Unit
+}
+
+/** Cómo ha ido lo último que se ha hecho en «Comprar»: se dice en una línea de la sección. */
+sealed interface ShopStatus {
+    /** Pagado y dado. */
+    data class Granted(val grant: Grant) : ShopStatus
+    /** El pago está pendiente: llegará cuando se complete. */
+    data object Pending : ShopStatus
+    /** No se ha podido comprar. */
+    data object Failed : ShopStatus
+    /** «Restaurar compras»: lo que ha vuelto (puede no ser nada) y si queda algún pago pendiente. */
+    data class Restored(val grant: Grant, val pending: Boolean) : ShopStatus
+    /** «Restaurar compras» sin poder hablar con Play. */
+    data object Offline : ShopStatus
 }
 
 /** Aviso breve que aparece unos segundos sobre la montaña. */
@@ -68,6 +92,10 @@ sealed interface Notice {
     data class AchievementsEarned(val ids: List<String>) : Notice
     /** Empieza una nevada. */
     data object SnowStarted : Notice
+    /** La oferta del día: «Ver» abre «Comprar» en Progreso. Sale como mucho una vez al día. */
+    data object Offer : Notice
+    /** Ha llegado una compra fuera de «Comprar»: un pago pendiente que se ha completado, o al volver a la app. */
+    data class Purchased(val grant: Grant) : Notice
     /** La partida guardada no se ha podido leer: hay una copia aparte y se empieza una nueva. */
     data object SaveUnreadable : Notice
 }

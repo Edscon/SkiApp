@@ -1,14 +1,21 @@
 package com.skiapp.ui
 
+import com.skiapp.billing.FakeStore
+import com.skiapp.billing.NoStore
+import com.skiapp.billing.Store
 import com.skiapp.data.Balance
 import com.skiapp.data.LoadResult
+import com.skiapp.data.Products
 import com.skiapp.data.SaveStore
 import com.skiapp.data.Stations
 import com.skiapp.engine.BuyMode
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
+import com.skiapp.engine.Grant
 import com.skiapp.engine.Progress
+import com.skiapp.engine.PurchaseState
+import com.skiapp.engine.StorePurchase
 import com.skiapp.engine.Unlocks
 import com.skiapp.engine.Weather
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +35,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.ZoneOffset
 
 /**
  * Ciclo de vida de la partida en el ViewModel, con relojes y guardado de prueba: cargar, jugar,
@@ -43,6 +51,8 @@ class GameViewModelTest {
 
     private class MemoryStore(var saved: GameState? = null, val unreadable: Boolean = false) : SaveStore {
         var writes = 0
+        /** Con true, guardar ya falla (disco lleno): las compras no se consumen. */
+        var failNow = false
         override suspend fun load(): LoadResult = when {
             unreadable -> LoadResult.Unreadable
             else -> saved?.let { LoadResult.Saved(it) } ?: LoadResult.Empty
@@ -50,6 +60,11 @@ class GameViewModelTest {
         override fun persist(state: GameState) {
             saved = state
             writes++
+        }
+        override suspend fun persistNow(state: GameState): Boolean {
+            if (failNow) return false
+            persist(state)
+            return true
         }
     }
 
@@ -62,8 +77,10 @@ class GameViewModelTest {
     /** Los VM que crea el test: [vmTest] los para todos al acabar. */
     private val vms = ArrayList<GameViewModel>()
 
-    private fun TestScope.newVm(store: SaveStore) =
-        GameViewModel(store, wallClock = { now }, monoClock = { testScheduler.currentTime * 1_000_000L }).also { vms += it }
+    private fun TestScope.newVm(store: SaveStore, shop: Store = NoStore) =
+        GameViewModel(
+            store, shop, wallClock = { now }, monoClock = { testScheduler.currentTime * 1_000_000L }, zone = { ZoneOffset.UTC },
+        ).also { vms += it }
 
     /**
      * Como [runTest], pero al acabar para el bucle de ticks de todos los VM del test, también si falla
@@ -390,5 +407,165 @@ class GameViewModelTest {
         assertTrue(gained > GameEngine.seasonCrystals(summit))
         assertTrue(vm.closeSeason(adBonus = true))
         assertEquals(gained, vm.state.value.progress.crystals)
+    }
+
+    // ------------------------------------------------------------------ Tienda con dinero real
+
+    private fun paid(token: String, product: String) = StorePurchase(token, listOf(product), PurchaseState.PURCHASED)
+
+    @Test
+    fun `al abrir la app vuelve el x2 comprado en otro movil, se guarda y se confirma`() = vmTest {
+        val store = MemoryStore(GameEngine.newGame(now))
+        val shop = FakeStore().apply { hold(paid("x2", Products.DOUBLE)) }
+        val vm = newVm(store, shop)
+        vm.onStart()
+        runCurrent()
+        assertTrue(vm.state.value.purchases.doubleIncome)
+        assertEquals(Products.DOUBLE_MULT, vm.economy.value.incomeMult, 1e-12)
+        // Primero guardada con el ×2; después, confirmado en Play.
+        assertTrue(store.saved!!.purchases.doubleIncome)
+        assertEquals(listOf("x2"), shop.acknowledged)
+        assertEquals(listOf<Notice>(Notice.Purchased(Grant(doubleIncome = true))), vm.notices.value)
+        // Al volver otra vez ya está dado: ni se da ni se avisa de nuevo.
+        vm.dismissNotice()
+        vm.onStop()
+        vm.onStart()
+        runCurrent()
+        assertTrue(vm.notices.value.isEmpty())
+        assertEquals(listOf("x2"), shop.acknowledged)
+    }
+
+    @Test
+    fun `un pago pendiente no da nada hasta que se paga y entonces llega con un aviso`() = vmTest {
+        val store = MemoryStore(GameEngine.newGame(now))
+        val shop = FakeStore().apply { hold(StorePurchase("p", listOf(Products.SACK), PurchaseState.PENDING)) }
+        val vm = newVm(store, shop)
+        vm.onStart()
+        runCurrent()
+        assertEquals(0L, vm.state.value.progress.crystals)
+        assertTrue(shop.consumed.isEmpty())
+        // Se paga con la app abierta: Play avisa y llega.
+        shop.payPending()
+        runCurrent()
+        assertEquals(80L, vm.state.value.progress.crystals)
+        assertEquals(80L, store.saved!!.progress.crystals)
+        assertEquals(listOf("p"), shop.consumed)
+        assertEquals(listOf<Notice>(Notice.Purchased(Grant(crystals = 80))), vm.notices.value)
+    }
+
+    @Test
+    fun `si no se puede guardar, el pack no se consume y no se da dos veces`() = vmTest {
+        val store = MemoryStore(GameEngine.newGame(now)).apply { failNow = true }
+        val shop = FakeStore().apply { hold(paid("t", Products.CHEST)) }
+        val vm = newVm(store, shop)
+        vm.onStart()
+        runCurrent()
+        assertEquals(200L, vm.state.value.progress.crystals)
+        assertTrue("sin guardar no se consume", shop.consumed.isEmpty())
+        // Más tarde ya se puede: Play la manda otra vez, no se da otra vez y ahora sí se consume.
+        store.failNow = false
+        vm.onStop()
+        vm.onStart()
+        runCurrent()
+        assertEquals(200L, vm.state.value.progress.crystals)
+        assertEquals(listOf("t"), shop.consumed)
+    }
+
+    @Test
+    fun `restaurar compras dice lo que ha vuelto, que esta todo al dia o que no hay conexion`() = vmTest {
+        val shop = FakeStore().apply { hold(paid("x2", Products.DOUBLE)) }
+        // La app ya está abierta cuando llega (p. ej. comprado en otro móvil): «Restaurar compras».
+        val vm = newVm(MemoryStore(GameEngine.newGame(now)), shop)
+        runCurrent()
+        vm.restorePurchases()
+        runCurrent()
+        assertEquals(ShopStatus.Restored(Grant(doubleIncome = true), pending = false), vm.shopStatus.value)
+        vm.restorePurchases()
+        runCurrent()
+        assertEquals(ShopStatus.Restored(Grant(), pending = false), vm.shopStatus.value)
+        vm.clearShopStatus()
+        assertNull(vm.shopStatus.value)
+
+        val offline = newVm(MemoryStore(GameEngine.newGame(now)), FakeStore(online = false))
+        runCurrent()
+        offline.restorePurchases()
+        runCurrent()
+        assertEquals(ShopStatus.Offline, offline.shopStatus.value)
+    }
+
+    @Test
+    fun `al reiniciar se quedan el x2 y los Cristales comprados`() = vmTest {
+        val shop = FakeStore().apply {
+            hold(paid("x2", Products.DOUBLE))
+            hold(paid("t", Products.SACK))
+        }
+        val vm = newVm(MemoryStore(GameEngine.newGame(now)), shop)
+        vm.onStart()
+        runCurrent()
+        assertTrue(vm.buyPerk("capital"))
+        vm.resetGame()
+        val s = vm.state.value
+        assertTrue(s.purchases.doubleIncome)
+        assertEquals(80L, s.progress.crystals)
+        assertTrue(s.progress.perks.isEmpty())
+    }
+
+    /** Media hora de juego y la Cumbre abierta: ya puede salir la oferta. */
+    private fun offerReady() = GameEngine.newGame(now).copy(
+        playSeconds = Products.OFFER_MIN_PLAY_SECONDS, generators = mapOf("taquillero" to 5),
+        progress = Progress(achievements = setOf("cumbre")), introSeen = true, summitTipSeen = true,
+    )
+
+    @Test
+    fun `la oferta sale al volver a la app, una vez al dia`() = vmTest {
+        val store = MemoryStore(offerReady())
+        val vm = newVm(store, FakeStore())
+        vm.onStart()
+        runCurrent()
+        assertEquals(listOf<Notice>(Notice.Offer), vm.notices.value)
+        assertEquals(vm.today(), store.saved!!.purchases.offerDay)
+        vm.dismissNotice()
+        // Otra vuelta el mismo día: nada, ni al volver ni al cerrar «Mientras no estabas…».
+        vm.onStop()
+        now += 3_600_000L
+        vm.onStart()
+        runCurrent()
+        vm.dismissOffline()
+        assertTrue(vm.notices.value.none { it == Notice.Offer })
+        // Al día siguiente, tras cerrar «Mientras no estabas…», otra vez.
+        vm.onStop()
+        now += 86_400_000L
+        vm.onStart()
+        runCurrent()
+        assertNotNull(vm.offline.value)
+        assertTrue("no encima de «Mientras no estabas…»", vm.notices.value.none { it == Notice.Offer })
+        vm.dismissOffline()
+        assertEquals(listOf<Notice>(Notice.Offer), vm.notices.value)
+    }
+
+    @Test
+    fun `la oferta no sale sin precio de Play ni justo despues de comprar`() = vmTest {
+        val noPrices = newVm(MemoryStore(offerReady()), FakeStore(online = false))
+        noPrices.onStart()
+        runCurrent()
+        assertTrue(noPrices.notices.value.isEmpty())
+
+        // Al empezar una temporada es un momento tranquilo, pero no a los 10 s de una compra.
+        val summit = offerReady().copy(zone = 3, totalEarned = 4e13, money = 1e9)
+        val vm = newVm(MemoryStore(summit), FakeStore())
+        runCurrent()
+        vm.restorePurchases() // carga los precios sin pasar por un momento tranquilo
+        runCurrent()
+        assertTrue(vm.buyGenerator("taquillero", BuyMode.ONE))
+        assertTrue(vm.closeSeason())
+        assertTrue(vm.notices.value.none { it == Notice.Offer })
+        // Pasados 10 s sin comprar, la temporada siguiente sí.
+        val next = vm.state.value.copy(zone = 3, totalEarned = 4e13)
+        val later = newVm(MemoryStore(next), FakeStore())
+        runCurrent()
+        later.restorePurchases()
+        runCurrent()
+        assertTrue(later.closeSeason())
+        assertEquals(Notice.Offer, later.notices.value.last())
     }
 }

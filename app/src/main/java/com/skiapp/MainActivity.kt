@@ -23,8 +23,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        val ads = (application as SkiApp).ads
-        setContent { SkiTheme { GameRoute(vm, ads) } }
+        val app = application as SkiApp
+        setContent { SkiTheme { GameRoute(vm, app.ads, app.store) } }
     }
 
     override fun onStart() {

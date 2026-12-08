@@ -2,6 +2,7 @@ package com.skiapp.engine
 
 import com.skiapp.data.Balance
 import com.skiapp.data.Effect
+import com.skiapp.data.Products
 import com.skiapp.data.Stations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -170,6 +171,40 @@ class PacingFullGameTest {
         ))
         assertTrue("con Turbo no llega a todo", turbo.finished)
         assertTrue("con Turbo: ${turbo.time / 3600} h frente a ${plain.time / 3600} h", turbo.time <= 0.8 * plain.time)
+    }
+
+    /**
+     * El jugador que paga, frente al que no (docs/tienda.md): el mismo bot, que al cerrar la primera
+     * temporada compra en la tienda con dinero real.
+     * - Con el ×2 llega a todo antes, pero no antes que quien ve todos los anuncios de Turbo: entre
+     *   un 30 % y un 50 % antes que sin pagar.
+     * - Con un Saco de Cristales solo adelanta las ventajas: la partida acaba como mucho un 20 % antes.
+     * - Con el ×2 y el Turbo siempre activo (se suman: ×4) llega antes que nadie, pero sin saltarse
+     *   nada: llega a todo, también a las diez temporadas del logro.
+     * El que no paga es el de los otros tests, con el balance de siempre.
+     */
+    @Test
+    fun `el que paga va mas rapido sin saltarse el juego`() {
+        val plain = fullGame
+        val x2 = playFullGame(PacingBot(buys = listOf(Products.DOUBLE)))
+        val sack = playFullGame(PacingBot(buys = listOf(Products.SACK)))
+        val turbo = playFullGame(PacingBot(turbo = true))
+        val x2Turbo = playFullGame(PacingBot(turbo = true, buys = listOf(Products.DOUBLE)))
+        for ((name, bot) in listOf("sin pagar" to plain, "×2" to x2, "Saco" to sack, "Turbo" to turbo, "×2 y Turbo" to x2Turbo)) {
+            val great = bot.stationOpenedAt[Stations.great.id]
+            val greatFirst = bot.seasons.first { it.station == Stations.great.id }.lastZone
+            println(
+                "%-11s primer cierre %s, Gran Estación %s, sus Picos %s, todo completo %s (%d temporadas)".format(
+                    name, Fmt.duration(bot.seasons.first().length), Fmt.duration(great ?: Double.NaN),
+                    Fmt.duration(greatFirst ?: Double.NaN), Fmt.duration(bot.time), bot.seasons.size,
+                ),
+            )
+        }
+        for (bot in listOf(x2, sack, turbo, x2Turbo)) assertTrue("no llega a todo", bot.finished)
+        assertTrue("×2: ${x2.time / 3600} h frente a ${plain.time / 3600} h", x2.time in plain.time * 0.5..plain.time * 0.7)
+        assertTrue("×2: ${x2.time / 3600} h, más rápido que con Turbo (${turbo.time / 3600} h)", x2.time >= turbo.time)
+        assertTrue("Saco: ${sack.time / 3600} h frente a ${plain.time / 3600} h", sack.time in plain.time * 0.8..plain.time)
+        assertTrue("×2 y Turbo: ${x2Turbo.time / 3600} h", x2Turbo.time < turbo.time)
     }
 
     /**

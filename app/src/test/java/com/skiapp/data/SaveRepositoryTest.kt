@@ -2,6 +2,7 @@ package com.skiapp.data
 
 import androidx.datastore.preferences.core.edit
 import com.skiapp.engine.GameEngine
+import com.skiapp.engine.Purchases
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -59,6 +60,24 @@ class SaveRepositoryTest {
         for (i in 1..20) repo.persist(s.copy(money = i.toDouble()))
         withTimeout(5_000) {
             while ((repo.load() as? LoadResult.Saved)?.state?.money != 20.0) delay(10)
+        }
+    }
+
+    @Test
+    fun `guardar ya espera a que este escrito y nada mas viejo lo pisa despues`() = withRepo { repo ->
+        val s = GameEngine.newGame(1L)
+        // Muchos guardados en segundo plano y, en medio, uno que hay que esperar (el de una compra).
+        for (i in 1..50) repo.persist(s.copy(money = i.toDouble()))
+        val bought = s.copy(money = 1_000.0, purchases = Purchases(crystalsBought = 80, tokens = setOf("t")))
+        assertTrue(repo.persistNow(bought))
+        assertEquals(LoadResult.Saved(bought), repo.load())
+        // Los de antes que aún estuvieran en cola ya no se escriben encima.
+        delay(200)
+        assertEquals(LoadResult.Saved(bought), repo.load())
+        // Y lo que se guarde después sí.
+        repo.persist(bought.copy(money = 2_000.0))
+        withTimeout(5_000) {
+            while ((repo.load() as? LoadResult.Saved)?.state?.money != 2_000.0) delay(10)
         }
     }
 

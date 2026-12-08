@@ -38,7 +38,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +48,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -68,6 +72,7 @@ import com.skiapp.engine.Progress
 import com.skiapp.render.Palette
 import com.skiapp.ui.theme.Tabular
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /** ¿Hay algo nuevo en la hoja Progreso? (cerrar la temporada, una ventaja que se puede comprar o logros sin ver). */
 fun progressHasNews(s: GameState): Boolean {
@@ -78,7 +83,8 @@ fun progressHasNews(s: GameState): Boolean {
 
 /**
  * Hoja «Progreso»: los Cristales y su bonus, cerrar la temporada, estrenar la Gran Estación, los
- * logros, la tienda de ventajas y los récords. Todo lo que se conserva entre temporadas vive aquí.
+ * logros, la tienda de ventajas, «Comprar» (la tienda con dinero real) y los récords. Todo lo que se
+ * conserva entre temporadas vive aquí. Con [focusShop] (el «Ver» de la oferta) se abre en «Comprar».
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +96,9 @@ fun ProgressSheet(
     onDismiss: () -> Unit,
     adReady: Boolean = false,
     watch: (onReward: () -> Unit) -> Unit = {},
+    shop: ShopUi = ShopUi(),
+    focusShop: Boolean = false,
+    onBuyProduct: (String) -> Unit = {},
 ) {
     // Mientras la hoja está abierta, los logros (también los que lleguen) ya están vistos.
     LaunchedEffect(state.progress.achievements.size) { actions.markAchievementsSeen() }
@@ -97,11 +106,21 @@ fun ProgressSheet(
     var confirmMove by rememberSaveable { mutableStateOf(false) }
     val next = Stations.next(state.progress.station)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scroll = rememberScrollState()
+    // Dónde empieza «Comprar» en la lista; con [focusShop], se baja hasta ahí una vez.
+    var shopTop by remember { mutableIntStateOf(-1) }
+    var focused by rememberSaveable { mutableStateOf(!focusShop) }
+    LaunchedEffect(shopTop) {
+        if (!focused && shopTop >= 0) {
+            scroll.scrollTo(shopTop)
+            focused = true
+        }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color.White) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .navigationBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
         ) {
@@ -117,6 +136,10 @@ fun ProgressSheet(
             SectionTitle(stringResource(R.string.shop_title))
             Text(stringResource(R.string.shop_desc), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
             for (def in Balance.perks) PerkRow(def, state, onBuy = { if (actions.buyPerk(def.id)) onBought() })
+            Column(Modifier.onPlaced { shopTop = it.positionInParent().y.roundToInt() }) {
+                SectionTitle(stringResource(R.string.buy_title))
+                BuySection(state, shop, onBuy = onBuyProduct, onRestore = actions::restorePurchases)
+            }
             SectionTitle(stringResource(R.string.records_title))
             Records(state.progress)
         }

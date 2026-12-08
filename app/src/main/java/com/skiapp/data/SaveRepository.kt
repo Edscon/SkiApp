@@ -19,8 +19,11 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 
 /** Lo que hay guardado al abrir la app. */
 sealed interface LoadResult {
@@ -44,6 +47,15 @@ interface SaveStore {
 
     /** Guarda sin esperar. La escritura no depende de la pantalla: termina aunque esta se cierre. */
     fun persist(state: GameState)
+
+    /**
+     * Guarda y espera a que esté escrito. Devuelve false si no se ha podido (disco lleno…). Las
+     * compras lo usan: un pack solo se consume en Play con la partida que lo tiene ya guardada.
+     */
+    suspend fun persistNow(state: GameState): Boolean {
+        persist(state)
+        return true
+    }
 }
 
 /**
@@ -73,18 +85,31 @@ class SaveRepository(
         produceFile = { file },
     )
 
-    private val pending = MutableStateFlow<GameState?>(null)
+    /** Una partida por guardar con su número de orden: nunca se escribe una más vieja encima de otra más nueva. */
+    private class Pending(val seq: Long, val state: GameState)
+
+    private val pending = MutableStateFlow<Pending?>(null)
+    private val seq = AtomicLong()
+    private val writing = Mutex()
+    private var written = 0L
 
     init {
         scope.launch {
             pending.filterNotNull().collect {
                 try {
-                    save(it)
+                    write(it)
                 } catch (e: IOException) {
                     // Disco lleno o similar: se reintenta con el siguiente guardado.
                 }
             }
         }
+    }
+
+    /** Escribe [p] salvo que ya haya escrita una más nueva. */
+    private suspend fun write(p: Pending) = writing.withLock {
+        if (p.seq <= written) return@withLock
+        save(p.state)
+        written = p.seq
     }
 
     override suspend fun load(): LoadResult {
@@ -114,7 +139,19 @@ class SaveRepository(
     }
 
     override fun persist(state: GameState) {
-        pending.value = state
+        pending.value = Pending(seq.incrementAndGet(), state)
+    }
+
+    override suspend fun persistNow(state: GameState): Boolean {
+        val p = Pending(seq.incrementAndGet(), state)
+        pending.value = p
+        return try {
+            write(p)
+            true
+        } catch (e: IOException) {
+            log("No se ha podido guardar la partida", e)
+            false
+        }
     }
 
     /** Escritura inmediata (la usan los tests). */

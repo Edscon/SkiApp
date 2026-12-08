@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,8 +31,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AssistChip
@@ -41,6 +44,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +75,11 @@ import com.skiapp.BuildConfig
 import com.skiapp.R
 import com.skiapp.ads.AdService
 import com.skiapp.ads.NoAds
+import com.skiapp.billing.FakeStore
+import com.skiapp.billing.NoStore
+import com.skiapp.billing.Store
 import com.skiapp.data.Balance
+import com.skiapp.data.Products
 import com.skiapp.data.StationDef
 import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.BuyMode
@@ -91,7 +99,7 @@ import kotlinx.coroutines.delay
 
 /** Pantalla conectada al ViewModel. Hasta que se lee la partida guardada solo se ve el cielo. */
 @Composable
-fun GameRoute(vm: GameViewModel, ads: AdService = NoAds) {
+fun GameRoute(vm: GameViewModel, ads: AdService = NoAds, store: Store = NoStore) {
     val ready by vm.ready.collectAsStateWithLifecycle()
     if (!ready) {
         Box(Modifier.fillMaxSize().background(Palette.Sky))
@@ -102,11 +110,16 @@ fun GameRoute(vm: GameViewModel, ads: AdService = NoAds) {
     val offline by vm.offline.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
     val generation by vm.generation.collectAsStateWithLifecycle()
+    val products by store.products.collectAsStateWithLifecycle()
+    val shopStatus by vm.shopStatus.collectAsStateWithLifecycle()
+    val shop = ShopUi(products, shopStatus, vm.today())
     // Al reiniciar o cerrar la temporada, la pantalla se crea de nuevo: simulación, cámara y
     // pestañas desde cero.
     key(generation) {
-        GameScreen(state, eco, vm, offline = offline, notice = notices.firstOrNull(), ads = ads)
+        GameScreen(state, eco, vm, offline = offline, notice = notices.firstOrNull(), ads = ads, shop = shop)
     }
+    // La tienda de pruebas (solo en la versión de pruebas) pregunta qué pasa con cada compra.
+    if (store is FakeStore) FakeStoreDialog(store)
 }
 
 /**
@@ -117,6 +130,9 @@ fun GameRoute(vm: GameViewModel, ads: AdService = NoAds) {
  * Los anuncios, siempre recompensados y opcionales, salen en tres sitios: el Turbo del HUD,
  * «Doblar» en «Mientras no estabas…» y +25 % de Cristales al cerrar la temporada. Sus botones solo
  * se ven con un anuncio cargado en [ads].
+ *
+ * La tienda con dinero real está en Progreso («Comprar»), con los precios de [shop]. La oferta del
+ * día sale como un aviso más, con «Ver» y ✕, y nunca encima de una hoja o un diálogo.
  */
 @Composable
 fun GameScreen(
@@ -129,6 +145,7 @@ fun GameScreen(
     offline: OfflineReport? = null,
     notice: Notice? = null,
     ads: AdService = NoAds,
+    shop: ShopUi = ShopUi(),
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -136,6 +153,8 @@ fun GameScreen(
     var selection by remember { mutableStateOf(initialSelection) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var showProgress by rememberSaveable { mutableStateOf(false) }
+    // Progreso abierto desde el «Ver» de la oferta: empieza en «Comprar».
+    var focusShop by rememberSaveable { mutableStateOf(false) }
     var showTurbo by rememberSaveable { mutableStateOf(false) }
     // El pop-up del HUD abierto (dinero, esquiadores o estrella), si hay uno.
     var info by rememberSaveable { mutableStateOf<HudInfo?>(null) }
@@ -190,7 +209,13 @@ fun GameScreen(
                     if (adsOn && (adReady || state.progress.turbo)) {
                         TurboButton(state.progress.turboSeconds, onClick = { showTurbo = true })
                     }
-                    ProgressButton(news = progressHasNews(state), onClick = { showProgress = true })
+                    ProgressButton(
+                        news = progressHasNews(state),
+                        onClick = {
+                            focusShop = false
+                            showProgress = true
+                        },
+                    )
                     IconButton(onClick = { showSettings = true }) {
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings), tint = Palette.Muted)
                     }
@@ -236,6 +261,12 @@ fun GameScreen(
                     notice = notice,
                     station = state.station,
                     onDone = actions::dismissNotice,
+                    offerPrice = shop.products[Products.OFFER]?.price,
+                    onView = {
+                        actions.dismissNotice()
+                        focusShop = true
+                        showProgress = true
+                    },
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp, start = 16.dp, end = 16.dp),
                 )
             }
@@ -260,6 +291,15 @@ fun GameScreen(
         }
     }
 
+    // La oferta nunca sale encima de una hoja o un diálogo: si llega su turno con uno abierto, se
+    // salta (sigue en «Comprar» hasta medianoche).
+    val summitTip = GameEngine.showsSummitTip(state) && notice == null && offline == null
+    val overlay = showSettings || showProgress || showTurbo || info != null || offline != null || summitTip ||
+        (selection.let { it != null && it != Selection.TicketOffice })
+    if (notice == Notice.Offer && overlay) {
+        LaunchedEffect(notice) { actions.dismissNotice() }
+    }
+
     val shown = selection
     if (shown != null && shown != Selection.TicketOffice) {
         DetailSheet(shown, state, eco, sim, actions, onBought, onDismiss = { selection = null })
@@ -282,7 +322,7 @@ fun GameScreen(
     }
     info?.let { HudInfoDialog(it, state, eco, onDismiss = { info = null }) }
     // El mensaje de la Cumbre, cuando ya ha pasado el aviso de la zona abierta.
-    if (GameEngine.showsSummitTip(state) && notice == null && offline == null) {
+    if (summitTip) {
         SummitTipDialog(crystals = GameEngine.seasonCrystals(state), onDismiss = actions::dismissSummitTip)
     }
     if (showSettings) {
@@ -308,7 +348,18 @@ fun GameScreen(
         )
     }
     if (showProgress) {
-        ProgressSheet(state, eco, actions, onBought, onDismiss = { showProgress = false }, adReady = canWatch, watch = watch)
+        ProgressSheet(
+            state, eco, actions, onBought,
+            onDismiss = {
+                showProgress = false
+                actions.clearShopStatus()
+            },
+            adReady = canWatch,
+            watch = watch,
+            shop = shop,
+            focusShop = focusShop,
+            onBuyProduct = { id -> if (activity != null) actions.buyProduct(activity, id) },
+        )
     }
     if (offline != null) {
         OfflineDialog(
@@ -353,15 +404,29 @@ private fun ProgressButton(news: Boolean, onClick: () -> Unit) {
 
 /**
  * Aviso breve sobre la montaña (récord de zona, temporada nueva…). Se va solo a los pocos
- * segundos; mientras se desvanece conserva el texto.
+ * segundos; mientras se desvanece conserva el texto. La oferta del día lleva además «Ver» ([onView])
+ * y ✕, y se queda 10 s.
  */
 @Composable
-private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Unit, modifier: Modifier = Modifier) {
+private fun NoticeBanner(
+    notice: Notice?,
+    station: StationDef,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    offerPrice: String? = null,
+    onView: () -> Unit = {},
+) {
     val last = remember { arrayOf(notice) }
     if (notice != null) last[0] = notice
     LaunchedEffect(notice) {
         if (notice != null) {
-            delay(if (notice is Notice.SaveUnreadable) LONG_NOTICE_MILLIS else NOTICE_MILLIS)
+            delay(
+                when (notice) {
+                    Notice.SaveUnreadable -> LONG_NOTICE_MILLIS
+                    Notice.Offer -> Products.OFFER_BANNER_MILLIS
+                    else -> NOTICE_MILLIS
+                },
+            )
             onDone()
         }
     }
@@ -372,6 +437,10 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
         modifier = modifier,
     ) {
         val n = last[0] ?: return@AnimatedVisibility
+        if (n == Notice.Offer) {
+            OfferBanner(offerPrice, onView = onView, onClose = onDone)
+            return@AnimatedVisibility
+        }
         val (icon, text) = when (n) {
             is Notice.ZoneOpened -> {
                 val zone = stringResource(ContentNames.zone(station, n.zone))
@@ -398,6 +467,8 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
             Notice.SnowStarted -> Icons.Filled.AcUnit to
                 stringResource(R.string.notice_snow, Fmt.compact(Balance.SNOW_MULT), Fmt.duration(Balance.SNOW_SECONDS))
             Notice.SaveUnreadable -> Icons.Filled.Warning to stringResource(R.string.notice_save_unreadable)
+            is Notice.Purchased -> SkiIcons.Crystal to stringResource(R.string.notice_purchased, grantText(n.grant))
+            Notice.Offer -> error("la oferta tiene su propio aviso")
         }
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -417,6 +488,43 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(text, style = MaterialTheme.typography.bodyMedium.merge(Tabular), fontWeight = FontWeight.SemiBold, color = Palette.Ink)
+            }
+        }
+    }
+}
+
+/**
+ * La oferta del día, como los avisos de zona: qué da y por cuánto, «Ver» (abre «Comprar» en
+ * Progreso) y ✕. Los dos botones miden 48 dp y el lector de pantalla dice qué hacen.
+ */
+@Composable
+private fun OfferBanner(price: String?, onView: () -> Unit, onClose: () -> Unit) {
+    val crystals = Fmt.whole(Products.offer.crystals.toDouble())
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White,
+        shadowElevation = 3.dp,
+        border = BorderStroke(1.dp, Palette.Accent.copy(alpha = 0.6f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.LocalOffer, contentDescription = null, tint = Palette.AccentText, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Text(
+                    if (price != null) stringResource(R.string.offer_banner, crystals, price) else stringResource(R.string.buy_pack_title, crystals),
+                    style = MaterialTheme.typography.bodyMedium.merge(Tabular),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Palette.Ink,
+                )
+                Text(stringResource(R.string.offer_banner_sub, offerMore()), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
+            }
+            val viewCd = stringResource(R.string.offer_view_cd)
+            TextButton(onClick = onView, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = viewCd }) {
+                Text(stringResource(R.string.offer_view), fontWeight = FontWeight.Bold, color = Palette.AccentText)
+            }
+            IconButton(onClick = onClose) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.offer_close_cd), tint = Palette.Muted)
             }
         }
     }

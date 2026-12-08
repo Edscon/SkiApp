@@ -43,6 +43,8 @@ data class GameState(
     val revealed: Set<String> = setOf("gen:taquillero"),
     /** Cristales, ventajas, récords y totales: lo que sobrevive al cierre de temporada. */
     val progress: Progress = Progress(),
+    /** Lo comprado con dinero real: sobrevive a todo, también al reinicio. */
+    val purchases: Purchases = Purchases(),
     /** Hora del reloj (ms) en la que se vio la partida por última vez, para el progreso offline. */
     val lastSeenEpochMs: Long = 0L,
     // ------------------------------------------------------------------ Mensajes, uno por partida
@@ -145,6 +147,25 @@ data class Progress(
         fun recordKey(station: Int, zone: Int) = "$station:$zone"
     }
 }
+
+/**
+ * Lo comprado con dinero real ([com.skiapp.data.Products]). Nunca se pierde: ni al cerrar la
+ * temporada, ni al mudarse, ni al reiniciar la partida ([GameEngine.reset] devuelve los Cristales).
+ */
+@Serializable
+data class Purchases(
+    /** Ingresos ×2 para siempre. */
+    val doubleIncome: Boolean = false,
+    /** Cristales comprados en total, también los ya gastados: al reiniciar vuelven todos. */
+    val crystalsBought: Long = 0,
+    /**
+     * Las compras ya dadas, por su token de Google Play. Play vuelve a mandar una compra hasta que se
+     * consume o se confirma: con el token no se da dos veces.
+     */
+    val tokens: Set<String> = emptySet(),
+    /** Día del calendario del móvil (días desde 1970) en que salió la última oferta; -1, nunca. */
+    val offerDay: Long = -1,
+)
 
 /** Cuántas unidades se compran de una vez en las tarjetas que lo admiten. */
 enum class BuyMode(val quantity: Int) {

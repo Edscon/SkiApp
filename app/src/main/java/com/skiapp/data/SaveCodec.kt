@@ -43,9 +43,13 @@ object SaveCodec {
         // Saneado: valores imposibles que podrían venir de una partida corrupta.
         if (!state.money.isFinite()) state = state.copy(money = 0.0)
         if (!state.reputation.isFinite()) state = state.copy(reputation = Balance.REP_START)
+        // Nunca hay más Cristales por gastar que los ganados más los comprados.
+        val bought = maxOf(0L, state.purchases.crystalsBought)
+        if (bought != state.purchases.crystalsBought) state = state.copy(purchases = state.purchases.copy(crystalsBought = bought))
         val p = state.progress
-        if (p.crystals < 0 || p.crystalsEarned < 0 || p.crystals > p.crystalsEarned) {
-            state = state.copy(progress = p.copy(crystalsEarned = maxOf(0L, p.crystalsEarned), crystals = p.crystals.coerceIn(0L, maxOf(0L, p.crystalsEarned))))
+        if (p.crystals < 0 || p.crystalsEarned < 0 || p.crystals > p.crystalsEarned + bought) {
+            val earned = maxOf(0L, p.crystalsEarned)
+            state = state.copy(progress = p.copy(crystalsEarned = earned, crystals = p.crystals.coerceIn(0L, earned + bought)))
         }
         if (p.station !in 1..Stations.all.size) {
             state = state.copy(progress = state.progress.copy(station = p.station.coerceIn(1, Stations.all.size)))

@@ -33,7 +33,9 @@ satisfacción    = 1                si ocupación' ≤ 1
 mult_permanente = 1 + 2 % × Cristales ganados en total + 1 % × logros   (gastarlos no lo baja)
 mult_nevada     = ×3 mientras nieva (1 min tras tocar la nube); ×1 si no
 mult_turbo      = ×2 mientras quede Turbo (1 h por anuncio visto, hasta 4 h); ×1 si no
-mult_ingresos   = mult_permanente × mult_nevada × mult_turbo        (todo pasa por Modifiers.of)
+mult_compra     = ×2 con «Ingresos ×2 para siempre» comprado (tienda con dinero real); ×1 si no
+mult_ingresos   = mult_permanente × mult_nevada × mult_turbo × mult_compra
+                                                                    (todo pasa por Modifiers.of)
 ingresos (€/s)  = atendidos / 60 × (forfait + gasto × satisfacción) × mult_ingresos
 toque (€)       = forfait × mult_toque × mult_ingresos + parte_toque × ingresos/s
                                                                        (parte_toque = 1 % + mejoras)
@@ -374,13 +376,29 @@ media (`Unlocks.ADS`); antes no se pide ni el consentimiento.
 |---|---|
 | Turbo por anuncio (`TURBO_SECONDS`) | 1 h |
 | Tope del Turbo (`TURBO_MAX_SECONDS`) | 4 h: se puede ver otro anuncio cuando quedan 3 h o menos |
-| Ingresos y toques con Turbo (`TURBO_MULT`) | ×2 (×6 si además nieva) |
+| Ingresos y toques con Turbo (`TURBO_MULT`) | ×2 (×6 si además nieva; con el ×2 comprado, ×4 y ×12) |
 | «Doblar» lo ganado fuera | ×2, una vez por aviso |
 | Cristales al cerrar viendo un anuncio (`AD_CRYSTAL_MULT`) | ×1,25 sobre la fórmula, redondeado hacia abajo |
 
 El Turbo se guarda como los segundos que quedan (`Progress.turboSeconds`). Jugando lo gasta el
 tick; con la app cerrada, la ausencia (ver §1). Sigue al cerrar la temporada y al estrenar la Gran
 Estación.
+
+### Tienda con dinero real (`Products.kt`)
+
+Detalles, precios y por qué en [tienda.md](tienda.md). Lo que toca al balance:
+
+| Constante | Valor |
+|---|---|
+| Packs de Cristales | 25, 80 y 200 (0,99 €, 2,99 € y 5,99 €); la oferta, 120 (2,99 €) |
+| Ingresos y toques con el ×2 comprado (`DOUBLE_MULT`) | ×2, para siempre y también con la app cerrada; se suma al Turbo y a la nevada |
+| La oferta sale con (`OFFER_MIN_PLAY_SECONDS`) | 30 min de juego en total, la Cumbre abierta alguna vez y ventajas por comprar; una vez al día |
+| Aviso de la oferta (`OFFER_BANNER_MILLIS`) | 10 s |
+| Calma tras una compra (`QUIET_AFTER_PURCHASE_MILLIS`) | 10 s sin oferta |
+
+Los Cristales comprados van a los que se gastan (`crystals`), nunca a los ganados
+(`crystalsEarned`): no suben `mult_permanente` ni cuentan para los 90 de la Gran Estación. Por eso
+un pack solo adelanta las ventajas.
 
 ### Otras constantes
 
@@ -420,11 +438,13 @@ Lo desvelado se guarda en la partida y ya no desaparece.
 > completo en 18 h 8 min. Con el Turbo siempre activo llega a todo un 47 % antes. Jugando por
 > sesiones lo tiene todo en 11 días con 4 × 10 min al día, y en 27,5 días con 2 × 5 min. Después de la
 > versión 0.2.0 solo ha cambiado el precio de la afluencia, en dos vueltas (§6, «Afluencia más
-> cara»). Todas las cifras de esta sección salen de la última ejecución del test de ritmo.
+> cara»). La tienda con dinero real no cambia nada para quien no paga; con el ×2 comprado en el
+> primer cierre, todo completo en 10 h 50 min («Con la tienda con dinero real», abajo). Todas las
+> cifras de esta sección salen de la última ejecución del test de ritmo.
 
 El test de ritmo simula una partida: `PacingTest`, la primera temporada (siempre, con `./gradlew
 test`), y `PacingFullGameTest`, la partida entera, el Turbo, la demanda y el juego por sesiones
-(solo con `-Ppacing`, porque tarda unos 4 min). Un bot toca la Taquilla 2 veces por segundo y compra siempre
+(solo con `-Ppacing`, porque tarda unos 7 min). Un bot toca la Taquilla 2 veces por segundo y compra siempre
 lo que antes se amortiza: `espera hasta poder pagarlo + coste / ganancia`, con la ganancia medida en
 ingresos por segundo a la reputación de equilibrio. Solo ve lo que la interfaz enseñaría.
 
@@ -549,6 +569,27 @@ sea imprescindible para ningún hito lo demuestra el bot sin anuncios, que los c
 Las dos partidas cierran el mismo número de temporadas (4 en la primera estación y 7 en la Gran
 Estación) y con parecidos Cristales cada una: el Turbo no cambia qué se hace, solo lo comprime.
 
+### Con la tienda con dinero real
+
+El test `el que paga va mas rapido sin saltarse el juego` juega la partida entera con el bot que
+paga: en su primer cierre de temporada compra un producto, que le llega por `Shop.settle` como le
+llegaría de Play. Lo demás es igual. Tiene que llegar a todo, también a las diez temporadas del
+logro. El ×2 tiene que acabar entre un 30 % y un 50 % antes que sin pagar, y nunca antes que con el
+Turbo siempre activo; el Saco, como mucho un 20 % antes; y el ×2 con el Turbo, antes que nadie.
+
+| Bot | Primer cierre | Gran Estación | Sus Picos | Todo completo | Temporadas |
+|---|---:|---:|---:|---:|---:|
+| Sin pagar | 2 h 50 min | 6 h 39 min | 2 h 20 min | 18 h 8 min | 11 |
+| Saco (80 Cristales) | 2 h 50 min | 6 h 5 min | 2 h | 15 h 59 min (−12 %) | 10 |
+| ×2 | 2 h 50 min | 4 h 42 min | 1 h 10 min | 10 h 50 min (−40 %) | 11 |
+| Turbo siempre (anuncios) | 1 h 37 min | 3 h 29 min | 1 h 11 min | 9 h 37 min (−47 %) | 11 |
+| ×2 y Turbo siempre | 1 h 37 min | 2 h 34 min | 39 min | 5 h 49 min (−68 %) | 11 |
+
+Un pack solo adelanta las ventajas: la partida también pide logros (300 Cristales ganados, diez
+temporadas) que los Cristales comprados no adelantan. El ×2 se suma al Turbo (×4), así que quien
+paga y además ve los anuncios es el más rápido: un tercio de la partida de quien no paga. Más
+medidas (el Puñado, el Cofre y por sesiones) en [tienda.md §6](tienda.md#6-ritmo-medido-con-el-bot).
+
 ### La afluencia no se dispara
 
 El cuarto test (`no es facil pasarse de demanda`) repasa la partida entera del bot sin anuncios con
@@ -581,9 +622,9 @@ también se gana.
 
 Así se juega mucho menos que de seguido (18 h 8 min): el progreso offline hace buena parte del
 trabajo. Los márgenes no son un objetivo de diseño. Son los días medidos con este balance, ±20 %, y
-avisan si un cambio mueve el ritmo de quien juega poco. El bot de las medidas de la tienda
-([tienda.md](tienda.md)) es más lento (toca menos, coge la mitad de las nubes y decide cada 20 s):
-con él salen 13 y 31 días.
+avisan si un cambio mueve el ritmo de quien juega poco. Con la tienda con dinero real, el ×2
+comprado en el primer cierre lo baja a 9 y 23,5 días, y el Saco a 11 y 27
+([tienda.md §6](tienda.md#6-ritmo-medido-con-el-bot)).
 
 ---
 

@@ -65,17 +65,26 @@ object GameEngine {
 
     fun newGame(nowMs: Long = 0L): GameState = GameState(lastSeenEpochMs = nowMs, introSeen = false, summitTipSeen = false)
 
-    /** Borra la partida entera (Cristales y ventajas incluidos) conservando los ajustes. */
-    fun reset(s: GameState, nowMs: Long): GameState = newGame(nowMs).withSettingsOf(s)
+    /**
+     * Borra la partida entera (Cristales y ventajas incluidos) conservando los ajustes y lo comprado
+     * con dinero real. Los Cristales comprados vuelven todos, también los gastados, porque las
+     * ventajas que pagaron se pierden.
+     */
+    fun reset(s: GameState, nowMs: Long): GameState {
+        val fresh = newGame(nowMs).withSettingsOf(s)
+        return fresh.copy(progress = fresh.progress.copy(crystals = s.purchases.crystalsBought))
+    }
 
     /**
-     * Los ajustes (vibración, avisos y dinero infinito) sobreviven a todo: al cierre de temporada y
-     * al reinicio. Con el dinero infinito encendido, al apagarlo vuelve el dinero de la partida nueva.
+     * Los ajustes (vibración, avisos y dinero infinito) y lo comprado con dinero real sobreviven a
+     * todo: al cierre de temporada y al reinicio. Con el dinero infinito encendido, al apagarlo vuelve
+     * el dinero de la partida nueva.
      */
     private fun GameState.withSettingsOf(old: GameState): GameState = refill(
         copy(
             vibration = old.vibration, notifyFull = old.notifyFull, notifyAsked = old.notifyAsked,
             infiniteMoney = old.infiniteMoney, moneyBeforeInfinite = if (old.infiniteMoney) money else 0.0,
+            purchases = old.purchases,
         ),
     )
 
@@ -410,7 +419,7 @@ object GameEngine {
     /**
      * Cierra la temporada: cobra sus Cristales y empieza otra desde cero (dinero, generadores,
      * remontes, pistas, servicios, mejoras y zonas). Se conservan los Cristales, las ventajas,
-     * los récords, las estadísticas, lo desvelado, el Turbo y los ajustes. Con [moveOn], la
+     * los récords, las estadísticas, lo desvelado, el Turbo, lo comprado y los ajustes. Con [moveOn], la
      * temporada nueva empieza en la estación siguiente, para siempre. Con [adBonus] (se ha visto el
      * anuncio entero), +25 % de Cristales.
      */

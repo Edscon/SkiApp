@@ -1,13 +1,20 @@
 package com.skiapp.ui
 
+import android.app.Activity
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.skiapp.SkiApp
+import com.skiapp.billing.BuyStart
+import com.skiapp.billing.NoStore
+import com.skiapp.billing.Store
+import com.skiapp.billing.StoreUpdate
 import com.skiapp.data.Balance
 import com.skiapp.data.LoadResult
+import com.skiapp.data.Products
 import com.skiapp.data.SaveRepository
 import com.skiapp.data.SaveStore
 import com.skiapp.engine.BuyMode
@@ -16,6 +23,9 @@ import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
 import com.skiapp.engine.Progress
+import com.skiapp.engine.Settlement
+import com.skiapp.engine.Shop
+import com.skiapp.engine.StorePurchase
 import com.skiapp.engine.Unlocks
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -24,6 +34,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Flujo unidireccional: la interfaz llama a acciones, el motor devuelve un estado nuevo y
@@ -32,13 +44,20 @@ import kotlinx.coroutines.launch
  * Ciclo de vida de la partida: se carga al crear el ViewModel; al volver a primer plano se suma
  * el progreso offline; se guarda cada [Balance.AUTOSAVE_SECONDS] y al pasar a segundo plano.
  *
+ * La tienda con dinero real ([shop]): al volver a primer plano y con «Restaurar compras» se le
+ * pregunta a Play por lo comprado. Cada compra pagada se da con el motor ([Shop.settle]), la partida
+ * se guarda y solo entonces se consumen los packs y se confirma el ×2.
+ *
  * @param wallClock hora del reloj en ms (progreso offline: sobrevive a que se cierre el proceso).
  * @param monoClock reloj monótono en ns (ticks: no salta con los cambios de hora).
+ * @param zone zona horaria del móvil: la oferta es «de hoy» según su calendario.
  */
 class GameViewModel(
     private val store: SaveStore,
+    private val shop: Store = NoStore,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val monoClock: () -> Long = SystemClock::elapsedRealtimeNanos,
+    private val zone: () -> ZoneId = { ZoneId.systemDefault() },
 ) : ViewModel(), GameActions {
 
     private val _state = MutableStateFlow(GameEngine.newGame(wallClock()))
@@ -64,6 +83,16 @@ class GameViewModel(
     /** Sube con cada reinicio: la pantalla se recrea entera (simulación y cámara incluidas). */
     val generation: StateFlow<Int> = _generation.asStateFlow()
 
+    private val _shopStatus = MutableStateFlow<ShopStatus?>(null)
+    /** Cómo ha ido lo último que se ha hecho en «Comprar» (una línea en la sección), o null. */
+    val shopStatus: StateFlow<ShopStatus?> = _shopStatus.asStateFlow()
+
+    /** La ventana de pago de Play está abierta: mientras tanto no sale la oferta. */
+    private var paying = false
+
+    /** Cuándo fue la última compra (reloj monótono, ns): la oferta no sale en los 10 s siguientes. */
+    private var lastPurchaseNs = Long.MIN_VALUE / 2
+
     private val loading: Job = viewModelScope.launch {
         when (val saved = store.load()) {
             is LoadResult.Saved -> publish(Unlocks.update(saved.state, Economy.of(saved.state)))
@@ -74,6 +103,14 @@ class GameViewModel(
         _ready.value = true
     }
 
+    init {
+        // Lo que llega de Play al acabar cada compra (también las pendientes cuando se pagan).
+        viewModelScope.launch {
+            loading.join()
+            shop.updates.collect { onStoreUpdate(it) }
+        }
+    }
+
     private var loop: Job? = null
 
     /** La app pasa a primer plano: suma lo ganado fuera y arranca el bucle de ticks. */
@@ -82,6 +119,12 @@ class GameViewModel(
         loop = viewModelScope.launch {
             loading.join()
             applyOffline()
+            // Lo comprado fuera de la app, en otro móvil o al reinstalar, y los pagos pendientes ya hechos.
+            launch {
+                restore(report = false)
+                // Al volver a la app sin «Mientras no estabas…» ya es un momento tranquilo.
+                if (_offline.value == null) offerIfCalm()
+            }
             var last = monoClock()
             var acc = 0.0
             var sinceSave = 0.0
@@ -134,6 +177,7 @@ class GameViewModel(
 
     override fun dismissOffline() {
         _offline.value = null
+        offerIfCalm()
     }
 
     override fun tapTicket(): Double {
@@ -142,12 +186,18 @@ class GameViewModel(
         return r.value
     }
 
-    override fun buyGenerator(id: String, mode: BuyMode) = act { GameEngine.buyGenerator(it, id, mode) }
-    override fun buyService(id: String, mode: BuyMode) = act { GameEngine.buyService(it, id, mode) }
-    override fun buyLift(id: String) = act { GameEngine.buyLift(it, id) }
-    override fun buySlope(id: String, mode: BuyMode) = act { GameEngine.buySlope(it, id, mode) }
-    override fun buyUpgrade(id: String) = act { GameEngine.buyUpgrade(it, id) }
-    override fun buyPerk(id: String) = act { GameEngine.buyPerk(it, id) }
+    override fun buyGenerator(id: String, mode: BuyMode) = bought(act { GameEngine.buyGenerator(it, id, mode) })
+    override fun buyService(id: String, mode: BuyMode) = bought(act { GameEngine.buyService(it, id, mode) })
+    override fun buyLift(id: String) = bought(act { GameEngine.buyLift(it, id) })
+    override fun buySlope(id: String, mode: BuyMode) = bought(act { GameEngine.buySlope(it, id, mode) })
+    override fun buyUpgrade(id: String) = bought(act { GameEngine.buyUpgrade(it, id) })
+    override fun buyPerk(id: String) = bought(act { GameEngine.buyPerk(it, id) })
+
+    /** Apunta cuándo se ha comprado algo: la oferta no interrumpe una racha de compras. */
+    private fun bought(done: Boolean): Boolean {
+        if (done) lastPurchaseNs = monoClock()
+        return done
+    }
 
     override fun unlockZone(): Boolean {
         val before = _state.value
@@ -177,6 +227,8 @@ class GameViewModel(
             push(Notice.SeasonStarted(p.seasons + 1, bonus))
         }
         store.persist(_state.value)
+        // Empezar una temporada es un momento tranquilo: la oferta, si toca, sale tras el aviso.
+        offerIfCalm()
         return true
     }
 
@@ -229,6 +281,112 @@ class GameViewModel(
         if (_ready.value) store.persist(s)
     }
 
+    // ------------------------------------------------------------------ Tienda con dinero real
+
+    /** Día del calendario del móvil (días desde 1970): la oferta es de hoy hasta medianoche. */
+    fun today(): Long = Instant.ofEpochMilli(wallClock()).atZone(zone()).toLocalDate().toEpochDay()
+
+    override fun buyProduct(activity: Activity, productId: String) {
+        _shopStatus.value = null
+        // Antes de abrirla: si Play contesta al momento, la respuesta ya sabe que venía de aquí.
+        paying = true
+        when (shop.buy(activity, productId)) {
+            BuyStart.STARTED -> Unit
+            BuyStart.ALREADY_OWNED -> {
+                paying = false
+                viewModelScope.launch { restore(report = true) }
+            }
+            BuyStart.UNAVAILABLE -> {
+                paying = false
+                _shopStatus.value = ShopStatus.Failed
+            }
+        }
+    }
+
+    override fun restorePurchases() {
+        _shopStatus.value = null
+        viewModelScope.launch { restore(report = true) }
+    }
+
+    override fun clearShopStatus() {
+        _shopStatus.value = null
+    }
+
+    /**
+     * Pregunta a Play por lo comprado y da lo que falte. Con [report] («Restaurar compras») lo dice en
+     * «Comprar»; si no (al volver a la app), lo nuevo sale en un aviso.
+     */
+    private suspend fun restore(report: Boolean) {
+        shop.loadProducts()
+        val purchases = shop.purchases()
+        if (purchases == null) {
+            if (report) _shopStatus.value = ShopStatus.Offline
+            return
+        }
+        val r = settle(purchases)
+        if (report) {
+            _shopStatus.value = ShopStatus.Restored(r.granted, r.pending)
+        } else if (!r.granted.isEmpty) {
+            push(Notice.Purchased(r.granted))
+        }
+    }
+
+    private suspend fun onStoreUpdate(u: StoreUpdate) {
+        // Lo que contesta a una compra hecha ahora en «Comprar» se dice allí; lo demás, en un aviso.
+        val buying = paying
+        paying = false
+        when (u) {
+            is StoreUpdate.Purchases -> {
+                val r = settle(u.purchases)
+                when {
+                    !r.granted.isEmpty && buying -> _shopStatus.value = ShopStatus.Granted(r.granted)
+                    !r.granted.isEmpty -> push(Notice.Purchased(r.granted))
+                    r.pending && buying -> _shopStatus.value = ShopStatus.Pending
+                }
+            }
+            StoreUpdate.Cancelled -> Unit
+            StoreUpdate.AlreadyOwned -> restore(report = buying)
+            StoreUpdate.Failed -> if (buying) _shopStatus.value = ShopStatus.Failed
+        }
+    }
+
+    /**
+     * Da lo pagado que aún no se había dado y, con la partida ya guardada, consume los packs y
+     * confirma el ×2. Si no se puede guardar, no se consume nada: Play lo volverá a mandar.
+     */
+    private suspend fun settle(purchases: List<StorePurchase>): Settlement {
+        val r = Shop.settle(_state.value, purchases)
+        if (r.state !== _state.value) {
+            val eco = Economy.of(r.state)
+            publish(Unlocks.update(r.state, eco), eco)
+        }
+        if (!r.granted.isEmpty) lastPurchaseNs = monoClock()
+        if (r.consume.isEmpty() && r.acknowledge.isEmpty()) return r
+        val s = _state.value.copy(lastSeenEpochMs = wallClock())
+        _state.value = s
+        if (!store.persistNow(s)) return r
+        for (token in r.consume) shop.consume(token)
+        for (token in r.acknowledge) shop.acknowledge(token)
+        return r
+    }
+
+    /**
+     * Un momento tranquilo (al volver a la app o al empezar una temporada): si toca, sale la oferta
+     * del día. Nunca mientras se paga en Play, ni en los 10 s siguientes a una compra, ni sin precio
+     * de Play. Que no haya una hoja o un diálogo abiertos lo mira la pantalla.
+     */
+    private fun offerIfCalm() {
+        val s = _state.value
+        val today = today()
+        if (paying || monoClock() - lastPurchaseNs < Products.QUIET_AFTER_PURCHASE_MILLIS * 1_000_000L) return
+        if (Products.OFFER !in shop.products.value || !Shop.offerDue(s, today)) return
+        if (_notices.value.any { it == Notice.Offer }) return
+        val next = Shop.markOffer(s, today)
+        publish(next)
+        if (_ready.value) store.persist(next)
+        push(Notice.Offer)
+    }
+
     override fun resetGame() {
         val fresh = GameEngine.reset(_state.value, wallClock())
         publish(Unlocks.update(fresh, Economy.of(fresh)))
@@ -259,7 +417,7 @@ class GameViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
-                GameViewModel(SaveRepository.get(app))
+                GameViewModel(SaveRepository.get(app), (app as SkiApp).store)
             }
         }
     }

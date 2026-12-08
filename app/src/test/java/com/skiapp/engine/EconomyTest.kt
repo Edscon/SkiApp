@@ -29,7 +29,7 @@ class EconomyTest {
     fun `los pop-ups del HUD cuadran con la economia`() {
         // Lo que enseñan al tocar el dinero, los esquiadores y la estrella, factor a factor, da
         // justo lo que calcula la economía: al empezar, con colas y con todo a la vez (zona 2,
-        // servicios, mejoras de colas, Cristales, logros, nevada y Turbo).
+        // servicios, mejoras de colas, Cristales, logros, nevada, Turbo y el ×2 comprado).
         val states = listOf(
             fresh,
             fresh.copy(generators = mapOf("taquillero" to 20), reputation = 4.2),
@@ -42,6 +42,7 @@ class EconomyTest {
                 upgrades = setOf("megafonia", "canones"),
                 weather = Weather(snowLeft = 30.0),
                 progress = Progress(crystalsEarned = 12, achievements = setOf("estrellas"), turboSeconds = 600.0),
+                purchases = Purchases(doubleIncome = true),
             ),
         )
         for ((i, s) in states.withIndex()) {
@@ -50,7 +51,7 @@ class EconomyTest {
             fun same(what: String, expected: Double, actual: Double) =
                 assertEquals("estado $i: $what", expected, actual, 1e-9 * max(1.0, abs(expected)))
             // Dinero.
-            same("multiplicadores", eco.incomeMult, m.permanentBonus * m.snowMult * m.turboMult)
+            same("multiplicadores", eco.incomeMult, m.permanentBonus * m.snowMult * m.turboMult * m.purchaseMult)
             same("ingresos", eco.incomePerSecond, eco.served / 60.0 * (eco.ticketPrice + eco.serviceSpend * eco.satisfaction) * eco.incomeMult)
             // Esquiadores.
             same("demanda", eco.demand, eco.baseDemand * eco.reputationMult * eco.varietyMult * eco.demandMult)
@@ -66,7 +67,7 @@ class EconomyTest {
         }
         // El tercero lo tiene todo: que no se quede ninguna fila sin probar.
         val all = Economy.of(states[2]).modifiers
-        assertTrue(all.permanentBonus > 1.0 && all.snowMult > 1.0 && all.turboMult > 1.0)
+        assertTrue(all.permanentBonus > 1.0 && all.snowMult > 1.0 && all.turboMult > 1.0 && all.purchaseMult > 1.0)
         assertTrue(all.queueTolerance > 1.0 && all.satisfactionFloor > 0.0)
     }
 

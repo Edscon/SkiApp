@@ -142,6 +142,7 @@
     <string name="info_permanent">Cristales y logros</string>
     <string name="info_snow">Nevada</string>
     <string name="info_turbo">Turbo</string>
+    <string name="info_double">Ingresos ×2 comprado</string>
     <string name="info_income">Ingresos</string>
     <string name="info_income_value">%1$s\u00A0€/s</string>
     <string name="info_income_formula">Ingresos = esquiadores/min ÷ 60 × (forfait + servicios × satisfacción) × multiplicadores.</string>
@@ -282,6 +283,7 @@
     <string name="settings_version">Versión %1$s</string>
     <string name="reset_title">¿Reiniciar la partida?</string>
     <string name="reset_body">Perderás todo el progreso, también los Cristales y las ventajas. No se puede deshacer.</string>
+    <string name="reset_body_bought">Perderás todo el progreso, también los Cristales ganados y las ventajas. Se conservan los ajustes, el ×2 y los Cristales que hayas comprado. No se puede deshacer.</string>
     <string name="reset_confirm">Reiniciar</string>
     <string name="cancel">Cancelar</string>
 
@@ -527,6 +529,46 @@
     <string name="notice_season">Temporada %1$d · bonus de ingresos +%2$s</string>
     <string name="notice_station">%1$s · bonus de ingresos +%2$s</string>
     <string name="notice_save_unreadable">No se ha podido leer tu partida. Hemos guardado una copia y empezamos una nueva.</string>
+
+    <!-- Tienda con dinero real (en Progreso, «Comprar») -->
+    <string name="buy_title">Comprar</string>
+    <string name="buy_double_title">Ingresos ×2 para siempre</string>
+    <string name="buy_double_desc">Dobla los ingresos y los toques, también con la app cerrada. Se suma al Turbo y a la nevada.</string>
+    <string name="buy_owned">Comprado</string>
+    <string name="buy_pack_title">%1$s Cristales</string>
+    <string name="buy_pack_handful">Puñado de Cristales</string>
+    <string name="buy_pack_sack">Saco de Cristales</string>
+    <string name="buy_pack_chest">Cofre de Cristales</string>
+    <string name="buy_per_euro">+%1$s más por euro</string>
+    <string name="buy_note">Los Cristales comprados son para las ventajas: no suben el bonus de ingresos ni cuentan para la Gran Estación.</string>
+    <string name="buy_all_perks">Ya tienes todas las ventajas: no hacen falta más Cristales.</string>
+    <string name="buy_unavailable">La tienda no está disponible ahora. Comprueba la conexión y vuelve a intentarlo.</string>
+    <string name="buy_restore">Restaurar compras</string>
+    <string name="buy_cd">Comprar %1$s por %2$s</string>
+    <string name="buy_thanks">¡Gracias! Has recibido: %1$s.</string>
+    <string name="buy_pending">El pago está pendiente: lo recibirás en cuanto se complete.</string>
+    <string name="buy_failed">No se ha podido completar la compra. Inténtalo más tarde.</string>
+    <string name="buy_restored">Restaurado: %1$s.</string>
+    <string name="buy_restored_none">Todo está al día: no hay nada que restaurar.</string>
+    <string name="buy_offline">No se ha podido conectar con Google Play. Inténtalo más tarde.</string>
+    <string name="grant_crystals">+%1$s Cristales</string>
+    <string name="grant_double">ingresos ×2 para siempre</string>
+    <string name="grant_both">+%1$s Cristales e ingresos ×2 para siempre</string>
+    <string name="notice_purchased">Ha llegado tu compra: %1$s</string>
+    <string name="offer_today">Oferta de hoy</string>
+    <string name="offer_more">+%1$s sobre el Saco</string>
+    <string name="offer_banner">%1$s Cristales por %2$s</string>
+    <string name="offer_banner_sub">Oferta de hoy: +%1$s sobre el Saco</string>
+    <string name="offer_view">Ver</string>
+    <string name="offer_view_cd">Ver la oferta en Progreso</string>
+    <string name="offer_close_cd">Cerrar la oferta</string>
+    <!-- Tienda de pruebas: solo en la versión de pruebas, que no cobra nada -->
+    <string name="fake_title">Compra de prueba</string>
+    <string name="fake_body">Es la tienda de pruebas: no se cobra nada. ¿Qué pasa con «%1$s»?</string>
+    <string name="fake_success">Se paga bien</string>
+    <string name="fake_pending">Queda pendiente</string>
+    <string name="fake_error">Da error</string>
+    <string name="fake_cancel">Se cancela</string>
 
     <!-- Mensajes de ayuda, uno por partida -->
     <string name="intro_goal">Tu objetivo es llegar a la Gran Estación.</string>

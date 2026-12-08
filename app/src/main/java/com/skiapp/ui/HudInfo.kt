@@ -84,6 +84,7 @@ private fun MoneyInfo(state: GameState, eco: Economy) {
     if (m.permanentBonus != 1.0) InfoRow(stringResource(R.string.info_permanent), Fmt.factor(m.permanentBonus))
     if (m.snowMult != 1.0) InfoRow(stringResource(R.string.info_snow), Fmt.factor(m.snowMult))
     if (m.turboMult != 1.0) InfoRow(stringResource(R.string.info_turbo), Fmt.factor(m.turboMult))
+    if (m.purchaseMult != 1.0) InfoRow(stringResource(R.string.info_double), Fmt.factor(m.purchaseMult))
     InfoRow(
         stringResource(R.string.info_income),
         stringResource(R.string.info_income_value, Fmt.exact(eco.incomePerSecond)),

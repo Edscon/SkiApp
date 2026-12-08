@@ -25,6 +25,11 @@ Desde la Zona media hay **anuncios recompensados**, siempre opcionales: el **Tur
 durante 1 h por anuncio, hasta 4 h, también con la app cerrada), doblar lo ganado mientras no
 estabas y +25 % de Cristales al cerrar la temporada. No hay banners ni anuncios que salgan solos.
 
+En Progreso está **«Comprar»**, una tienda con dinero real que de momento funciona en modo de
+pruebas: packs de Cristales para las ventajas, «Ingresos ×2 para siempre» (se suma al Turbo y a la
+nevada) y, como mucho una vez al día, una oferta. Quien no paga juega igual. Detalles en
+[docs/tienda.md](docs/tienda.md).
+
 Si lo permites, el móvil te avisa cuando la estación llega al tope de lo que gana sin ti: «Tu
 estación está a tope: vuelve a cobrar».
 
@@ -75,6 +80,10 @@ Las cifras van en la escala larga: 1,2 K · 3,4 M · 5,6 mil M · 7,8 B (billone
   <img src="docs/img/mensaje_inicio.png" width="240" alt="Primera partida con el mensaje «Tu objetivo es llegar a la Gran Estación.» y el botón «¡A esquiar!» sobre la montaña">
   <img src="docs/img/mensaje_cumbre.png" width="240" alt="Mensaje «Ya puedes cerrar la temporada»: dónde se cierra, el +2 % de ingresos por Cristal, cuántos darían ahora y que con 90 se estrena la Gran Estación">
   <img src="docs/img/letra_200.png" width="240" alt="La pantalla con la letra al 200 % en 360×640 dp: el HUD, las pestañas y el aviso crecen como mucho 1,15×, la leyenda de los puntos baja bajo el aviso y la tarjeta crece entera, con su «Ingresos ahora: −0,2 %»">
+</p>
+<p>
+  <img src="docs/img/tienda/comprar.png" width="240" alt="«Comprar» en Progreso: la oferta de hoy (120 Cristales por 2,99 €), «Ingresos ×2 para siempre» por 4,99 €, los packs de 25, 80 y 200 Cristales, la línea sobre los Cristales comprados y «Restaurar compras»">
+  <img src="docs/img/tienda/aviso_oferta.png" width="240" alt="El aviso de la oferta sobre la montaña: «120 Cristales por 2,99 €. Oferta de hoy: +50 % sobre el Saco», con «Ver» y una X para cerrarlo">
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
@@ -146,10 +155,17 @@ ejemplo, para probar la versión minificada):
 
 Los tests no empaquetan, así que `./gradlew test` no necesita los IDs.
 
+**Compras (Google Play Billing).** La versión de depuración compra con una tienda de pruebas: no
+cobra nada y, al comprar, pregunta qué pasa (se paga bien, queda pendiente, da error o se cancela).
+La de publicación usa Google Play Billing con los productos de [docs/tienda.md](docs/tienda.md),
+que hay que crear antes en Play Console. Mientras no existan, «Comprar» dice que la tienda no está
+disponible.
+
 **Publicar en Google Play.** [docs/play-store.md](docs/play-store.md) explica qué preparar antes de
-la primera versión y qué declarar en Play Console: anuncios, ID de publicidad, seguridad de los
-datos, clasificación y público objetivo. [docs/privacidad.md](docs/privacidad.md) es un borrador de
-la política de privacidad, para completar y publicar en una URL.
+la primera versión y qué declarar en Play Console: anuncios, compras dentro de la app, ID de
+publicidad, seguridad de los datos, clasificación y público objetivo.
+[docs/privacidad.md](docs/privacidad.md) es un borrador de la política de privacidad, para completar
+y publicar en una URL.
 
 ## Tests
 
@@ -157,12 +173,12 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 175 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
+Son 196 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
 
 | Archivo | Qué comprueba |
 |---|---|
 | `engine/CostsTest` | Costes geométricos, compra ×10 y Máx (serie geométrica) y bordes de lo asequible |
-| `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos; y que las cuentas de los pop-ups del HUD dan justo sus cifras |
+| `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos; y que las cuentas de los pop-ups del HUD dan justo sus cifras (también con el ×2 comprado) |
 | `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick, reinicio y el dinero infinito de pruebas |
 | `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos, cuándo se avisa y a qué hora sale «Tu estación está a tope» (nunca con el aviso apagado ni sin nada que ganar) |
 | `engine/FmtTest` | Números compactos en la escala larga (1,2 K · 5,6 mil M · 7,8 B · 2,5 T…, y el redondeo que salta de sufijo), sin un espacio por donde partirse; las cifras exactas (104.321) y los multiplicadores (×1,38) de los pop-ups, lo que sube la capacidad en la ficha (+2,7 %), lo que cambian los ingresos con su signo (−0,4 %), duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
@@ -172,11 +188,12 @@ Son 175 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `engine/GreatStationTest` | Cuándo se puede estrenar la Gran Estación, qué se conserva al mudarse, que allí se siguen cerrando temporadas, sus tablas propias (teleférico, contenido nuevo) y el snowpark como quinto color |
 | `engine/WeatherTest` | Nevadas: la primera nube a los 8 min de juego, el azar entre 8 y 15 min (la mitad con la ventaja), el ×3 de ingresos y toques durante 1 min, que fuera de la app ni nieva ni pasan nubes (tampoco con el reloj hacia atrás) y que cada temporada empieza en calma |
 | `engine/AdRewardsTest` | Premios de anuncio: salen al abrir la Zona media; el Turbo suma 1 h por anuncio hasta 4 h, dobla ingresos y toques (×6 con nevada), se gasta jugando y con la app cerrada (la ausencia se parte donde acaba, también pasado el tope), no cambia con el reloj hacia atrás y sigue al cerrar la temporada; el +25 % de Cristales y «Doblar» |
+| `engine/ShopTest` | **Tienda con dinero real:** cada compra se da una sola vez (los tokens se guardan) y cada producto da lo suyo; los Cristales comprados no suben el bonus ni cuentan para la Gran Estación; lo pendiente no da nada hasta que se paga y lo desconocido no se toca; los packs se consumen y el ×2 se confirma, y vuelve al restaurar. El ×2 se suma al Turbo y a la nevada (×4 y ×12, también en los toques y con la app cerrada) y sigue al cerrar la temporada y al mudarse; al reiniciar vuelven los Cristales comprados. Y cuándo sale la oferta |
 | `engine/AchievementsTest` | Que haya unos 30 logros, su bonus (que se suma al de los Cristales), que el tick los apunte una sola vez, el progreso de cada tipo de objetivo (abrir una zona o mudarse no cuentan hasta hacerlo), los 3 más cercanos y que se conserven al cerrar la temporada y al mudarse |
 | `engine/PacingTest` | **Test de ritmo**, primera temporada: un bot juega 4 h y comprueba sus hitos (ver más abajo). La partida entera va en `PacingFullGameTest`, con `-Ppacing` |
 | `data/MountainMapTest` | Que cada mapa sea coherente: ids únicos, cada pista sale de un remonte y lleva a algún sitio, la cadena de requisitos, un sitio para cada servicio y todo dentro de la pantalla |
-| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe, devuelve a la calma una nube o una nevada imposibles y recorta un Turbo imposible |
-| `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta y el último guardado gana. Una partida ilegible se copia a `save_json_bad`, se avisa y la partida nueva no pisa la copia; un archivo dañado se copia a `.bad` antes de vaciarlo |
+| `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe, devuelve a la calma una nube o una nevada imposibles y recorta un Turbo imposible. Las compras van y vuelven, y los Cristales por gastar solo pasan de los ganados en lo comprado |
+| `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta y el último guardado gana. Una partida ilegible se copia a `save_json_bad`, se avisa y la partida nueva no pisa la copia; un archivo dañado se copia a `.bad` antes de vaciarlo. «Guardar ya» (para las compras) espera a que esté escrito, y nada más viejo lo pisa después |
 | `data/BackupRulesTest` | La copia de seguridad de Android (en la nube y al pasar a otro móvil, y en Android 8–11) solo lleva el archivo de la partida, y el manifiesto usa esas reglas |
 | `ads/AdRequestsTest` | Cada petición de anuncio pide anuncios aptos para todos (G) y no va marcada como dirigida a niños ni a menores de la edad de consentimiento |
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
@@ -185,17 +202,20 @@ Son 175 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
 | `ui/PreviewCacheTest` | «Ingresos ahora» y la estrella no se calculan en cada tick: sin comprar, nada en 600 ticks. «Ingresos ahora», al comprar o cambiar de modo, como mucho una vez por segundo; la estrella, en cuanto cambia lo comprado; en Máx, los dos siguen al dinero una vez por segundo. Y lo que cuesta, medido (ver [Rendimiento](#rendimiento)) |
-| `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, una partida ilegible empieza una nueva y avisa, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes) |
+| `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, una partida ilegible empieza una nueva y avisa, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes). La tienda con dinero real, con la tienda de pruebas: el ×2 vuelve al abrir, lo pendiente se da al pagarse, sin guardar no se consume nada, «Restaurar compras» (también sin conexión), reiniciar conserva las compras y la oferta sale como mucho una vez al día, nunca sin precio ni justo después de una compra |
 
 ```bash
 ./gradlew test -Ppacing
 ```
 
-Añade las partidas enteras del test de ritmo (`engine/PacingFullGameTest`, unos 4 min): el bot juega
+Añade las partidas enteras del test de ritmo (`engine/PacingFullGameTest`, unos 7 min): el bot juega
 la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo). También la juega
 por sesiones, con la app cerrada entre medias: con 4 × 10 min al día lo tiene todo en 11 días, y con
 2 × 5 min en 27,5 (±20 %; ver [docs/balance.md](docs/balance.md#por-sesiones)). Con el Turbo
-siempre activo tiene que ir al menos un 20 % más rápido. Y no es fácil pasarse de demanda: en la
+siempre activo tiene que ir al menos un 20 % más rápido. El bot que paga (el ×2 o un Saco en su
+primer cierre, o el ×2 con el Turbo) llega a todo; el ×2 acaba entre un 30 y un 50 % antes, nunca
+antes que con el Turbo, y el Saco como mucho un 20 % antes (ver
+[docs/tienda.md](docs/tienda.md#6-ritmo-medido-con-el-bot)). Y no es fácil pasarse de demanda: en la
 primera temporada, Máx de un generador con 1 min de ingresos sube la demanda como mucho un 150 % de
 la capacidad (de mediana, menos de un 50 %) y cada mejora ×2 cuesta al menos 1 min de ingresos al
 salir; en toda la partida, Máx con 10 s de ingresos no la sube más de un 120 %. **Lánzalo antes de
@@ -205,7 +225,7 @@ cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 ./gradlew test -PuiTests
 ```
 
-Añade 93 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 103 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las
 fichas, el aviso offline, el de la partida ilegible, los ajustes (también con la letra al 130 % y al
@@ -224,6 +244,13 @@ mida al menos 48 dp, en todas las pantallas (también los pop-ups) y en la monta
 Robolectric (`FullReminderTest`): se programa al salir, se cancela al volver y sin permiso no sale;
 su permiso se pide al cerrar el primer «Mientras no estabas…». `GameRouteTest` es una prueba de humo
 con el ViewModel de verdad: la pantalla sale al cargar la partida y los avisos llegan a ella.
+`ShopScreenTest` prueba «Comprar» y la oferta con el ViewModel de verdad y la tienda de pruebas:
+comprar un pack (la línea «¡Gracias!…» se lee sola con el lector de pantalla), la ventana de la
+versión de pruebas (error, cancelada, pendiente y luego pagada), «Restaurar compras» (también sin
+conexión), el ×2 comprado en el pop-up del dinero y en «Comprar», sin packs cuando ya no quedan
+ventajas, el aviso de la oferta (con «Ver» y ✕ de 48 dp, que se va solo a los 10 s, sale como mucho
+una vez al día y nunca encima de una hoja; «Ver» abre Progreso ya en «Comprar») y el aviso de
+reiniciar con compras.
 `BuildingPlacementTest` comprueba que el renderer dibuja los edificios donde los vigilan `DotRules`
 y `BaseLookTest` (con las mismas funciones de `Layout`). `ManifestTest` comprueba que Android ve la
 app como juego (`CATEGORY_GAME`). También guardan capturas en `app/screenshots/`, entre ellas la
@@ -232,7 +259,7 @@ cuellos de botella, una mejora a mitad y un primer plano de la entrada del telef
 más lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan
 con `-PuiTests`. Las capturas no se comparan con nada: hay que mirarlas.
 
-Todo junto, unos 5 min:
+Todo junto, unos 8 min:
 
 ```bash
 ./gradlew test -PuiTests -Ppacing
@@ -299,10 +326,14 @@ y sin Turbo, y cuándo llega cada logro, en [§2](docs/balance.md#logros).
 ```
 app/src/main/java/com/skiapp/
 ├── MainActivity.kt          Única Activity: tema, pantalla y ciclo de vida (onStart/onStop → ViewModel)
-├── SkiApp.kt                La aplicación: guarda los anuncios, que duran más que la Activity
+├── SkiApp.kt                La aplicación: guarda los anuncios y la tienda, que duran más que la Activity
 ├── ads/                     Anuncios recompensados
 │   ├── AdService.kt         La interfaz (¿hay anuncio? / mostrar → premio), NoAds y RewardGate
 │   └── AdMobAds.kt          AdMob con el consentimiento de UMP
+├── billing/                 Tienda con dinero real
+│   ├── Store.kt             La interfaz (precios, comprar, compras sin consumir, consumir y confirmar) y NoStore
+│   ├── PlayStore.kt         Google Play Billing Library 9.1.0
+│   └── FakeStore.kt         Tienda de pruebas (tests y versión de depuración): no cobra y pregunta qué pasa
 ├── notify/
 │   └── FullReminder.kt      Aviso local «Tu estación está a tope»: alarma, aviso y permiso
 ├── engine/                  Lógica y fórmulas en Kotlin puro (sin Android)
@@ -313,9 +344,11 @@ app/src/main/java/com/skiapp/
 │   ├── Unlocks.kt           Desbloqueo progresivo de pestañas y tarjetas
 │   ├── Achievements.kt      Logros: cuánto falta para cada uno y cuáles se acaban de conseguir
 │   ├── Preview.kt           «Qué cambiaría si compro esto» para las tarjetas y fichas, y la mejor opción para la capacidad
+│   ├── Shop.kt              Tienda con dinero real: dar cada compra una vez, qué consumir y confirmar, y cuándo sale la oferta
 │   └── Fmt.kt               Números compactos en español (1,2 K · 3,4 M · 5,6 mil M…)
 ├── data/                    Balance y guardado
 │   ├── Balance.kt           TODOS los números de balance
+│   ├── Products.kt          Los productos de la tienda con dinero real y lo que da cada uno
 │   ├── Station.kt           Las estaciones (`StationDef`): mapa, zonas y contenido de cada una
 │   ├── MountainMap.kt       Formato de los mapas (0–1): ranuras de remontes y pistas, grafo, relieve y pinos
 │   ├── FirstMountain.kt     Mapa de la primera estación
@@ -341,16 +374,16 @@ app/src/main/java/com/skiapp/
     ├── ShopPanel.kt         Panel plegable con pestañas y selector ×1 / ×10 / Máx
     ├── OfferCard.kt         Tarjeta de compra con barra de progreso hasta poder pagarla y la estrella de la mejor opción
     ├── DetailSheet.kt       Ficha de remonte, pista, edificio o zona
-    ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, Gran Estación, logros, tienda y récords
+    ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, Gran Estación, logros, ventajas, «Comprar» y récords
+    ├── ShopSection.kt       «Comprar»: la oferta de hoy, el ×2, los packs, cómo ha ido la última compra y «Restaurar compras»
     ├── Dialogs.kt           «Mientras no estabas…» (con «Doblar») y Ajustes
     └── …                    Textos, iconos propios y tema
 ```
 
-Los tests están en `app/src/test` (JVM, con el `AdService` falso) y `app/src/uiTest` (solo con
+Los tests están en `app/src/test` (JVM, con el `AdService` y la tienda falsos) y `app/src/uiTest` (solo con
 `-PuiTests`). En `docs/` están el balance ([balance.md](docs/balance.md)), la guía para Play Console
 ([play-store.md](docs/play-store.md)), el borrador de la política de privacidad
-([privacidad.md](docs/privacidad.md)) y la propuesta de tienda con dinero real
-([tienda.md](docs/tienda.md)).
+([privacidad.md](docs/privacidad.md)) y la tienda con dinero real ([tienda.md](docs/tienda.md)).
 
 ## Modelo de datos
 
@@ -369,6 +402,7 @@ cambio.
 | `weather` | Nevadas (`Weather`): segundos de juego hasta la próxima nube, los que le quedan a la que cruza y los que quedan de nevada |
 | `revealed` | Pestañas y tarjetas ya desveladas (no vuelven a ocultarse, ni al cerrar la temporada; al estrenar una estación solo se olvidan sus zonas) |
 | `progress` | Lo que dura toda la partida (`Progress`, abajo) |
+| `purchases` | Lo comprado con dinero real (`Purchases`): el ×2, cuántos Cristales se han comprado (vuelven al reiniciar), los tokens de Play ya dados (cada compra se da una sola vez) y el día en que salió la última oferta. Se conserva siempre, también al reiniciar |
 | `lastSeenEpochMs` | Última vez que se vio la partida, para el progreso offline |
 | `vibration`, `notifyFull` | Ajustes: vibración y aviso de estación a tope |
 | `notifyAsked` | Si ya se pidió el permiso de los avisos (se pide una sola vez) |
@@ -381,7 +415,7 @@ Todo lo de arriba hasta `weather` es de la temporada en curso: al cerrarla vuelv
 |---|---|
 | `station` | Estación en la que se juega (1 la primera, 2 la Gran Estación) |
 | `seasons` | Temporadas cerradas |
-| `crystals`, `crystalsEarned` | Cristales por gastar y ganados en total (el bonus va con los ganados) |
+| `crystals`, `crystalsEarned` | Cristales por gastar y ganados en total (el bonus va con los ganados; los comprados solo van a los de gastar) |
 | `perks` | Ventajas compradas en la tienda |
 | `achievements`, `achievementsSeen` | Logros conseguidos (ids) y cuántos se han visto ya en Progreso: el punto del HUD avisa de los nuevos |
 | `records` | Mejor tiempo de temporada en abrir cada zona, con clave `"estación:zona"` |
@@ -446,6 +480,12 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   (`RewardGate`). Entonces la pantalla llama a `GameActions` (`grantTurbo`, `doubleOffline`,
   `closeSeason(adBonus = true)`), que lo aplica con funciones puras de `GameEngine`. En la app, el
   `AdService` es `AdMobAds`; en los tests, uno falso que decide si el anuncio se ve entero.
+- **Compras.** La pantalla habla con una `Store`: en la app, `PlayStore`; en la versión de
+  depuración y en los tests, `FakeStore`. Lo que dice Play pasa por `Shop.settle`, una función pura
+  del motor: da lo pagado que aún no se había dado (los tokens ya dados se guardan) y dice qué
+  consumir y qué confirmar. El ViewModel guarda la partida en el momento (`persistNow`) y solo
+  entonces consume los packs y confirma el ×2. Si no se puede guardar, no consume nada y Play lo
+  vuelve a dar. Al volver a la app y con «Restaurar compras» se pregunta a Play por lo comprado.
 
 ### Rendimiento
 
@@ -719,13 +759,13 @@ cambian algo visible.
 
 **«Sin anuncios»** (opcional, no se ha hecho)
 
-- Una compra con Google Play Billing necesita un producto creado en Play Console y una cuenta de
-  prueba para comprobar la compra y que se restaure al reinstalar. Aquí no hay forma de probarla, y
-  meterla sin probar iría contra «simple mejor que complejo y mal».
-- Cuando se quiera, encaja sin rehacer nada: una interfaz `Store` (¿está comprado? / comprar), como
-  `AdService`, con una versión falsa para los tests. Si está comprado, la pantalla da el premio sin
-  enseñar el anuncio. La compra se consulta al abrir la app, así que se restaura sola, y hay que
-  declararla en Play Console (también en el cuestionario de clasificación).
+- En su lugar está la tienda con dinero real ([docs/tienda.md](docs/tienda.md)), hecha en modo de
+  pruebas. Una compra de verdad necesita los productos creados en Play Console y testers de licencia
+  para comprobarla y ver que se restaura al reinstalar. Aquí no hay forma de probarla: la lógica se
+  prueba con una tienda falsa.
+- Si se quiere, encaja sin rehacer nada: un producto no consumible más en `Products` y en Play
+  Console. Si está comprado, la pantalla da el premio sin enseñar el anuncio. Se restauraría como el
+  ×2, al abrir la app.
 
 **Técnica**
 
@@ -738,6 +778,8 @@ cambian algo visible.
 - Anuncios con `play-services-ads` 25.5.0 y consentimiento con `user-messaging-platform` 4.0.0, que
   ya no viene dentro de `play-services-ads` y hay que añadirlo aparte. El SDK añade sus permisos
   (internet, estado de la red e ID de publicidad).
+- Compras con Google Play Billing Library 9.1.0 (`billing-ktx`), que añade su permiso
+  (`com.android.vending.BILLING`).
 - Lint no da errores. Quedan 3 avisos a propósito:
   - Dos `NewerVersionAvailable`, por las versiones fijadas que se explican arriba.
   - `ObsoleteSdkInt`, por la carpeta `mipmap-anydpi-v26`: renombrarla a `mipmap-anydpi` rompe el
@@ -760,8 +802,9 @@ Se hace por partes, cada una en su commit:
 - [x] **Aviso de estación a tope** (opcional): «Tu estación está a tope: vuelve a cobrar» cuando se
   llena el tope offline, con el permiso pedido tras la primera vuelta y un interruptor en Ajustes.
 - [ ] **«Sin anuncios»** (opcional): no se ha hecho. Los motivos, y cómo encajaría, están en
-  [Decisiones y desviaciones](#decisiones-y-desviaciones). En su lugar se propone una tienda con
-  dinero real, «Ingresos ×2 para siempre» y packs de Cristales: [docs/tienda.md](docs/tienda.md).
+  [Decisiones y desviaciones](#decisiones-y-desviaciones). En su lugar está la tienda con dinero
+  real, hecha en modo de pruebas: «Ingresos ×2 para siempre» y packs de Cristales
+  ([docs/tienda.md](docs/tienda.md)).
 
 Fuera de esta fase, la arquitectura admite sin rehacer nada:
 
@@ -1122,6 +1165,24 @@ cada mejora ×2 tiene que costar al menos 1 min de ingresos al salir; y en toda 
 y medidas en [docs/balance.md §4](docs/balance.md#la-afluencia-no-se-dispara) y
 [§6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado).
 
+## Tienda con dinero real
+
+Hecha en modo de pruebas. Todo está en [docs/tienda.md](docs/tienda.md):
+
+- «Comprar» va en Progreso, tras la tienda de ventajas: la oferta de hoy, «Ingresos ×2 para
+  siempre» (4,99 €) y tres packs de Cristales (0,99 €, 2,99 € y 5,99 €), con el precio que da Play.
+  Cada botón mide al menos 48 dp y el lector de pantalla dice qué compra y por cuánto.
+- Los Cristales comprados solo sirven para las ventajas: no suben el bonus ni cuentan para la Gran
+  Estación. Al reiniciar vuelven todos, también los gastados.
+- El ×2 dobla ingresos y toques, también con la app cerrada, y se suma al Turbo y a la nevada (×4 y
+  ×12). No se pierde nunca: ni al cerrar la temporada, ni al mudarse, ni al reiniciar.
+- La oferta (120 Cristales por 2,99 €) sale como mucho una vez al día, en un momento tranquilo y
+  nunca encima de una hoja o un diálogo. «Ver» abre Progreso en «Comprar».
+- La versión de depuración compra con una tienda de pruebas que pregunta qué pasa con cada compra.
+  Para publicar faltan los productos en Play Console y lo que dice
+  [docs/play-store.md](docs/play-store.md#compras-dentro-de-la-app).
+- Quien no paga juega igual: el test de ritmo da lo mismo que antes, al minuto.
+
 ## Dinero infinito para probar
 
 El jugador pidió, de forma temporal, una opción en Ajustes que le diera dinero infinito para probar
@@ -1161,6 +1222,9 @@ Zona media sale y se abre, que al apagarlo vuelve el dinero de antes y que lo ga
   premios se prueba con un `AdService` falso. Conviene probarla en un móvil con la versión de
   depuración (anuncios de prueba) y, para ver el formulario de consentimiento, desde la UE o con la
   geografía de depuración de UMP.
+- **Las compras, sin probar con Google Play.** `PlayStore` se ha comprobado compilando (también la
+  versión R8) y siguiendo la guía de Google; la lógica se prueba con `FakeStore`. Hay que probarla
+  con testers de licencia en una prueba cerrada, con los productos ya creados en Play Console.
 - **El aviso de estación a tope, sin probar en un móvil.** La alarma, el aviso y su permiso se
   prueban con Robolectric. Conviene comprobar en un móvil que llega, y el permiso con Android 13 o
   más.

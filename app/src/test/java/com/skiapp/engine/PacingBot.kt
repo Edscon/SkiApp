@@ -20,11 +20,15 @@ import kotlin.random.Random
  *
  * Con [playSessions] juega unos minutos al día y entre medias cierra la app ([goOffline]). Entonces
  * conviene [wallRate]: cerrar la temporada mirando los Cristales por hora de reloj, no de juego.
+ *
+ * Con [buys] es el jugador que paga: al cerrar la primera temporada compra esos productos de la
+ * tienda con dinero real (`data/Products`), que le llegan como le llegarían de Play ([Shop.settle]).
  */
 class PacingBot(
     private val tapsPerSecond: Double = 2.0,
     private val turbo: Boolean = false,
     private val wallRate: Boolean = false,
+    private val buys: List<String> = emptyList(),
 ) {
 
     var state: GameState = GameEngine.newGame()
@@ -182,6 +186,10 @@ class PacingBot(
         if (moveOn) {
             stationOpenedAt[state.progress.station] = time
             stationOpenedAtWall[state.progress.station] = wall
+        }
+        if (number == 1 && buys.isNotEmpty()) {
+            val paid = buys.mapIndexed { i, id -> StorePurchase("bot-$i", listOf(id), PurchaseState.PURCHASED) }
+            state = Shop.settle(state, paid).state
         }
         val perks = ArrayList<String>()
         while (true) {

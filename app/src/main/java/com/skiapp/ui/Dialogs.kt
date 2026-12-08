@@ -191,7 +191,11 @@ fun SettingsDialog(
             onDismissRequest = { confirmReset = false },
             containerColor = Color.White,
             title = { Text(stringResource(R.string.reset_title), color = Palette.Ink) },
-            text = { Text(stringResource(R.string.reset_body), color = Palette.Ink) },
+            // Lo comprado con dinero real se queda: el ×2, y los Cristales comprados vuelven todos.
+            text = {
+                val bought = state.purchases.doubleIncome || state.purchases.crystalsBought > 0
+                Text(stringResource(if (bought) R.string.reset_body_bought else R.string.reset_body), color = Palette.Ink)
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
