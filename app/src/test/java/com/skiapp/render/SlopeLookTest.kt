@@ -1,7 +1,5 @@
 package com.skiapp.render
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import com.skiapp.data.Difficulty
 import com.skiapp.data.Stations
 import org.junit.Assert.assertEquals
@@ -97,11 +95,5 @@ class SlopeLookTest {
         }
         // El borde de color deja interior incluso en el centro de la pista más estrecha (≥ 3 dp).
         assertTrue(2f * (Layout.slopeHalfWidthDp(1) - MountainRenderer.SLOPE_EDGE_DP) >= 3f)
-    }
-
-    private fun contrast(a: Color, b: Color): Float {
-        val la = a.luminance()
-        val lb = b.luminance()
-        return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
     }
 }

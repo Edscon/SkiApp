@@ -488,8 +488,9 @@ class MountainRenderer(private val density: Float) {
         val count = sim.chairCount[i]
         when (SkierSim.visualOf(type)) {
             SkierSim.VISUAL_CONVEYOR -> {
-                // Cinta: banda ancha con marcas blancas que avanzan.
-                drawLine(Palette.Conveyor, b, tp, dp(5f), StrokeCap.Round)
+                // Cinta: banda ancha gris oscuro (se ve construida sobre la nieve y la plaza) con
+                // marcas blancas que avanzan.
+                drawLine(Palette.Conveyor, b, tp, dp(CONVEYOR_DP), StrokeCap.Round)
                 val n = Offset(geo.nx, geo.ny) * dp(2f)
                 for (k in 0 until count) {
                     val t = sim.chairT(i, k)
@@ -518,12 +519,14 @@ class MountainRenderer(private val density: Float) {
                 drawLine(Palette.Cable, b, tp, dp(1.6f + 0.1f * seats))
                 val hang = dp(SkierSim.CHAIR_HANG_DP)
                 val half = dp(seats * SkierSim.CHAIR_SEAT_DP / 2f + 0.8f)
+                // Más finas y más claras que el cable: a 360 dp no parecen una escalera y los
+                // pasajeros (puntos) se distinguen del asiento.
                 for (k in 0 until count) {
                     val t = sim.chairT(i, k)
                     val cx = cam.sx(geo.x(t))
                     val cy = cam.sy(by + (geo.ty - by) * t)
-                    drawLine(Palette.Cable, Offset(cx, cy), Offset(cx, cy + hang), dp(1f))
-                    drawLine(Palette.Cable, Offset(cx - half, cy + hang), Offset(cx + half, cy + hang), dp(1.8f), StrokeCap.Round)
+                    drawLine(Palette.Chair, Offset(cx, cy), Offset(cx, cy + hang), dp(CHAIR_HANGER_DP))
+                    drawLine(Palette.Chair, Offset(cx - half, cy + hang), Offset(cx + half, cy + hang), dp(CHAIR_SEAT_LINE_DP), StrokeCap.Round)
                 }
             }
             SkierSim.VISUAL_CABIN -> {
@@ -547,7 +550,8 @@ class MountainRenderer(private val density: Float) {
                 }
             }
             else -> {
-                // Teleférico: doble cable y cabinas grandes, rojas, con su franja de ventanas.
+                // Teleférico: doble cable y cabinas grandes, blancas con una franja roja abajo (no
+                // se confunden con las pistas rojas), con su franja de ventanas.
                 towers(b, tp, CABIN_TOWER_DP)
                 val off = Offset(geo.nx, geo.ny) * dp(1.4f)
                 drawLine(Palette.Cable, b - off, tp - off, dp(1.4f))
@@ -562,8 +566,9 @@ class MountainRenderer(private val density: Float) {
                     val cy = cam.sy(by + (geo.ty - by) * t)
                     drawLine(Palette.Cable, Offset(cx, cy), Offset(cx, cy + hang), dp(1.3f))
                     val tl = Offset(cx - w / 2f, cy + hang)
-                    drawRoundRect(Palette.Tram, tl, Size(w, h), corner)
-                    windowBand(tl.x + dp(1.6f), tl.y + dp(2f), w - dp(3.2f), h * 0.4f, Palette.Snow, sim.chairLoad(i, k), TRAM_HEADS)
+                    drawRoundRect(Palette.Snow, tl, Size(w, h), corner)
+                    drawRoundRect(Palette.Tram, Offset(tl.x, tl.y + h * (1f - TRAM_BAND)), Size(w, h * TRAM_BAND), corner)
+                    windowBand(tl.x + dp(1.6f), tl.y + dp(1.5f), w - dp(3.2f), h * 0.4f, Palette.Window, sim.chairLoad(i, k), TRAM_HEADS)
                     drawRoundRect(Palette.Cable, tl, Size(w, h), corner, style = stroke(dp(1.1f)))
                 }
             }
@@ -582,8 +587,8 @@ class MountainRenderer(private val density: Float) {
         val arm = dp(TOWER_ARM_DP)
         for (k in 0 until n) {
             val p = b + (tp - b) * (Layout.towerAtDp(k, n, lenDp) / lenDp)
-            drawLine(Palette.Post, p, Offset(p.x, p.y + h), dp(1.4f))
-            drawLine(Palette.Post, Offset(p.x - arm, p.y), Offset(p.x + arm, p.y), dp(1.2f), StrokeCap.Round)
+            drawLine(Palette.Cable, p, Offset(p.x, p.y + h), dp(TOWER_POST_DP))
+            drawLine(Palette.Cable, Offset(p.x - arm, p.y), Offset(p.x + arm, p.y), dp(TOWER_ARM_LINE_DP), StrokeCap.Round)
         }
     }
 
@@ -962,6 +967,16 @@ class MountainRenderer(private val density: Float) {
         const val BADGE_UP_DP = 14f
         /** Medio brazo de las torres de los remontes (dp). */
         const val TOWER_ARM_DP = 2.5f
+        /** Grosor del poste y del brazo de las torres (dp). */
+        const val TOWER_POST_DP = 1.7f
+        const val TOWER_ARM_LINE_DP = 1.5f
+        /** Ancho de la cinta transportadora (dp). */
+        const val CONVEYOR_DP = 5.5f
+        /** Grosor de la percha y del asiento de las sillas (dp). */
+        const val CHAIR_HANGER_DP = 0.9f
+        const val CHAIR_SEAT_LINE_DP = 1.3f
+        /** Parte de la cabina del teleférico que lleva la franja roja, abajo. */
+        const val TRAM_BAND = 0.4f
         /** Alto de las torres bajo el cable (dp): las del telesquí, bajas; las de cabinas, más altas. */
         const val TBAR_TOWER_DP = 5f
         const val CHAIR_TOWER_DP = 7f

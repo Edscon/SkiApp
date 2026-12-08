@@ -1,7 +1,7 @@
 # Mejora visual 2
 
 **Estado:** elegido en la parada (apartado 4): pistas B, remontes A, esquiadores B, montaña B,
-plaza B y vida A. Hecha la fase 1 (pistas); siguen las fases 2 a 5 (apartado 5).
+plaza B y vida A. Hechas las fases 1 (pistas) y 2 (remontes); siguen las 3 a 5 (apartado 5).
 
 Objetivo: que la estación se vea más bonita y más viva, en las dos estaciones y en todas las zonas
 (las pistas, los remontes y teleféricos, los esquiadores, la montaña y el pueblo), sin perder la
@@ -207,4 +207,42 @@ barata: entre un 4 y un 32 % grabado y entre un 7 y un 27 % pintado.
 
 Al abrir una zona, mientras se mueve la cámara, las cintas se rehacen en cada frame: tres por pista
 en vez de una, durante 1,6 s.
+
+### Fase 2 · Remontes y teleféricos (A)
+
+![Remontes: antes y después](img/visual2/fases/2_remontes.png)
+
+En la hoja, «después» lleva también las pistas de la fase 1.
+
+Qué cambia:
+
+- La cinta transportadora es gris medio (`Palette.Conveyor`) y algo más ancha (5,5 dp), con sus
+  marcas blancas. Sobre la nieve pasa de 1,5:1 a 2,9:1: ya se ve construida.
+- Las sillas de los telesillas son más finas (percha de 0,9 dp, asiento de 1,3 dp) y más claras que
+  el cable (`Palette.Chair`). A 360 dp, las de 4 y 6 plazas ya no parecen una escalera, y los
+  pasajeros se distinguen del asiento (3,3:1).
+- Las cabinas del teleférico son blancas, con una franja roja abajo y las ventanas azul claro: ya no
+  se confunden con las pistas rojas.
+- Las torres son del color del cable y algo más gruesas (poste de 1,7 dp, brazo de 1,5 dp).
+- Nada cambia de sitio: las sillas, las cabinas y las torres van donde iban.
+
+Tests:
+
+- Nuevo en `LiftLookTest`: la cinta se ve sobre la nieve y sobre la plaza (al menos 2,5:1), y sus
+  marcas sobre ella; las sillas se ven sobre la nieve (al menos 3:1) y los pasajeros sobre la silla
+  (al menos 3:1).
+- El contraste lo calcula `contrast()` (`Contrast.kt`), que comparten los tests de render.
+- 314 tests, ninguno falla.
+
+Rendimiento (como en la fase 1):
+
+| Medida | Antes (`d548839`) | Fase 2 |
+|---|---|---|
+| `renderer.draw` grabado | 357 µs | 242 µs (−32 %) |
+| `renderer.draw` pintado en la CPU | 6,57 ms | 5,17 ms (−21 %) |
+| Bytes creados en cada frame | 289–292 | 204–237 |
+
+La mejor de tres rondas alternas. En proporción a la base, igual que la fase 1 al grabar y algo más
+al pintar (de un 73 a un 79 % de lo de antes): la franja roja es un rectángulo más por cabina del
+teleférico. Todo junto sigue por debajo de antes.
 

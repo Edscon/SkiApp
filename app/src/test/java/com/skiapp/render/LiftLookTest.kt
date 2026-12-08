@@ -10,13 +10,30 @@ import kotlin.math.hypot
 /**
  * Cómo se ven los remontes, en cualquier estación y con cualquier zoom: dos sillas o cabinas
  * seguidas no se pisan, las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la
- * insignia «+k» no tapa cables, señales ni colas.
+ * insignia «+k» no tapa cables, señales ni colas. La cinta y las sillas se ven sobre la nieve, y los
+ * pasajeros sobre la silla.
  */
 class LiftLookTest {
 
     /** Pantallas de móvil en vertical (dp): la más estrecha y una grande. */
     private val screens = listOf(360f to 640f, 411f to 860f)
     private val rect = FloatArray(4)
+
+    @Test
+    fun `la cinta y las sillas se ven y los pasajeros se distinguen de la silla`() {
+        // La cinta transportadora va por la nieve y por la plaza, con marcas blancas que avanzan.
+        for ((name, back) in listOf("la nieve" to Palette.Snow, "la plaza" to Palette.Plaza)) {
+            val c = contrast(Palette.Conveyor, back)
+            assertTrue("cinta sobre $name a ${"%.2f".format(c)}:1", c >= 2.5f)
+        }
+        val marks = contrast(Palette.Snow, Palette.Conveyor)
+        assertTrue("marcas sobre la cinta a ${"%.2f".format(marks)}:1", marks >= 2.5f)
+        // Las sillas, más claras que el cable, se ven sobre la nieve y dejan ver a sus pasajeros.
+        val chair = contrast(Palette.Chair, Palette.Snow)
+        assertTrue("silla sobre la nieve a ${"%.2f".format(chair)}:1", chair >= 3f)
+        val riders = contrast(Palette.Ink, Palette.Chair)
+        assertTrue("pasajeros sobre la silla a ${"%.2f".format(riders)}:1", riders >= 3f)
+    }
 
     @Test
     fun `dos sillas o cabinas seguidas no se pisan`() {

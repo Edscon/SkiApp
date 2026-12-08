@@ -1253,6 +1253,13 @@ contraste de los puntos y del borde sobre el interior de cada pista. De paso, `s
 crea un objeto en cada frame. Antes y después:
 [docs/img/visual2/fases/1_pistas.png](docs/img/visual2/fases/1_pistas.png).
 
+**Fase 2, remontes (A).** La cinta transportadora es gris medio y se ve construida (2,9:1 sobre la
+nieve, antes 1,5:1). Las sillas, más finas y más claras que el cable, ya no parecen una escalera y
+dejan ver a sus pasajeros. El teleférico es blanco con una franja roja abajo: ya no se confunde con
+las pistas rojas. Las torres se ven más. Nada cambia de sitio. Test nuevo en `LiftLookTest`: el
+contraste de la cinta y de las sillas. Con las pistas, 357 → 242 µs grabado y 6,6 → 5,2 ms pintado.
+Antes y después: [docs/img/visual2/fases/2_remontes.png](docs/img/visual2/fases/2_remontes.png).
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render

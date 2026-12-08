@@ -16,8 +16,6 @@ object Palette {
     val Walkway = Color(0xFFE3E9F0)
     /** Ventanas de las cabinas. */
     val Window = Color(0xFFDCE8F5)
-    /** Torres de los remontes. */
-    val Post = Color(0xFF8C9AAE)
     /** Puntos y texto. */
     val Ink = Color(0xFF1F2A44)
     /** Texto secundario: contraste ≥ 4,5:1 sobre blanco, cielo y gris claro. */
@@ -40,7 +38,10 @@ object Palette {
     val Star = Color(0xFFDE7300)
     val Alert = Color(0xFFE53935)
     val Cable = Color(0xFF4A5568)
-    val Conveyor = Color(0xFFC9D3DF)
+    /** Cinta transportadora: gris medio, se ve construida sobre la nieve y la plaza (≥ 2,5:1). */
+    val Conveyor = Color(0xFF8C9AAE)
+    /** Sillas de los telesillas: más claras que el cable, para que se vean sus pasajeros (≥ 3:1). */
+    val Chair = Color(0xFF6B7A90)
     val Dashed = Color(0xFFAFBCCC)
     val DashedFaint = Color(0xFFC9D3DF)
     val Building = Color(0xFF5B6B82)
@@ -50,7 +51,7 @@ object Palette {
     /** Snowpark: morado. */
     val Park = Color(0xFF8E44AD)
     val ParkShadow = Color(0xFF5E2B74)
-    /** Cabinas del teleférico. */
+    /** La franja de abajo de las cabinas del teleférico, que son blancas. */
     val Tram = Color(0xFFD64545)
     /** Glaciar y lago helado (solo decorativos). */
     val Ice = Color(0xFFE3F0FB)
