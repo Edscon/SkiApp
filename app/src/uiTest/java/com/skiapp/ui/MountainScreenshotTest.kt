@@ -9,11 +9,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.skiapp.engine.Economy
-import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.render.Camera
 import com.skiapp.render.Layout
-import com.skiapp.render.Selection
 import com.skiapp.ui.theme.SkiTheme
 import org.junit.Rule
 import org.junit.Test
@@ -39,17 +37,9 @@ class MountainScreenshotTest {
 
     private val dir = File(System.getProperty("skiapp.screenshotDir") ?: "build/screenshots").apply { mkdirs() }
 
-    private fun shot(
-        name: String,
-        state: GameState,
-        selection: Selection? = null,
-        prewarm: Float = 150f,
-        intro: Boolean = false,
-        frames: Int = 40,
-        /** Compra a mitad: tras [frames] frames la partida pasa a ser esta y se dejan otros [framesAfter]. */
-        then: GameState? = null,
-        framesAfter: Int = 0,
-    ) {
+    private fun shot(situation: Situation) {
+        val state = situation.state
+        val name = "mountain_${situation.name}"
         val eco = Economy.of(state)
         println(
             "$name: demanda=${eco.demand.toInt()} capacidad=${eco.capacity.toInt()} (remontes ${eco.liftCapacity.toInt()}, " +
@@ -62,20 +52,20 @@ class MountainScreenshotTest {
                 MountainView(
                     state = current,
                     eco = Economy.of(current),
-                    selection = selection,
+                    selection = situation.selection,
                     onTicketTap = { 0.0 },
                     onSelect = {},
                     modifier = Modifier.fillMaxSize(),
-                    prewarmSeconds = prewarm,
-                    intro = intro,
+                    intro = situation.intro,
                 )
             }
         }
         // Unos frames para que el bucle se asiente después del precalentamiento.
-        repeat(frames) { compose.mainClock.advanceTimeByFrame() }
+        repeat(situation.frames) { compose.mainClock.advanceTimeByFrame() }
+        val then = situation.then
         if (then != null) {
             current = then
-            repeat(framesAfter) { compose.mainClock.advanceTimeByFrame() }
+            repeat(situation.framesAfter) { compose.mainClock.advanceTimeByFrame() }
         }
         compose.onRoot().captureRoboImage(File(dir, "$name.png").path)
     }
@@ -96,82 +86,47 @@ class MountainScreenshotTest {
     }
 
     @Test
-    fun inicio() = shot("mountain_01_inicio", GameEngine.newGame().copy(generators = mapOf("taquillero" to 2), taps = 40))
+    fun inicio() = shot(MountainSituations.inicio)
 
     @Test
-    fun colaEnLaCinta() = shot(
-        "mountain_02_cola",
-        GameEngine.newGame().copy(generators = mapOf("taquillero" to 9, "cartel" to 1), reputation = 1.5),
-    )
+    fun colaEnLaCinta() = shot(MountainSituations.cola)
 
     @Test
-    fun zonaMedia() = shot(
-        "mountain_03_zona_media",
-        GameEngine.newGame().copy(
-            zone = 2,
-            generators = mapOf("taquillero" to 25, "cartel" to 12, "web" to 2),
-            lifts = mapOf("debutantes" to 3, "prado" to 2, "collado" to 2, "bosque" to 1),
-            slopes = mapOf("conejo" to 4, "ardilla" to 2, "prado" to 3, "mirador" to 1, "pinar" to 2, "collado" to 1, "bosque" to 1),
-            reputation = 4.0,
-        ),
-        selection = Selection.Slope("prado"),
-    )
+    fun zonaMedia() = shot(MountainSituations.zonaMedia)
 
     @Test
-    fun cumbre() = shot(
-        "mountain_04_cumbre",
-        GameEngine.newGame().copy(
-            zone = 3,
-            generators = mapOf("taquillero" to 100, "cartel" to 100, "web" to 25, "autobus" to 10),
-            lifts = mapOf("debutantes" to 6, "prado" to 5, "collado" to 5, "bosque" to 6, "cumbre" to 4, "glaciar" to 5),
-            slopes = mapOf(
-                "conejo" to 8, "ardilla" to 7, "prado" to 8, "mirador" to 7, "pinar" to 7, "collado" to 6,
-                "bosque" to 7, "rebeco" to 6, "cumbre" to 6, "aguila" to 5, "glaciar" to 6, "diablo" to 5,
-            ),
-            services = mapOf("cafeteria" to 50, "alquiler" to 40, "escuela" to 30, "tienda" to 20, "restaurante" to 10),
-            reputation = 4.5,
-        ),
-    )
+    fun cumbre() = shot(MountainSituations.cumbre)
 
     @Test
-    fun granEstacionLlegada() = shot("mountain_05_gran_llegada", GreatFixtures.valle, intro = true, frames = 78)
+    fun granEstacionLlegada() = shot(MountainSituations.granLlegada)
 
     @Test
-    fun granEstacionValle() = shot("mountain_06_gran_valle", GreatFixtures.valle)
+    fun granEstacionValle() = shot(MountainSituations.granValle)
 
     @Test
-    fun granEstacionLagos() = shot("mountain_07_gran_lagos", GreatFixtures.lagos, selection = Selection.Slope("parque"))
+    fun granEstacionLagos() = shot(MountainSituations.granLagos)
 
     @Test
-    fun granEstacionPicos() = shot("mountain_08_gran_picos", GreatFixtures.picos, selection = Selection.Lift("teleferico"))
+    fun granEstacionPicos() = shot(MountainSituations.granPicos)
 
     @Test
-    fun cuelloDeBotellaEnLasPistas() = shot(
-        "mountain_09_pistas_llenas",
-        GameEngine.newGame().copy(
-            generators = mapOf("taquillero" to 25, "cartel" to 12),
-            lifts = mapOf("debutantes" to 4),
-            slopes = mapOf("conejo" to 1),
-        ),
-    )
+    fun cuelloDeBotellaEnLasPistas() = shot(MountainSituations.pistasLlenas)
 
     @Test
-    fun granEstacionGlaciar() = shot("mountain_10_gran_glaciar", GreatFixtures.glaciar)
+    fun granEstacionGlaciar() = shot(MountainSituations.granGlaciar)
 
     /** El remonte del Valle pasa de telesilla a telecabina con gente subiendo. */
     @Test
-    fun mejoraAMitad() {
-        val v = GreatFixtures.valle
-        shot("mountain_11_mejora_telecabina", v, then = v.copy(lifts = v.lifts + ("valle" to 6)), framesAfter = 60)
-    }
+    fun mejoraAMitad() = shot(MountainSituations.mejoraAMitad)
 
     /** Primer plano de la entrada del teleférico del Valle con su cola, en los Picos: la plaza entera y lo mismo encima. */
     @Test
     @Config(sdk = [35], qualifiers = "w392dp-h420dp-xxxhdpi")
     fun entradaDelTelefericoConCola() {
-        val s = GreatFixtures.picos
+        val sit = MountainSituations.telefericoCola
+        val s = sit.state
         val lift = s.station.map.lift("valle")
-        shot("mountain_12_teleferico_cola", s)
-        closeUp(File(dir, "mountain_12_teleferico_cola.png"), s, lift.bottom.x, s.station.map.plazaTop, 150f, 2f * Layout.PLAZA_DP)
+        shot(sit)
+        closeUp(File(dir, "mountain_${sit.name}.png"), s, lift.bottom.x, s.station.map.plazaTop, 150f, 2f * Layout.PLAZA_DP)
     }
 }

@@ -63,7 +63,11 @@ import java.time.ZoneOffset
 @Config(sdk = [35], qualifiers = "w392dp-h850dp-xhdpi")
 class ShopScreenTest {
 
-    @get:Rule
+    /** Con `-Pscreen=…`, las capturas se sacan a otro tamaño de pantalla. */
+    @get:Rule(order = 0)
+    val size = ScreenSizeRule()
+
+    @get:Rule(order = 1)
     val compose = createComposeRule()
 
     private val context = ApplicationProvider.getApplicationContext<Context>()

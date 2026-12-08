@@ -79,7 +79,11 @@ import java.io.File
 @Config(sdk = [35], qualifiers = "w392dp-h850dp-xhdpi")
 class GameScreenTest {
 
-    @get:Rule
+    /** Con `-Pscreen=…`, las capturas se sacan a otro tamaño de pantalla. */
+    @get:Rule(order = 0)
+    val size = ScreenSizeRule()
+
+    @get:Rule(order = 1)
     val compose = createComposeRule()
 
     private val dir = File(System.getProperty("skiapp.screenshotDir") ?: "build/screenshots").apply { mkdirs() }

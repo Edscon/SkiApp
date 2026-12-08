@@ -225,7 +225,7 @@ cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 ./gradlew test -PuiTests
 ```
 
-Añade 103 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 116 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las
 fichas, el aviso offline, el de la partida ilegible, los ajustes (también con la letra al 130 % y al
@@ -253,11 +253,15 @@ una vez al día y nunca encima de una hoja; «Ver» abre Progreso ya en «Compra
 reiniciar con compras.
 `BuildingPlacementTest` comprueba que el renderer dibuja los edificios donde los vigilan `DotRules`
 y `BaseLookTest` (con las mismas funciones de `Layout`). `ManifestTest` comprueba que Android ve la
-app como juego (`CATEGORY_GAME`). También guardan capturas en `app/screenshots/`, entre ellas la
-llegada a la Gran Estación y sus cuatro zonas con estados sacados de la partida del bot, los dos
-cuellos de botella, una mejora a mitad y un primer plano de la entrada del teleférico con cola. Son
-más lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan
-con `-PuiTests`. Las capturas no se comparan con nada: hay que mirarlas.
+app como juego (`CATEGORY_GAME`). `RenderCostTest` mide lo que cuesta un frame de la montaña (ver
+[Rendimiento](#rendimiento)). `PhoneShotsTest` saca las 12 situaciones de la montaña en la pantalla
+entera, al tamaño de un móvil. Con `-Pscreen=w360dp-h640dp` (`ScreenSizeRule`), esas capturas y las
+de la galería salen a otro tamaño, en `app/screenshots/w360dp-h640dp/`. También guardan capturas en
+`app/screenshots/`, entre ellas la llegada a la Gran Estación y sus cuatro zonas con estados sacados
+de la partida del bot, los dos cuellos de botella, una mejora a mitad y un primer plano de la
+entrada del teleférico con cola. Son más lentos y la primera vez descargan la imagen de Android de
+Robolectric, así que solo se compilan con `-PuiTests`. Las capturas no se comparan con nada: hay que
+mirarlas.
 
 Todo junto, unos 8 min:
 
@@ -500,6 +504,11 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
 - **Medido en la JVM** (`SkierSimTest`, `PreviewCacheTest`), con la estación más grande (la Gran
   Estación con los Picos, 387 puntos): el `prewarm` tarda unos 23 ms y un paso de frame, 14 µs.
   «Ingresos ahora» cuesta 3–5 µs por tarjeta, y leerlo de la caché, 0,2–0,3 µs.
+- **El dibujo, medido en la JVM** (`RenderCostTest`, con `-PuiTests`), con la misma estación en el
+  lienzo de la montaña de un móvil de 392 × 850: `renderer.draw` graba el frame en unos 320 µs (lo
+  que mide su traza en el móvil) y lo pinta en la CPU en unos 6,2 ms (en el móvil lo pinta la GPU,
+  en otro hilo). `sim.step` no crea ningún objeto. `renderer.draw` crea unos 290 bytes: los del
+  `VectorPainter` de Compose al pintar los iconos de los edificios.
 - **El `prewarm` no se ha tocado.** Con menos segundos o pasos más largos, la estación se vería
   distinta al abrir (otros puntos en otros sitios), y la regla era cambiarlo solo si la imagen
   quedaba igual. En un móvil puede tardar varias veces más que en la JVM, así que conviene medirlo
@@ -1204,6 +1213,29 @@ la app.
 `GameEngineTest` y `GameViewModelTest` comprueban que lo gastado vuelve (también con Máx), que la
 Zona media sale y se abre, que al apagarlo vuelve el dinero de antes y que lo ganado no cambia;
 `GameScreenTest`, el interruptor de Ajustes.
+
+## Mejora visual 2
+
+Segunda ronda para que la estación se vea más bonita y más viva, sin cambiar el juego. Va por
+fases, cada una en su commit; el detalle está en [docs/visual2.md](docs/visual2.md).
+
+**Fase 0, diagnóstico.** Sin tocar la app:
+
+- Capturas de antes, a 360 × 640 y a 392 × 850, en `docs/img/visual2/antes/`: las 12 situaciones
+  de `MountainScreenshotTest` (solo la montaña, del tamaño que tiene en cada móvil) y la galería de
+  arriba. Las saca `PhoneShotsTest`; con `-Pscreen=w360dp-h640dp`, a otro tamaño.
+- `renderer.draw` ya tiene medida en la JVM (`RenderCostTest`). Con la Gran Estación y los Picos,
+  graba un frame en unos 320 µs y lo pinta en la CPU en unos 6,2 ms; `sim.step` tarda 25 µs. El
+  renderer no crea objetos en cada frame. Los iconos de los edificios sí, unos 65 bytes cada uno:
+  los crea el `VectorPainter` de Compose.
+- Lo más importante que se ha visto:
+  - En las pistas negras no se ven los esquiadores: punto azul marino sobre negro, 1,3:1.
+  - La cinta construida se ve menos que un remonte sin construir.
+  - El teleférico es del mismo rojo que las pistas rojas.
+  - A 360 dp, las sillas de 4 y 6 plazas parecen una escalera.
+  - La montaña es muy pálida: nieve sobre cielo, 1,13:1.
+  - A 360 × 640, el rótulo de la Zona media sale cortado y medio tapado por el aviso de cuello de
+    botella.
 
 ## Limitaciones conocidas
 

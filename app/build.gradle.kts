@@ -113,11 +113,17 @@ if (uiTests) {
 // ejecutan con `./gradlew test -Ppacing`. Los hitos de la primera temporada (PacingTest) van siempre.
 val pacing = providers.gradleProperty("pacing").isPresent
 
+// Con `-Pscreen=w360dp-h640dp`, los tests de capturas que llevan ScreenSizeRule se dibujan a ese
+// tamaño y guardan sus capturas en app/screenshots/w360dp-h640dp/.
+val screen = providers.gradleProperty("screen").orNull
+
 tasks.withType<Test>().configureEach {
     if (!pacing) exclude("**/PacingFullGameTest*")
     // Si un test se cuelga (p. ej. un bucle de coroutines que no se para), Gradle lo corta a los 10 min.
     timeout = Duration.ofMinutes(10)
-    systemProperty("skiapp.screenshotDir", layout.projectDirectory.dir("screenshots").asFile.absolutePath)
+    val shots = if (screen == null) "screenshots" else "screenshots/$screen"
+    systemProperty("skiapp.screenshotDir", layout.projectDirectory.dir(shots).asFile.absolutePath)
+    if (screen != null) systemProperty("skiapp.screen", screen)
     systemProperty("robolectric.graphicsMode", "NATIVE")
     systemProperty("roborazzi.test.record", "true")
     maxHeapSize = "3g"
