@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -101,6 +102,12 @@ class MountainRenderer(private val density: Float) {
     private val tintLocked = ColorFilter.tint(Palette.Muted)
     /** Trazos ya creados, por grosor, discontinuidad y punta (sin cajas: no crea objetos al dibujar). */
     private val strokes = SparseArray<Stroke>()
+    /**
+     * Las pinturas de los puntos normales y de su aro, ya preparadas: así no se cambia de color en
+     * cada punto (con una sola pintura, el aro blanco y el punto azul marino se turnan).
+     */
+    private val dotPaint = Paint().apply { color = Palette.Ink }
+    private val ringPaint = Paint().apply { color = Palette.Snow }
 
     private val labelStyle = TextStyle(fontSize = 12.sp, color = Palette.Ink, fontWeight = FontWeight.Medium)
     private val legendStyle = TextStyle(fontSize = 11.sp, color = Palette.Muted)
@@ -298,26 +305,7 @@ class MountainRenderer(private val density: Float) {
         )
 
         // --- Esquiadores ---
-        val r = dp(DOT_RADIUS_DP)
-        for (d in 0 until SkierSim.N) {
-            val st = sim.state[d]
-            if (st == SkierSim.FREE) continue
-            // Dentro de una cabina cerrada no se ven; al aparecer o irse, con fundido.
-            val a = sim.alpha[d].coerceIn(0f, 1f)
-            if (a <= 0.01f) continue
-            val w = sim.wait[d]
-            var color = Palette.Ink
-            var radius = r
-            if (st == SkierSim.QUEUE || (st == SkierSim.LEAVE && sim.angry[d])) {
-                if (w >= SkierSim.PATIENCE_RED || sim.angry[d]) {
-                    color = Palette.Alert
-                    radius = r * (1f + 0.3f * (0.5f + 0.5f * sin(time * 10f + d)))
-                } else if (w >= SkierSim.PATIENCE_ORANGE) {
-                    color = Palette.Accent
-                }
-            }
-            drawCircle(color, radius, Offset(cam.sx(sim.x[d]), cam.sy(sim.y[d])), alpha = a)
-        }
+        drawSkiers(sim, cam, time)
 
         // --- Rótulo de la zona siguiente ---
         zoneRectValid = false
@@ -373,7 +361,7 @@ class MountainRenderer(private val density: Float) {
                 Palette.Snow.copy(alpha = 0.85f), Offset(x0 - dp(6f), y0 - dp(3f)),
                 Size(lay.size.width + dp(22f), lay.size.height + dp(6f)), CornerRadius(dp(8f)),
             )
-            drawCircle(Palette.Ink, r, Offset(x0 + dp(2f), y0 + lay.size.height / 2f))
+            drawCircle(Palette.Ink, dp(DOT_RADIUS_DP), Offset(x0 + dp(2f), y0 + lay.size.height / 2f))
             drawText(lay, topLeft = Offset(x0 + dp(10f), y0))
         }
 
@@ -444,6 +432,44 @@ class MountainRenderer(private val density: Float) {
                 slot.zone == s.zone + 1 -> drawPath(path, Palette.DashedFaint, style = stroke(dp(1.5f), dash = 2))
                 // Solo en la llegada: lo que habrá más arriba, apenas insinuado.
                 else -> drawPath(path, Palette.DashedFaint.copy(alpha = reveal), style = stroke(dp(1.5f), dash = 2))
+            }
+        }
+    }
+
+    /**
+     * Los esquiadores: puntos azul marino con un aro blanco fino, que se ven sobre cualquier fondo
+     * (las pistas, la nieve, la plaza, las sillas). En la cola se ponen naranjas a los 8 s y rojos,
+     * latiendo, a los 14 s. Dentro de una cabina cerrada no se ven; al aparecer o irse, con fundido.
+     * Van en su propia función para que `draw` no crezca.
+     */
+    private fun DrawScope.drawSkiers(sim: SkierSim, cam: Camera, time: Float) {
+        val r = dp(DOT_RADIUS_DP)
+        val ring = dp(DOT_RING_DP)
+        val canvas = drawContext.canvas
+        for (d in 0 until SkierSim.N) {
+            val st = sim.state[d]
+            if (st == SkierSim.FREE) continue
+            val a = sim.alpha[d].coerceIn(0f, 1f)
+            if (a <= 0.01f) continue
+            val c = Offset(cam.sx(sim.x[d]), cam.sy(sim.y[d]))
+            val w = sim.wait[d]
+            var color = Palette.Ink
+            var radius = r
+            if (st == SkierSim.QUEUE || (st == SkierSim.LEAVE && sim.angry[d])) {
+                if (w >= SkierSim.PATIENCE_RED || sim.angry[d]) {
+                    color = Palette.Alert
+                    radius = r * (1f + 0.3f * (0.5f + 0.5f * sin(time * 10f + d)))
+                } else if (w >= SkierSim.PATIENCE_ORANGE) {
+                    color = Palette.Accent
+                }
+            }
+            if (a >= 1f && radius == r && color == Palette.Ink) {
+                // Lo normal, con sus pinturas: el mismo dibujo con la mitad de llamadas al lienzo.
+                canvas.drawCircle(c, r + ring, ringPaint)
+                canvas.drawCircle(c, r, dotPaint)
+            } else {
+                drawCircle(Palette.Snow, radius + ring, c, alpha = a)
+                drawCircle(color, radius, c, alpha = a)
             }
         }
     }
@@ -928,6 +954,8 @@ class MountainRenderer(private val density: Float) {
     companion object {
         const val FOG_BAND_DP = 40f
         const val DOT_RADIUS_DP = 2.25f
+        /** Aro blanco alrededor de cada punto (dp): se ven sobre cualquier fondo. */
+        const val DOT_RING_DP = 0.8f
         /** Grosor del paseo de la plaza (dp). */
         const val WALKWAY_DP = 7f
         /** El pie del remonte en la plaza también se toca: hasta este alto sobre la plaza (dp). */

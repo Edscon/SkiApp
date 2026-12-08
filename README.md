@@ -1260,6 +1260,15 @@ las pistas rojas. Las torres se ven más. Nada cambia de sitio. Test nuevo en `L
 contraste de la cinta y de las sillas. Con las pistas, 357 → 242 µs grabado y 6,6 → 5,2 ms pintado.
 Antes y después: [docs/img/visual2/fases/2_remontes.png](docs/img/visual2/fases/2_remontes.png).
 
+**Fase 3, esquiadores (B).** Cada punto lleva un aro blanco fino y se ve sobre cualquier fondo: las
+negras, las sillas y la gente de la plaza. El naranja y el rojo de la cola se leen igual. Las eses
+van según la dificultad: anchas y lentas en las verdes, cortas en las negras, cada uno con su ritmo
+y siempre dentro de la cinta. Test nuevo en `SkierSimTest`: las eses no salen de la cinta en
+ninguna dificultad y son más cortas cuanto más difícil es la pista. Los puntos normales se dibujan
+con dos pinturas ya preparadas, así que el aro cuesta poco: con todo lo anterior, 310 → 262 µs
+grabado y 6,3 → 5,8 ms pintado. Antes y después:
+[docs/img/visual2/fases/3_esquiadores.png](docs/img/visual2/fases/3_esquiadores.png).
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render

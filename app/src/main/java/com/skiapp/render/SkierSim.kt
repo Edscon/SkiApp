@@ -1,6 +1,7 @@
 package com.skiapp.render
 
 import com.skiapp.data.Balance
+import com.skiapp.data.Difficulty
 import com.skiapp.data.LiftTypeDef
 import com.skiapp.data.StationDef
 import com.skiapp.engine.Bottleneck
@@ -61,7 +62,8 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     private val speedMul = FloatArray(N)
     private val lane = FloatArray(N)
     private val phase = FloatArray(N)
-    private val wobbleFreq = FloatArray(N)
+    /** Ritmo de las eses de cada uno, respecto al de su pista (±15 %). */
+    private val turnMul = FloatArray(N)
     private val laps = IntArray(N)
     private val seat = IntArray(N)
     private val seats = IntArray(N)
@@ -345,7 +347,7 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         speedMul[d] = 0.8f + rnd.nextFloat() * 0.4f
         lane[d] = rnd.nextFloat() * 2f - 1f
         phase[d] = rnd.nextFloat() * 6.283f
-        wobbleFreq[d] = 3f + rnd.nextFloat() * 3f
+        turnMul[d] = 0.85f + rnd.nextFloat() * 0.3f
         wait[d] = 0f
         angry[d] = false
         shown[d] = 0f
@@ -725,9 +727,9 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     }
 
     /**
-     * Baja por el centro al salir del nodo, se abre poco a poco por su carril (con un vaivén
-     * que sugiere los giros) y se vuelve a juntar al acabar. Nunca se sale de la pista, que también
-     * se estrecha en los extremos.
+     * Baja por el centro al salir del nodo, se abre poco a poco por su carril haciendo eses (anchas
+     * y lentas en las verdes, cortas en las negras: [swing]) y se vuelve a juntar al acabar. Nunca
+     * se sale de la pista, que también se estrecha en los extremos.
      */
     private fun stepSki(d: Int, dt: Float) {
         val j = slopeOf[d]
@@ -743,7 +745,7 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         val lenDp = g.length / wpd
         val sDp = tt * lenDp
         val half = if (slopeHalf[j] < 0f) Layout.slopeHalfWidthDp(slopeLevel[j]) else slopeHalf[j]
-        val swing = LANE_SHARE * lane[d] + WOBBLE_SHARE * sin(phase[d] + tt * wobbleFreq[d] * 6.283f)
+        val swing = swing(g.slot.difficulty, lane[d], phase[d], sDp, turnMul[d])
         val off = half * Layout.slopeTaper(sDp, lenDp) * Layout.skiSpread(sDp, lenDp) * swing * wpd
         val ddx = g.dx(tt)
         val ddy = g.dy(tt)
@@ -866,9 +868,36 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         const val HALF_SPEED_DP = 2f
         /** Para subir hay que estar en el pie del cable (con este margen, en dp). */
         const val BOARD_DP = 0.5f
-        /** Reparto del medio ancho de la pista: su carril y el vaivén (suman menos de 1). */
-        const val LANE_SHARE = 0.55f
-        const val WOBBLE_SHARE = 0.35f
+        /** Su carril y sus eses nunca pasan de esta parte del medio ancho de la pista. */
+        const val SWING_SHARE = 0.9f
+
+        /** Parte del medio ancho que ocupan las eses; el resto, hasta [SWING_SHARE], es su carril. */
+        fun turnShare(d: Difficulty): Float = when (d) {
+            Difficulty.GREEN -> 0.6f
+            Difficulty.BLUE -> 0.55f
+            Difficulty.RED -> 0.5f
+            Difficulty.BLACK -> 0.45f
+            Difficulty.PARK -> 0.5f
+        }
+
+        /** Lo que se baja en una ese entera (dp): anchas y lentas en las verdes, cortas en las negras. */
+        fun turnDp(d: Difficulty): Float = when (d) {
+            Difficulty.GREEN -> 30f
+            Difficulty.BLUE -> 24f
+            Difficulty.RED -> 18f
+            Difficulty.BLACK -> 13f
+            Difficulty.PARK -> 22f
+        }
+
+        /**
+         * Dónde va de lado un esquiador, en partes del medio ancho que le deja la pista (de −1 a 1):
+         * su carril ([lane], de −1 a 1) y las eses de su dificultad, a [sDp] dp de la salida, con su
+         * [phase] y su ritmo ([turnMul]). Nunca pasa de [SWING_SHARE].
+         */
+        fun swing(d: Difficulty, lane: Float, phase: Float, sDp: Float, turnMul: Float): Float {
+            val share = turnShare(d)
+            return (SWING_SHARE - share) * lane + share * sin(phase + sDp / (turnDp(d) * turnMul) * 6.283f)
+        }
         private const val QUEUE_ARRAY = 32
         const val MAX_CHAIRS = 64
         /** Al menos estas sillas en el cable, aunque vayan vacías. */

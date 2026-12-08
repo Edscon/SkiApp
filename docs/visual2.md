@@ -1,7 +1,8 @@
 # Mejora visual 2
 
 **Estado:** elegido en la parada (apartado 4): pistas B, remontes A, esquiadores B, montaña B,
-plaza B y vida A. Hechas las fases 1 (pistas) y 2 (remontes); siguen las 3 a 5 (apartado 5).
+plaza B y vida A. Hechas las fases 1 (pistas), 2 (remontes) y 3 (esquiadores); siguen la 4 y la 5
+(apartado 5).
 
 Objetivo: que la estación se vea más bonita y más viva, en las dos estaciones y en todas las zonas
 (las pistas, los remontes y teleféricos, los esquiadores, la montaña y el pueblo), sin perder la
@@ -246,3 +247,51 @@ La mejor de tres rondas alternas. En proporción a la base, igual que la fase 1 
 al pintar (de un 73 a un 79 % de lo de antes): la franja roja es un rectángulo más por cabina del
 teleférico. Todo junto sigue por debajo de antes.
 
+### Fase 3 · Esquiadores (B)
+
+![Esquiadores: antes y después](img/visual2/fases/3_esquiadores.png)
+
+En la hoja, «después» lleva también las fases 1 y 2.
+
+Qué cambia:
+
+- Cada esquiador lleva un aro blanco fino (0,8 dp) alrededor del punto. Se distingue sobre
+  cualquier fondo: el borde de las pistas negras, las sillas, el cable y la gente de la plaza.
+  Cada punto se dibuja con su aro encima del anterior, así que dos puntos juntos no se funden en una
+  mancha.
+- En la cola, el naranja de los 8 s y el rojo de los 14 s llevan el mismo aro y se leen igual.
+- Las eses van según la dificultad: anchas y lentas en las verdes (una ese entera cada 30 dp de
+  bajada, hasta el 60 % del medio ancho), más cerradas en las azules (24 dp) y en las rojas (18 dp),
+  y cortas en las negras (13 dp, el 45 %). El snowpark, entre la azul y la roja. Antes, todos hacían
+  de 3 a 6 vaivenes por pista, fuese larga o corta.
+- Cada uno lleva su propio ritmo (un 15 % arriba o abajo del de su pista), para que no bajen al
+  paso. Su carril y sus eses juntos nunca pasan del 90 % del medio ancho, como antes: no se salen
+  de la cinta.
+
+Tests:
+
+- Nuevo en `SkierSimTest`: el carril y las eses juntos nunca pasan del 90 % del medio ancho, en
+  ninguna dificultad y con cualquier carril, fase y ritmo; y de verde a negra las eses son más
+  cortas y nunca más anchas.
+- `DotRules` sigue pasando: ningún punto se sale de su pista ni va más deprisa de lo que puede,
+  tampoco de lado en las negras.
+- 315 tests, ninguno falla. Las capturas no cambian al dibujar los puntos normales con sus propias
+  pinturas (abajo): son iguales píxel a píxel.
+
+Rendimiento, la mejor de tres rondas alternas de las tres versiones:
+
+| Medida | Antes (`d548839`) | Fase 2 | Fase 3 |
+|---|---|---|---|
+| `renderer.draw` grabado | 310 µs | 252 µs | 262 µs (−15 %) |
+| `renderer.draw` pintado en la CPU | 6,27 ms | 5,15 ms | 5,78 ms (−8 %) |
+| Bytes creados en cada frame | 289–295 | 206–242 | 204–237 |
+
+Los porcentajes son respecto a antes. El aro es un círculo blanco más por punto (389 en esta
+partida). Respecto a la fase 2, la fase 3 cuesta un 4–8 % más al grabar y un 12–17 % más al pintar,
+según la tanda: 4 rondas contra la fase 2 sola dieron 252 → 271 µs y 5,07 → 5,90 ms.
+
+Con una sola pintura para todo, el aro blanco y el punto azul marino se turnan, y cada cambio de
+color es una llamada más al lienzo: así, el aro costaba un 25 % más al grabar. Los puntos normales
+(azul marino y sin fundido) se dibujan ahora con dos pinturas ya preparadas, una para el aro y otra
+para el punto. El dibujo es el mismo con la mitad de llamadas. Los de la cola en naranja o rojo y
+los que aparecen o se van siguen con la de siempre.

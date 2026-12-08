@@ -1,5 +1,6 @@
 package com.skiapp.render
 
+import com.skiapp.data.Difficulty
 import com.skiapp.data.StationDef
 import com.skiapp.data.Stations
 import com.skiapp.engine.Bottleneck
@@ -42,6 +43,26 @@ class SkierSimTest {
             sum += maxOf(0, sim.queueLen[cinta] - sim.boardSlots(cinta))
         }
         return sum / steps
+    }
+
+    @Test
+    fun `las eses no salen de la cinta y son mas cortas en las negras`() {
+        // Carril y eses juntos nunca pasan del 90 % del medio ancho, en ninguna dificultad, con
+        // cualquier carril, fase, ritmo y punto de la bajada (DotRules lo mira además en la pista).
+        for (d in Difficulty.entries) {
+            var max = 0f
+            for (lane in listOf(-1f, -0.5f, 0f, 0.5f, 1f)) for (k in 0..400) {
+                val sw = SkierSim.swing(d, lane, phase = k * 0.37f, sDp = k * 1.3f, turnMul = 0.85f + (k % 7) * 0.05f)
+                max = maxOf(max, kotlin.math.abs(sw))
+            }
+            assertTrue("$d: llega a $max del medio ancho", max <= SkierSim.SWING_SHARE + 1e-4f)
+        }
+        // Anchas y lentas en las verdes, cortas en las negras.
+        val order = listOf(Difficulty.GREEN, Difficulty.BLUE, Difficulty.RED, Difficulty.BLACK)
+        for ((a, b) in order.zipWithNext()) {
+            assertTrue("$a antes que $b", SkierSim.turnDp(a) > SkierSim.turnDp(b))
+            assertTrue("$a antes que $b", SkierSim.turnShare(a) >= SkierSim.turnShare(b))
+        }
     }
 
     @Test
