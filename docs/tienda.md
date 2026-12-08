@@ -212,7 +212,10 @@ captura de las opciones B y C es la misma opción, un paso después.
 - **La dirección pública.** Las cuentas con apps de pago o compras dentro de la app tienen que
   enseñar en Google Play la dirección completa de su perfil de pagos. Es una norma de protección
   del consumidor ([ayuda de Play Console](https://support.google.com/googleplay/android-developer/answer/13634081)).
-  Con una cuenta personal, esa dirección es la tuya.
+  Con una cuenta personal, esa dirección es la tuya. Según la prensa, desde el 1 de marzo de 2027
+  las cuentas personales que se declaren comerciantes enseñarán también un teléfono, y todas las
+  cuentas tienen que declarar si lo son antes del 1 de febrero de 2027. Comprobarlo en Play Console
+  antes de publicar.
 - Probar con testers de licencia en una prueba cerrada.
 - El cuestionario de clasificación: la ficha dirá que hay compras dentro del juego. No hay compras
   al azar (cajas de botín).
@@ -220,5 +223,8 @@ captura de las opciones B y C es la misma opción, un paso después.
   compra.
 - La política de privacidad: añadir las compras.
 
-Fuentes: [novedades de Play Billing Library](https://developer.android.com/google/play/billing/release-notes)
-y la [ayuda de Play Console sobre los datos del desarrollador](https://support.google.com/googleplay/android-developer/answer/13634081).
+Fuentes: [novedades de Play Billing Library](https://developer.android.com/google/play/billing/release-notes),
+la [ayuda de Play Console sobre los datos del desarrollador](https://support.google.com/googleplay/android-developer/answer/13634081),
+la de las [cuentas personales](https://support.google.com/googleplay/android-developer/answer/13628312),
+[Android Authority](https://androidauthority.com/google-forcing-developers-publish-addresses-online-3739622)
+y [PBX Science](https://pbxscience.com/?p=26297), sobre los cambios de 2027.
