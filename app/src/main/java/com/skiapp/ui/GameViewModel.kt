@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.skiapp.data.Balance
+import com.skiapp.data.LoadResult
 import com.skiapp.data.SaveRepository
 import com.skiapp.data.SaveStore
 import com.skiapp.engine.BuyMode
@@ -64,7 +65,12 @@ class GameViewModel(
     val generation: StateFlow<Int> = _generation.asStateFlow()
 
     private val loading: Job = viewModelScope.launch {
-        store.load()?.let { publish(Unlocks.update(it, Economy.of(it))) }
+        when (val saved = store.load()) {
+            is LoadResult.Saved -> publish(Unlocks.update(saved.state, Economy.of(saved.state)))
+            // La copia ya está guardada aparte: se empieza una partida nueva y se avisa.
+            LoadResult.Unreadable -> push(Notice.SaveUnreadable)
+            LoadResult.Empty -> Unit
+        }
         _ready.value = true
     }
 

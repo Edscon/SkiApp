@@ -19,10 +19,34 @@ fun admobId(key: String): String? =
     (localProperties.getProperty(key) ?: providers.gradleProperty(key).orNull)?.trim()?.takeIf { it.isNotEmpty() }
 val admobAppId = admobId("admob.appId")
 val admobRewardedId = admobId("admob.rewardedId")
-if ((admobAppId == null || admobRewardedId == null) &&
-    gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
-) {
-    logger.warn("AdMob: faltan admob.appId o admob.rewardedId en local.properties; la versión release lleva los anuncios de prueba.")
+
+// Sin los IDs reales, la versión de la tienda llevaría los anuncios de prueba de Google (que no
+// pagan) sin que nadie lo notara: empaquetarla (bundleRelease, assembleRelease) falla. Para
+// empaquetarla con los de prueba a propósito, `-PallowTestAds`. Los tests no empaquetan: no les afecta.
+val allowTestAds = providers.gradleProperty("allowTestAds").isPresent
+val missingAdMobIds = listOfNotNull(
+    "admob.appId".takeIf { admobAppId == null },
+    "admob.rewardedId".takeIf { admobRewardedId == null },
+)
+val checkReleaseAdMob by tasks.registering {
+    description = "Comprueba que la versión release lleva los IDs reales de AdMob."
+    val missing = missingAdMobIds
+    val allowed = allowTestAds
+    doLast {
+        if (missing.isEmpty()) return@doLast
+        val what = (if (missing.size > 1) "faltan " else "falta ") + missing.joinToString(" y ")
+        if (!allowed) {
+            throw GradleException(
+                "AdMob: $what en local.properties (o pásalos con " + missing.joinToString(" ") { "-P$it=..." } +
+                    "). Sin los IDs reales, la versión release llevaría los anuncios de prueba de Google. " +
+                    "Para empaquetarla así a propósito, añade -PallowTestAds.",
+            )
+        }
+        logger.warn("AdMob: -PallowTestAds: la versión release lleva los anuncios de prueba ($what).")
+    }
+}
+tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
+    dependsOn(checkReleaseAdMob)
 }
 
 android {

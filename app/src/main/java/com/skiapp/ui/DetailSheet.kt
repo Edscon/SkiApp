@@ -289,7 +289,9 @@ internal fun InfoRow(label: String, value: String, valueColor: Color = Palette.I
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+            // La cifra se mide primero y la etiqueta se queda el resto: con la letra grande, la que pasa a dos
+            // líneas es la etiqueta, no la cifra.
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(16.dp))
             Text(
                 value,

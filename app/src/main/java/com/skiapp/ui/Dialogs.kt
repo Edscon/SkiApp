@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.PrivacyTip
@@ -132,7 +134,8 @@ fun SettingsDialog(
         icon = { Icon(Icons.Filled.Settings, contentDescription = null, tint = Palette.Muted) },
         title = { Text(stringResource(R.string.settings_title), color = Palette.Ink) },
         text = {
-            Column(Modifier.fillMaxWidth()) {
+            // Con la letra grande no cabe: se desplaza, para llegar a Privacidad de anuncios y a Reiniciar.
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 SwitchRow(stringResource(R.string.settings_vibration), state.vibration, onVibration)
                 SwitchRow(stringResource(R.string.settings_notify), notify, onNotify)
                 if (onInfiniteMoney != null) {

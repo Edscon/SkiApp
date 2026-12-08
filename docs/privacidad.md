@@ -10,14 +10,21 @@
 ## En pocas palabras
 
 SkiApp es un juego. No pide cuentas, no tiene servidores propios y no usa analíticas propias. Tu
-partida se guarda solo en tu móvil. Para los anuncios recompensados, que son opcionales, usamos
-Google AdMob, que recoge algunos datos del dispositivo.
+partida se guarda en tu móvil y, si tienes activada la copia de seguridad de Android, también en esa
+copia, en tu cuenta de Google. Para los anuncios recompensados, que son opcionales, usamos Google
+AdMob, que recoge algunos datos del dispositivo.
 
 ## Qué datos se tratan y para qué
 
 **Tu partida.** Dinero, estaciones, Cristales, logros y ajustes se guardan en el almacenamiento de
-la app, en tu móvil. No nos llegan. Si tienes activada la copia de seguridad de Android, la partida
-puede incluirse en ella; esa copia la gestiona Google en tu cuenta.
+la app, en tu móvil. No nos llegan. Si alguna vez no se puede leer, guardamos una copia junto a ella
+antes de empezar una nueva, para no perderla.
+
+**Copia de seguridad de Android.** Si la tienes activada, Android copia tu partida en tu cuenta de
+Google, para recuperarla si cambias de móvil o reinstalas la app. Solo la partida: nada de lo que
+guardan los anuncios ni otros datos de la app. La copia la gestiona Google en tu cuenta y nosotros no
+podemos verla; en Android 9 o más, con bloqueo de pantalla, va cifrada de extremo a extremo. Puedes
+desactivarla en los ajustes de Android y borrarla desde tu cuenta de Google.
 
 **Avisos.** Si los permites, el móvil te avisa cuando tu estación llega al tope de lo que gana sin
 ti. Lo programa el propio móvil: no sale ningún dato. Se apagan en Ajustes.
@@ -44,20 +51,23 @@ En cualquier país puedes restablecer o eliminar el ID de publicidad en los ajus
 
 ## Menores
 
-SkiApp no está dirigida a menores de 16 años, y sus peticiones de anuncios se marcan como no
-dirigidas a niños.
+SkiApp no está dirigida a menores de 18 años, aunque su contenido es apto para todos los públicos.
+Sus peticiones de anuncios se marcan como no dirigidas a niños ni a menores de la edad de
+consentimiento, y solo piden anuncios aptos para todos los públicos.
 
 ## Cuánto tiempo se guardan
 
-Tu partida, hasta que desinstalas la app o la reinicias desde Ajustes. Los datos de AdMob, el tiempo
-que indica Google en su política.
+Tu partida, hasta que desinstalas la app o la reinicias desde Ajustes. La copia de seguridad de
+Android, lo que indique Google para las copias de tu cuenta, o hasta que la borres. Los datos de
+AdMob, el tiempo que indica Google en su política.
 
 ## Tus derechos
 
 Puedes pedir el acceso, la rectificación, la supresión, la limitación, la portabilidad de tus datos u
 oponerte a su tratamiento escribiendo a [correo de contacto]. Como no guardamos datos tuyos fuera de
-tu móvil, lo normal será indicarte cómo hacerlo ante Google. También puedes reclamar ante la
-autoridad de protección de datos de tu país (en España, la Agencia Española de Protección de Datos).
+tu móvil (la copia de seguridad está en tu cuenta de Google, no en la nuestra), lo normal será
+indicarte cómo hacerlo ante Google. También puedes reclamar ante la autoridad de protección de datos
+de tu país (en España, la Agencia Española de Protección de Datos).
 
 ## Cambios
 

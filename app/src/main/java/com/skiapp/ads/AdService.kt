@@ -14,7 +14,11 @@ interface AdService {
     /** Hay un anuncio cargado. Sin conexión, o sin consentimiento, se queda en false. */
     val ready: StateFlow<Boolean>
 
-    /** Hay que ofrecer «Privacidad de anuncios» en Ajustes (lo decide UMP: en la UE, sí). */
+    /**
+     * Hay que ofrecer «Privacidad de anuncios» en Ajustes (lo decide UMP: en la UE, sí). Se ofrece
+     * siempre que haga falta, también tras reiniciar la partida, aunque los anuncios aún no hayan
+     * vuelto a salir.
+     */
     val privacyOptions: StateFlow<Boolean>
 
     /**
@@ -23,6 +27,14 @@ interface AdService {
      * Llamarlo otra vez no repite lo que ya está en marcha.
      */
     fun start(activity: Activity)
+
+    /**
+     * Mira si hay que ofrecer «Privacidad de anuncios» ([privacyOptions]) sin enseñar ningún
+     * formulario ni cargar anuncios. Solo pregunta a UMP si el jugador ya pasó por el consentimiento
+     * en este móvil (p. ej. antes de reiniciar la partida): a quien aún no ha llegado a la Zona media
+     * no se le pide nada. La pantalla lo llama mientras los anuncios no están desbloqueados.
+     */
+    fun refreshPrivacy(activity: Activity)
 
     /** Enseña el anuncio cargado. [onReward] se llama una sola vez, y solo si el SDK da la recompensa. */
     fun show(activity: Activity, onReward: () -> Unit)
@@ -37,6 +49,7 @@ object NoAds : AdService {
     override val ready: StateFlow<Boolean> = never
     override val privacyOptions: StateFlow<Boolean> = never
     override fun start(activity: Activity) = Unit
+    override fun refreshPrivacy(activity: Activity) = Unit
     override fun show(activity: Activity, onReward: () -> Unit) = Unit
     override fun showPrivacyOptions(activity: Activity) = Unit
 }

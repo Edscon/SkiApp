@@ -40,6 +40,7 @@ class AdMobAds(context: Context, private val adUnitId: String) : AdService {
     override val privacyOptions: StateFlow<Boolean> = _privacy.asStateFlow()
 
     private var consentAsked = false
+    private var privacyChecked = false
     private var sdkStarted = false
     private var loading = false
     private var ad: RewardedAd? = null
@@ -49,10 +50,9 @@ class AdMobAds(context: Context, private val adUnitId: String) : AdService {
         updatePrivacy()
         if (!consentAsked) {
             consentAsked = true
-            val params = ConsentRequestParameters.Builder().setTagForUnderAgeOfConsent(FOR_CHILDREN).build()
             consent.requestConsentInfoUpdate(
                 activity,
-                params,
+                consentParams(),
                 {
                     UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
                         updatePrivacy()
@@ -69,6 +69,18 @@ class AdMobAds(context: Context, private val adUnitId: String) : AdService {
         // Con el consentimiento de otra vez no hace falta esperar a la respuesta para cargar.
         startSdk()
     }
+
+    override fun refreshPrivacy(activity: Activity) {
+        // Lo que UMP recuerda de otras veces.
+        updatePrivacy()
+        // Quien nunca ha pasado por el consentimiento no ha llegado a la Zona media: no se pregunta nada.
+        if (privacyChecked || consent.consentStatus == ConsentInformation.ConsentStatus.UNKNOWN) return
+        privacyChecked = true
+        // Actualizar la información no enseña ningún formulario (eso solo lo hace start).
+        consent.requestConsentInfoUpdate(activity, consentParams(), { updatePrivacy() }, { privacyChecked = false })
+    }
+
+    private fun consentParams() = ConsentRequestParameters.Builder().setTagForUnderAgeOfConsent(FOR_CHILDREN).build()
 
     /** Inicia el SDK (una vez) y carga un anuncio, si el consentimiento lo permite. */
     private fun startSdk() {
@@ -123,7 +135,9 @@ class AdMobAds(context: Context, private val adUnitId: String) : AdService {
     override fun showPrivacyOptions(activity: Activity) {
         UserMessagingPlatform.showPrivacyOptionsForm(activity) {
             updatePrivacy()
-            startSdk()
+            // Con la nueva elección se vuelve a cargar, pero solo si los anuncios ya estaban en marcha:
+            // tras reiniciar, no empiezan hasta la Zona media.
+            if (sdkStarted) startSdk()
         }
     }
 
@@ -132,10 +146,11 @@ class AdMobAds(context: Context, private val adUnitId: String) : AdService {
             ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
     }
 
-    private companion object {
+    internal companion object {
         /**
          * El juego no va dirigido a niños ni trata a sus jugadores como menores de la edad de
-         * consentimiento. Es el único sitio donde se dice, para UMP y para cada petición de anuncio.
+         * consentimiento (en Play, público de 18 años o más). Es el único sitio donde se dice, para
+         * UMP y para cada petición de anuncio.
          */
         const val FOR_CHILDREN = false
 
@@ -160,6 +175,8 @@ class AdMobAds(context: Context, private val adUnitId: String) : AdService {
                     RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_FALSE
                 },
             )
+            // El juego es para todos los públicos (PEGI 3): sus anuncios también (G).
+            .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G)
             .build()
 
         /** Primer reintento tras un fallo de carga; después se dobla, hasta 30 s × 2⁵ = 16 min. */

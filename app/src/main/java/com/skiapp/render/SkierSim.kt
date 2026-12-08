@@ -136,7 +136,7 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     private var bottleneck = Bottleneck.NONE
     private var spawnAcc = 0.0
 
-    /** Esquiadores que representa cada punto (1, 2, 5, 10, 20, 50…). */
+    /** Esquiadores que representa cada punto (1, 2, 3, 5, 10, 20, 30, 50…). */
     var scale: Double = 1.0
         private set
     var time = 0f

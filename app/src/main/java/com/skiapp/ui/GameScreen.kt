@@ -152,10 +152,13 @@ fun GameScreen(
     val adReady by ads.ready.collectAsStateWithLifecycle()
     val privacy by ads.privacyOptions.collectAsStateWithLifecycle()
     // Primero, que juegue: los anuncios (y el consentimiento) no llegan hasta la primera Zona media.
-    // Después se arrancan cada vez que se vuelve a la app, por si antes no había conexión.
+    // Después se arrancan cada vez que se vuelve a la app, por si antes no había conexión. Mientras
+    // tanto (también tras reiniciar) solo se mira si hay que ofrecer «Privacidad de anuncios».
     val adsOn = state.isRevealed(Unlocks.ADS)
     LifecycleStartEffect(adsOn, activity) {
-        if (adsOn && activity != null) ads.start(activity)
+        if (activity != null) {
+            if (adsOn) ads.start(activity) else ads.refreshPrivacy(activity)
+        }
         onStopOrDispose { }
     }
     val canWatch = adsOn && adReady && activity != null
@@ -271,7 +274,7 @@ fun GameScreen(
                     actions.setNotify(on)
                 }
             },
-            onPrivacy = if (adsOn && privacy && activity != null) ({ ads.showPrivacyOptions(activity) }) else null,
+            onPrivacy = if (privacy && activity != null) ({ ads.showPrivacyOptions(activity) }) else null,
             // Para probar el juego: solo en la versión de pruebas, nunca en la de la tienda.
             onInfiniteMoney = if (BuildConfig.DEBUG) actions::setInfiniteMoney else null,
             onReset = {
@@ -335,7 +338,7 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
     if (notice != null) last[0] = notice
     LaunchedEffect(notice) {
         if (notice != null) {
-            delay(NOTICE_MILLIS)
+            delay(if (notice is Notice.SaveUnreadable) LONG_NOTICE_MILLIS else NOTICE_MILLIS)
             onDone()
         }
     }
@@ -371,6 +374,7 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
             )
             Notice.SnowStarted -> Icons.Filled.AcUnit to
                 stringResource(R.string.notice_snow, Fmt.compact(Balance.SNOW_MULT), Fmt.duration(Balance.SNOW_SECONDS))
+            Notice.SaveUnreadable -> Icons.Filled.Warning to stringResource(R.string.notice_save_unreadable)
         }
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -384,6 +388,7 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
                     tint = when (icon) {
                         SkiIcons.Crystal -> Color.Unspecified
                         Icons.Filled.EmojiEvents -> Palette.AccentText
+                        Icons.Filled.Warning -> Palette.Alert
                         else -> Palette.Blue
                     },
                 )
@@ -395,6 +400,8 @@ private fun NoticeBanner(notice: Notice?, station: StationDef, onDone: () -> Uni
 }
 
 private const val NOTICE_MILLIS = 3_500L
+/** El aviso de partida ilegible es más largo y no se repite: más tiempo para leerlo. */
+private const val LONG_NOTICE_MILLIS = 8_000L
 
 /**
  * Aviso «Cuello de botella: Remontes / Pistas» sobre la montaña, con icono y texto (no solo

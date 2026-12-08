@@ -5,6 +5,7 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
@@ -12,11 +13,14 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -27,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -467,6 +472,41 @@ class GameScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun `Ajustes con letra al 130 % llega a Privacidad de anuncios y a Reiniciar`() = settingsReachable("pantalla_29_ajustes_letra_130")
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    fun `Ajustes con letra al 200 % llega a Privacidad de anuncios y a Reiniciar`() = settingsReachable("pantalla_30_ajustes_letra_200")
+
+    /**
+     * En una pantalla pequeña con la letra grande, Ajustes no cabe entero: se desplaza hasta
+     * «Privacidad de anuncios» y «Reiniciar», que se ven y funcionan. Guarda una captura del final.
+     */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun settingsReachable(name: String) {
+        val ads = FakeAdService(privacy = true)
+        val game = FakeGame(zoneOpened())
+        show(game, ads = ads)
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        compose.onNodeWithText(context.getString(R.string.settings_ad_privacy)).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, ads.privacyShown)
+        // Las cifras de las estadísticas no se parten: con la letra grande, la que baja de línea es la etiqueta.
+        for (value in listOf(Fmt.whole(game.state.lifetimeTaps.toDouble()), Fmt.money(game.state.lifetimeEarned))) {
+            val node = compose.onNode(hasText(value) and hasAnyAncestor(isDialog())).performScrollTo().fetchSemanticsNode()
+            val layout = ArrayList<TextLayoutResult>()
+            node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+            assertEquals(value, 1, layout.single().lineCount)
+        }
+        val reset = compose.onNodeWithText(context.getString(R.string.settings_reset)).performScrollTo().assertIsDisplayed()
+        captureScreenRoboImage(File(dir, "$name.png").path)
+        reset.performClick()
+        compose.onNodeWithText(context.getString(R.string.reset_confirm)).assertIsDisplayed().performClick()
+        assertEquals(0.0, game.state.money, 0.0)
+        assertEquals(1, game.state.zone)
+    }
+
+    @Test
     fun `en la version de pruebas, Ajustes da dinero infinito`() {
         val game = FakeGame(revealed(GameEngine.newGame().copy(money = 42.0)))
         show(game)
@@ -723,6 +763,16 @@ class GameScreenTest {
         compose.onRoot().captureRoboImage(File(dir, "pantalla_18_aviso_logro.png").path)
     }
 
+    /** La partida guardada no se ha podido leer: el aviso lo dice entero, con su icono de alerta. */
+    @Test
+    fun capturaAvisoPartidaIlegible() {
+        compose.mainClock.autoAdvance = false
+        show(FakeGame(revealed(GameEngine.newGame())), notice = Notice.SaveUnreadable)
+        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithText(context.getString(R.string.notice_save_unreadable)).assertIsDisplayed()
+        compose.onRoot().captureRoboImage(File(dir, "pantalla_28_partida_ilegible.png").path)
+    }
+
     @Test
     fun `tocar la nube desata la nevada y el HUD lo dice`() {
         val game = FakeGame(zoneReady().copy(weather = Weather(nextCloudIn = 0.0, cloudLeft = 12.0)))
@@ -875,6 +925,29 @@ class GameScreenTest {
         ads.privacyOptions.value = true
         entry.performClick()
         assertEquals(1, ads.privacyShown)
+    }
+
+    /**
+     * Tras reiniciar, los anuncios no vuelven hasta la Zona media, pero «Privacidad de anuncios»
+     * sigue en Ajustes mientras UMP diga que hace falta. Y no se vuelve a pedir el consentimiento.
+     */
+    @Test
+    fun `privacidad de anuncios sigue en Ajustes tras reiniciar sin pedir el consentimiento`() {
+        val ads = FakeAdService(privacy = true)
+        val game = FakeGame(zoneOpened())
+        show(game, ads = ads)
+        compose.waitForIdle()
+        assertEquals(1, ads.started)
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        compose.onNodeWithText(context.getString(R.string.settings_reset)).performScrollTo().performClick()
+        compose.onNodeWithText(context.getString(R.string.reset_confirm)).performClick()
+        assertEquals(1, game.state.zone)
+
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        compose.onNodeWithText(context.getString(R.string.settings_ad_privacy)).performScrollTo().performClick()
+        assertEquals(1, ads.privacyShown)
+        assertEquals("sin Zona media no se arrancan los anuncios", 1, ads.started)
+        assertTrue("se mira si hace falta la privacidad", ads.privacyChecks >= 1)
     }
 
     @OptIn(ExperimentalRoborazziApi::class)

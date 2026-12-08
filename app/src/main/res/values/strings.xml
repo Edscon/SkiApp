@@ -525,6 +525,7 @@
     <string name="notice_zone_record">%1$s en %2$s: ¡récord!</string>
     <string name="notice_season">Temporada %1$d · bonus de ingresos +%2$s</string>
     <string name="notice_station">%1$s · bonus de ingresos +%2$s</string>
+    <string name="notice_save_unreadable">No se ha podido leer tu partida. Hemos guardado una copia y empezamos una nueva.</string>
 
     <!-- Montaña -->
     <plurals name="legend_dot">

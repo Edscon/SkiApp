@@ -3,7 +3,9 @@
 Qué declarar en Play Console para SkiApp 0.2.0. Todo sale de lo que hace la app:
 
 - Anuncios recompensados de AdMob, siempre a petición del jugador, con el consentimiento de UMP.
-- La partida se guarda solo en el móvil. No hay cuentas, servidores ni analíticas propias.
+- La partida se guarda en el móvil y en la copia de seguridad de Android, si el jugador la tiene
+  activada (solo la partida: `res/xml/data_extraction_rules.xml` y `backup_rules.xml`). No hay
+  cuentas, servidores ni analíticas propias.
 - No hay compras dentro de la app.
 
 > Google cambia de vez en cuando estos formularios y la información que publica sobre su SDK de
@@ -14,7 +16,9 @@ Qué declarar en Play Console para SkiApp 0.2.0. Todo sale de lo que hace la app
 ## Antes de la primera versión
 
 1. **AdMob.** Crea la app y un bloque de anuncios **recompensados**. Pon sus IDs en
-   `local.properties` (ver el README). La versión de depuración usa siempre los de prueba.
+   `local.properties` (`admob.appId` y `admob.rewardedId`, ver el README). La versión de depuración
+   usa siempre los de prueba. Sin ellos, empaquetar la release (`bundleRelease`, `assembleRelease`)
+   falla y dice qué falta; con `-PallowTestAds` se empaqueta con los de prueba, solo para probarla.
 2. **Mensaje de consentimiento.** En AdMob → Privacidad y mensajes, crea y publica un mensaje del
    RGPD (UE, Reino Unido y Suiza). Sin ese mensaje, UMP no enseña ningún formulario.
 3. **app-ads.txt.** Publícalo en la web de desarrollador que pongas en la ficha de Play.
@@ -40,8 +44,15 @@ Qué declarar en Play Console para SkiApp 0.2.0. Todo sale de lo que hace la app
 
 ## Seguridad de los datos
 
-La app no recoge nada por su cuenta: la partida no sale del móvil. Lo que hay que declarar es lo que
-recoge el SDK de anuncios de Google en cuanto empieza a cargar anuncios (desde la Zona media).
+La app no recoge nada por su cuenta: la partida solo sale del móvil en la copia de seguridad de
+Android, que va a la cuenta de Google del jugador y que tú no recibes. Lo que hay que declarar es lo
+que recoge el SDK de anuncios de Google en cuanto empieza a cargar anuncios (desde la Zona media).
+
+> **La copia de seguridad de Android.** La ayuda de Google sobre esta sección no habla de ella. Llama
+> «recoger» a enviar datos fuera del móvil, pero no pide declarar lo que va cifrado de extremo a
+> extremo y nadie más que el emisor y el receptor puede leer. La copia de Android va así en Android 9
+> o más con bloqueo de pantalla, y tú no puedes leerla en ningún caso. Por eso no se declara aquí. La
+> decisión es tuya: revisa la ayuda de Google antes de enviar el formulario.
 
 | Tipo de dato | Recogido | Compartido | Para qué |
 |---|---|---|---|
@@ -54,7 +65,8 @@ recoge el SDK de anuncios de Google en cuanto empieza a cargar anuncios (desde l
 - ¿Es obligatoria la recogida? **Sí**: el SDK la hace para poder cargar anuncios. En la UE, el
   consentimiento decide si los anuncios son personalizados.
 - ¿Se pueden pedir que se borren? La app no guarda datos del jugador fuera del móvil (borrarla o
-  reiniciar la partida los elimina). Los del SDK los trata Google: el jugador puede restablecer o
+  reiniciar la partida los elimina). La copia de seguridad de Android está en la cuenta de Google del
+  jugador, que puede borrarla desde allí. Los del SDK los trata Google: el jugador puede restablecer o
   eliminar su ID de publicidad en los ajustes de Android y, en la UE, cambiar el consentimiento en
   Ajustes → Privacidad de anuncios.
 
@@ -70,14 +82,18 @@ recoge el SDK de anuncios de Google en cuanto empieza a cargar anuncios (desde l
 
 ## Público objetivo
 
-- Edades: **16 años o más** (16–17 y 18 o más).
-- Por qué: las peticiones de anuncios van marcadas como no dirigidas a niños ni a menores de la edad
-  de consentimiento (`AdMobAds.FOR_CHILDREN = false`). Con 16 o más, todos los jugadores llegan a la
-  edad de consentimiento digital de cualquier país de la UE (entre 13 y 16). Incluir menores de 13
-  años metería la app en la política de Familias: SDK de anuncios certificado para familias y
-  peticiones marcadas como dirigidas a niños.
-- En AdMob → Controles de bloqueo, conviene limitar la clasificación de los anuncios a **T
-  (adolescentes)**, para que no desentonen con un juego para todos los públicos.
+- Edades: **18 años o más**.
+- El contenido es para todos los públicos (PEGI 3, arriba); el público objetivo es otra cosa: a
+  quién va dirigida la app. No limita quién puede descargarla (eso lo marca la clasificación).
+- Por qué 18 o más: así todos los jugadores llegan a la edad de consentimiento digital de cualquier
+  país de la UE (entre 13 y 16) y la app queda fuera de la política de Familias (SDK de anuncios
+  certificado para familias y peticiones marcadas como dirigidas a niños). Las peticiones de
+  anuncios van marcadas como no dirigidas a niños ni a menores de la edad de consentimiento
+  (`AdMobAds.FOR_CHILDREN = false`).
+- **Anuncios aptos para todos los públicos (G)**, como el juego: cada petición lleva
+  `MAX_AD_CONTENT_RATING_G` (`AdMobAds.REQUESTS`; lo comprueba `AdRequestsTest`). En AdMob →
+  Controles de bloqueo, pon también la clasificación máxima de los anuncios en **G**, para que
+  coincida.
 
 ## Otros formularios
 

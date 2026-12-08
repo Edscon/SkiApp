@@ -58,8 +58,9 @@ snowpark, solo está en la Gran Estación.
 | Pistas | Capacidad `base(dificultad) × capacityMult × 1,6^(nivel−1)`. Abrir: `coste(dificultad) × costMult`. Nivel n → n+1: `apertura × 1,5 × 2,2^(n−1)` |
 
 **Progreso offline.** Al volver se gana al ritmo del momento del cierre:
-`ingresos/s × mín(ausencia, tope)`, con tope de 4 h (+4 h con *Vigilancia nocturna*). Los tiempos
-negativos (cambios de hora) cuentan como 0. El aviso «Mientras no estabas…» solo sale si la ausencia
+`ingresos/s × mín(ausencia, tope)`, con tope de 4 h: +4 h con la mejora *Vigilancia nocturna* y
++4 h con la ventaja *Guardas nocturnos*, hasta 12 h. Los tiempos negativos (cambios de hora) cuentan
+como 0. El aviso «Mientras no estabas…» solo sale si la ausencia
 pasa de 60 s y se ganó algo. Si hay dos ausencias seguidas sin cerrar el aviso, se suman.
 
 Fuera de la app no nieva, pero el Turbo sí corre, así que la ausencia se parte donde se acaba:
@@ -387,7 +388,7 @@ Estación.
 | Forfait base · parte del toque | 5 € · 1 % de los ingresos/s |
 | Reputación | empieza en 2,5 ★, máx. 5 ★, τ = 20 s, multiplicador ×0,5–×1,5 |
 | Offline | tope 4 h; «Mientras no estabas…» a partir de 60 s de ausencia; «Tu estación está a tope» al llenarse el tope |
-| Puntos (solo visual) | máx. 300, 3–6 bajadas por esquiador, escala 1 · 2 · 5 · 10 · 20 · 50…; en cola se vuelven naranjas a los 8 s y rojos a los 14 s, y se marchan a los 20 s |
+| Puntos (solo visual) | máx. 400 a la vez, con los que van tapados en estaciones y cabinas (la escala deja unos 200 a la vista); 3–6 bajadas por esquiador; escala 1 · 2 · 3 · 5 · 10 · 20 · 30 · 50…; en cola se vuelven naranjas a los 8 s y rojos a los 14 s, y se marchan a los 20 s |
 
 ---
 
@@ -744,8 +745,10 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   `grantTurbo(state, nowMs)`. Con los segundos que quedan es más simple: el tick los gasta mientras se
   juega, y el progreso offline resta la ausencia con el mismo reloj con el que ya cobra. Así aguanta
   los cambios de hora igual que el offline: con el reloj hacia atrás no se gasta ni se cobra nada, y
-  adelantarlo gasta Turbo a cambio de, como mucho, el tope offline. Por eso `grantTurbo` no necesita
-  la hora.
+  adelantarlo una vez gasta Turbo a cambio de, como mucho, el tope offline. Por eso `grantTurbo` no
+  necesita la hora. Mover la hora varias veces sí pasa del tope: adelantarla, abrir la app, volver a
+  la hora buena y repetir cobra un tope en cada vuelta (con 4 h, 40 h en 10 vueltas). Se acepta: es
+  un juego para un solo jugador, sin clasificaciones, y quien lo hace solo se adelanta a sí mismo.
 - **Otra hora solo si cabe entera.** Ver un anuncio con 3 h 30 min y quedarse en 4 h haría perder
   media hora del premio. Con más de 3 h, el diálogo no ofrece el anuncio y dice cuándo se podrá.
 - **El Turbo se conserva al cerrar la temporada y al mudarse**: es tiempo que ya se ha ganado

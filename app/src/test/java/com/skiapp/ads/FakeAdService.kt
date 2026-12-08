@@ -16,6 +16,9 @@ class FakeAdService(
     override val privacyOptions = MutableStateFlow(privacy)
     var started = 0
         private set
+    /** Veces que se ha mirado la privacidad sin arrancar los anuncios. */
+    var privacyChecks = 0
+        private set
     var shown = 0
         private set
     var privacyShown = 0
@@ -23,6 +26,10 @@ class FakeAdService(
 
     override fun start(activity: Activity) {
         started++
+    }
+
+    override fun refreshPrivacy(activity: Activity) {
+        privacyChecks++
     }
 
     override fun show(activity: Activity, onReward: () -> Unit) = watch(onReward)

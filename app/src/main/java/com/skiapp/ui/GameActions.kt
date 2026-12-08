@@ -64,4 +64,6 @@ sealed interface Notice {
     data class AchievementsEarned(val ids: List<String>) : Notice
     /** Empieza una nevada. */
     data object SnowStarted : Notice
+    /** La partida guardada no se ha podido leer: hay una copia aparte y se empieza una nueva. */
+    data object SaveUnreadable : Notice
 }

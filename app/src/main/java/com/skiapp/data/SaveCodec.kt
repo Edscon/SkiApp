@@ -20,10 +20,13 @@ object SaveCodec {
     fun encode(state: GameState): String = json.encodeToString(GameState.serializer(), state)
 
     /** Devuelve null si el texto no es una partida válida. */
-    fun decode(text: String): GameState? = try {
-        migrate(json.decodeFromString(GameState.serializer(), text))
+    fun decode(text: String): GameState? = tryDecode(text).getOrNull()
+
+    /** Como [decode], pero si el texto no es una partida válida dice por qué (para el registro). */
+    fun tryDecode(text: String): Result<GameState> = try {
+        Result.success(migrate(json.decodeFromString(GameState.serializer(), text)))
     } catch (e: Exception) {
-        null
+        Result.failure(e)
     }
 
     /** Punto único para migrar partidas de versiones anteriores del formato. */

@@ -1,6 +1,7 @@
 package com.skiapp.ui
 
 import com.skiapp.data.Balance
+import com.skiapp.data.LoadResult
 import com.skiapp.data.SaveStore
 import com.skiapp.data.Stations
 import com.skiapp.engine.BuyMode
@@ -40,9 +41,12 @@ class GameViewModelTest {
     /** Reloj de pared (ms) que el test mueve a mano. */
     private var now = 1_700_000_000_000L
 
-    private class MemoryStore(var saved: GameState? = null) : SaveStore {
+    private class MemoryStore(var saved: GameState? = null, val unreadable: Boolean = false) : SaveStore {
         var writes = 0
-        override suspend fun load() = saved
+        override suspend fun load(): LoadResult = when {
+            unreadable -> LoadResult.Unreadable
+            else -> saved?.let { LoadResult.Saved(it) } ?: LoadResult.Empty
+        }
         override fun persist(state: GameState) {
             saved = state
             writes++
@@ -113,6 +117,24 @@ class GameViewModelTest {
         assertEquals(Unlocks.update(expected.state, Economy.of(expected.state)), second.state.value)
         second.dismissOffline()
         assertNull(second.offline.value)
+    }
+
+    @Test
+    fun `una partida ilegible empieza una nueva y avisa de la copia`() = vmTest {
+        val store = MemoryStore(unreadable = true)
+        val vm = newVm(store)
+        vm.onStart()
+        runCurrent()
+        assertTrue(vm.ready.value)
+        assertEquals(listOf(Notice.SaveUnreadable), vm.notices.value)
+        val s = vm.state.value
+        assertEquals(0.0, s.money, 0.0)
+        assertEquals(1, s.zone)
+        assertTrue(s.generators.isEmpty())
+        // La partida nueva se guarda como cualquier otra (la copia la conserva el guardado).
+        play(20_000)
+        assertTrue(store.writes >= 1)
+        assertNull(vm.offline.value)
     }
 
     @Test

@@ -120,8 +120,16 @@ admob.appId=ca-app-pub-0000000000000000~0000000000
 admob.rewardedId=ca-app-pub-0000000000000000/0000000000
 ```
 
-También valen en `~/.gradle/gradle.properties` o con `-Padmob.appId=…`. Si faltan, la versión de
-publicación lleva los de prueba y Gradle avisa.
+También valen en `~/.gradle/gradle.properties` o con `-Padmob.appId=…`. Si falta alguno,
+empaquetar la versión de publicación (`assembleRelease`, `bundleRelease`) falla y dice cuál: si no,
+llevaría los anuncios de prueba, que no pagan. Para empaquetarla con los de prueba a propósito (por
+ejemplo, para probar la versión minificada):
+
+```bash
+./gradlew assembleRelease -PallowTestAds
+```
+
+Los tests no empaquetan, así que `./gradlew test` no necesita los IDs.
 
 **Publicar en Google Play.** [docs/play-store.md](docs/play-store.md) explica qué preparar antes de
 la primera versión y qué declarar en Play Console: anuncios, ID de publicidad, seguridad de los
@@ -134,7 +142,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 149 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
+Son 155 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -152,13 +160,15 @@ Son 149 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `engine/PacingTest` | **Test de ritmo**, primera temporada: un bot juega 4 h y comprueba sus hitos (ver más abajo). La partida entera va en `PacingFullGameTest`, con `-Ppacing` |
 | `data/MountainMapTest` | Que cada mapa sea coherente: ids únicos, cada pista sale de un remonte y lleva a algún sitio, la cadena de requisitos, un sitio para cada servicio y todo dentro de la pantalla |
 | `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe, devuelve a la calma una nube o una nevada imposibles y recorta un Turbo imposible |
-| `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
+| `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta y el último guardado gana. Una partida ilegible se copia a `save_json_bad`, se avisa y la partida nueva no pisa la copia; un archivo dañado se copia a `.bad` antes de vaciarlo |
+| `data/BackupRulesTest` | La copia de seguridad de Android (en la nube y al pasar a otro móvil, y en Android 8–11) solo lleva el archivo de la partida, y el manifiesto usa esas reglas |
+| `ads/AdRequestsTest` | Cada petición de anuncio pide anuncios aptos para todos (G) y no va marcada como dirigida a niños ni a menores de la edad de consentimiento |
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
 | `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda |
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
 | `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
-| `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes) |
+| `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, una partida ilegible empieza una nueva y avisa, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes) |
 
 ```bash
 ./gradlew test -Ppacing
@@ -176,20 +186,24 @@ cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 ./gradlew test -PuiTests
 ```
 
-Añade 76 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 81 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
-(que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las fichas, el aviso offline, los
-ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas, estrenar la Gran Estación y la
-lista de logros), tocar la nube de nevada y los pop-ups de las cifras del HUD. Los anuncios se
-prueban con un `AdService` falso: no salen antes de la Zona media, sus botones solo se ven con un
-anuncio cargado y el premio solo llega si se ve entero. Y que todo lo que se toca mida al menos 48
-dp, en todas las pantallas (también los pop-ups) y en la montaña (`MountainTouchTest`). El aviso de
-estación a tope se prueba con la alarma y las notificaciones de Robolectric (`FullReminderTest`): se
-programa al salir, se cancela al volver y sin permiso no sale; su permiso se pide al cerrar el
-primer «Mientras no estabas…». `GameRouteTest` es una prueba de humo con el ViewModel de verdad: la
-pantalla sale al cargar la partida y los avisos llegan a ella. `BuildingPlacementTest` comprueba que
-el renderer dibuja los edificios donde los vigilan `DotRules` y `BaseLookTest` (con las mismas
-funciones de `Layout`). También guardan capturas en `app/screenshots/`, entre ellas la
+(que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las
+fichas, el aviso offline, el de la partida ilegible, los ajustes (también con la letra al 130 % y al
+200 % en 360×640: se puede bajar hasta «Privacidad de anuncios» y «Reiniciar» y pulsarlos, y las
+cifras no se parten), la hoja Progreso (cerrar la temporada, comprar ventajas, estrenar la Gran
+Estación y la lista de logros), tocar la nube de nevada y los pop-ups de las cifras del HUD. Los
+anuncios se prueban con un `AdService` falso: no salen antes de la Zona media, sus botones solo se
+ven con un anuncio cargado, el premio solo llega si se ve entero y la privacidad de anuncios sigue
+en Ajustes tras reiniciar sin pedir el consentimiento antes de tiempo. Y que todo lo que se toca
+mida al menos 48 dp, en todas las pantallas (también los pop-ups) y en la montaña
+(`MountainTouchTest`). El aviso de estación a tope se prueba con la alarma y las notificaciones de
+Robolectric (`FullReminderTest`): se programa al salir, se cancela al volver y sin permiso no sale;
+su permiso se pide al cerrar el primer «Mientras no estabas…». `GameRouteTest` es una prueba de humo
+con el ViewModel de verdad: la pantalla sale al cargar la partida y los avisos llegan a ella.
+`BuildingPlacementTest` comprueba que el renderer dibuja los edificios donde los vigilan `DotRules`
+y `BaseLookTest` (con las mismas funciones de `Layout`). `ManifestTest` comprueba que Android ve la
+app como juego (`CATEGORY_GAME`). También guardan capturas en `app/screenshots/`, entre ellas la
 llegada a la Gran Estación y sus cuatro zonas con estados sacados de la partida del bot, los dos
 cuellos de botella, una mejora a mitad y un primer plano de la entrada del teleférico con cola. Son
 más lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan
@@ -361,8 +375,18 @@ ingresos, valor del toque y cuello de botella. Nunca se guarda; se recalcula con
 
 **Guardado.** El estado se guarda como JSON (kotlinx.serialization) en DataStore Preferences
 (archivo `skiapp`, clave `save_json`). Al cargar se ignoran los campos desconocidos y los que faltan
-toman su valor por defecto. Todo pasa por `migrate`, que también sanea valores imposibles. Si el
-archivo está corrupto se empieza una partida nueva en vez de cerrar la app.
+toman su valor por defecto. Todo pasa por `migrate`, que también sanea valores imposibles.
+
+Una partida nunca se pierde sin dejar copia. Si el texto guardado no se puede leer, se copia a la
+clave `save_json_bad` (la partida nueva se guarda en `save_json` y no la pisa); si el archivo entero
+está dañado o no se puede leer, se copia a `datastore/skiapp.preferences_pb.bad` antes de vaciarlo.
+En los dos casos se apunta en el registro (`Log.w`), se empieza una partida nueva en vez de cerrar
+la app y un aviso lo dice: «No se ha podido leer tu partida. Hemos guardado una copia y empezamos
+una nueva.»
+
+La copia de seguridad de Android (Auto Backup, en la nube y al pasar a otro móvil) solo lleva ese
+archivo: `res/xml/data_extraction_rules.xml` (Android 12 o más) y `res/xml/backup_rules.xml`
+(Android 8–11). Lo dice la política de privacidad.
 
 Las partidas de la v0.1 (formato 1) se cargan tal cual: lo que tenían pasa a ser la temporada en
 curso de la primera estación, sin Cristales. Al guardarlas ya quedan en el formato 2.
@@ -547,9 +571,13 @@ cambian algo visible.
 - El consentimiento va con UMP, como pide Google: se consulta una vez por arranque (desde la
   primera Zona media) y, si hace falta (en la UE, por ejemplo), sale el formulario antes del primer
   anuncio. Solo con el consentimiento se inicia el SDK, en un hilo aparte, y se carga el primer
-  anuncio. Ajustes ofrece «Privacidad de anuncios» cuando UMP lo pide.
+  anuncio. Ajustes ofrece «Privacidad de anuncios» siempre que UMP lo pide, también tras reiniciar
+  la partida: mientras los anuncios no vuelven, solo se consulta a UMP si el jugador ya pasó por el
+  consentimiento en ese móvil, sin enseñar formularios ni cargar anuncios.
 - Las peticiones van marcadas como no dirigidas a niños ni a menores de la edad de consentimiento,
-  desde una sola constante (`AdMobAds.FOR_CHILDREN`). Las etiquetas de AdMob para esto están
+  desde una sola constante (`AdMobAds.FOR_CHILDREN`), y con anuncios aptos para todos los públicos
+  (`MAX_AD_CONTENT_RATING_G`), como el juego (PEGI 3). En Play, el público objetivo es de 18 años o
+  más (ver [docs/play-store.md](docs/play-store.md#público-objetivo)). Las etiquetas de AdMob para esto están
   obsoletas, pero la que las sustituye no tiene un valor «no va dirigido a niños», así que se
   mantienen.
 - Si un anuncio no carga (sin conexión o sin anuncios que dar), se reintenta a los 30 s, 1, 2, 4, 8
@@ -1047,4 +1075,7 @@ Zona media sale y se abre, que al apagarlo vuelve el dinero de antes y que lo ga
 - **El aviso de estación a tope, sin probar en un móvil.** La alarma, el aviso y su permiso se
   prueban con Robolectric. Conviene comprobar en un móvil que llega, y el permiso con Android 13 o
   más.
+- **La copia de seguridad, sin probar en un móvil.** `BackupRulesTest` lee las reglas y comprueba
+  que solo entra el archivo de la partida. Que Android la guarde y la devuelva se comprueba en un
+  móvil con `adb shell bmgr backupnow com.skiapp`, desinstalando e instalando de nuevo.
 - El APK de publicación sale sin firmar.

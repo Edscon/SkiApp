@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import com.skiapp.R
+import com.skiapp.data.LoadResult
 import com.skiapp.data.SaveStore
 import com.skiapp.data.Stations
 import com.skiapp.engine.Fmt
@@ -39,9 +40,9 @@ class GameRouteTest {
     /** Guardado en memoria que no devuelve la partida hasta que el test lo dice. */
     private class SlowStore(private val saved: GameState) : SaveStore {
         val release = CompletableDeferred<Unit>()
-        override suspend fun load(): GameState {
+        override suspend fun load(): LoadResult {
             release.await()
-            return saved
+            return LoadResult.Saved(saved)
         }
         override fun persist(state: GameState) = Unit
     }

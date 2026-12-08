@@ -7,14 +7,19 @@
     <!-- Aviso local «Tu estación está a tope» (desde Android 13 se pide tras la primera vuelta). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Copia de seguridad de Android: solo la partida (ver res/xml y docs/privacidad.md). -->
     <application
         android:name=".SkiApp"
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:appCategory="game"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SkiApp">
+        android:theme="@style/Theme.SkiApp"
+        tools:targetApi="31">
         <!-- AdMob: el ID lo pone build.gradle.kts (el de prueba de Google en debug). -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
