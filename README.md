@@ -1237,6 +1237,11 @@ fases, cada una en su commit; el detalle está en [docs/visual2.md](docs/visual2
   - A 360 × 640, el rótulo de la Zona media sale cortado y medio tapado por el aviso de cuello de
     botella.
 
+**Parada para elegir.** Dos o tres opciones por área, hechas con el renderer de verdad en una copia
+aparte (su código no está en la rama), con su coste medido y su riesgo: el apartado 4 de
+[docs/visual2.md](docs/visual2.md) y una imagen por área en `docs/img/visual2/parada/`. Lo
+recomendado, todo junto, dibuja más barato que ahora: −11 % grabado y −15 % pintado.
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render

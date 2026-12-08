@@ -1,6 +1,7 @@
 # Mejora visual 2
 
-**Estado:** fase 0 hecha (diagnóstico). Lo siguiente es la parada para elegir.
+**Estado:** fase 0 hecha (diagnóstico). Parada: las opciones de cada área están en el apartado 4;
+falta elegir.
 
 Objetivo: que la estación se vea más bonita y más viva, en las dos estaciones y en todas las zonas
 (las pistas, los remontes y teleféricos, los esquiadores, la montaña y el pueblo), sin perder la
@@ -75,3 +76,70 @@ Mirado a 360 dp (a 1x, como en el móvil) y al 200 %. Los contrastes son entre c
 | **Pueblo y plaza** | Franja gris clara con el paseo y los caminos que bajan del final de las pistas. Los edificios, rectángulos de su color con el icono; la Taquilla, naranja. | Plana: entre la montaña y la plaza hay una línea gris, y los caminos casi no se ven. **A 360 × 640, el rótulo «Zona media · 100 K €» sale cortado por arriba y el aviso de cuello de botella le tapa la mitad derecha** (a 392 × 850, no). | Un borde de nieve entre la montaña y la plaza, y la plaza de nieve pisada. Una sombra corta bajo cada edificio. El rótulo de la zona, siempre dentro de la montaña y apartado del aviso, como ya hace la leyenda. | S | `BaseLookTest` vigila los márgenes de los edificios: la sombra va dentro de su sitio. El rótulo se toca donde se dibuja (`MountainTouchTest`). |
 | **Animación y vida** | Se mueven los puntos, las sillas y las marcas de la cinta; la pista saturada late en rojo, como la cola; la Taquilla rebota con «+5 €»; la llegada a la Gran Estación tiene destello y bajada; hay nevada y nube. | Al comprar un remonte o una pista aparece de golpe, sin nada que lo celebre. Las mejoras que en una estación de verdad se ven (pisapistas, cañones de nieve) no se ven en la montaña. | Un destello sobre lo comprado. La pista nueva se «dibuja» de arriba abajo al abrirla. Cañones de nieve junto a las pistas con la mejora «Cañones de nieve», echando un poco de nieve. | M (destello y dibujo: el renderer tiene que saber cuándo se compró); S–M (cañones) | Puntos: ninguno. El momento de la compra se guarda en el renderer, no en la partida. |
 | **Rendimiento** | 0 objetos por frame en el código del renderer. | Los iconos de edificio crean unos 65 bytes cada uno y frame (`VectorPainter` de Compose). | Pintar cada icono una vez en un bitmap y dibujar el bitmap. | S | Ninguno. |
+
+## 4. Parada: opciones por área
+
+Cada opción está hecha con el renderer de verdad, en una copia aparte: el código de las opciones
+no está en la rama. Hay una imagen por área en `docs/img/visual2/parada/`. Arriba, la montaña
+entera a 360 dp en cada opción, como en un móvil de 360 × 640. Abajo, detalle al doble. Todas son
+la misma partida con la misma semilla, así que los puntos están en el mismo sitio en cada columna.
+Solo cambian con las eses, que cambian el recorrido.
+
+- [Pistas](img/visual2/parada/pistas.png)
+- [Remontes y teleféricos](img/visual2/parada/remontes.png)
+- [Esquiadores](img/visual2/parada/esquiadores.png)
+- [Montaña y relieve](img/visual2/parada/montana.png)
+- [Pueblo y plaza](img/visual2/parada/plaza.png)
+- [Animación y vida](img/visual2/parada/vida.png)
+
+### Lo que recomiendo
+
+| Área | Opciones | Recomiendo | Coste | Riesgo |
+|---|---|---|---|---|
+| **Pistas** | **A · Nieve con borde de color.** La cinta es de nieve con un poco de su color (un 22 %) y un borde de su color por dentro. **B · Color suave con borde.** Lo mismo con más color (un 50 %): las negras quedan gris medio. **C · A + pisapistas y baches.** A con dos líneas finas a lo largo y baches blancos en las negras. | **A.** Los esquiadores se ven en todas las pistas: el punto azul marino pasa de 1,3:1 a 8,5:1 en las negras y de 3,1:1 a 10,3:1 en el snowpark. La montaña deja de parecer un manojo de cables. La dificultad se sigue leyendo por el color del borde y el símbolo de la señal. C, a 360 dp, se ve como ruido y cuesta un 25 % más. | S | Bajo. La forma de la cinta y los carriles no cambian (`SlopeLookTest`). Test nuevo: los puntos y las chaquetas tienen al menos 3:1 sobre cada cinta. |
+| **Remontes y teleféricos** | **A · Retoques.** La cinta, gris oscuro con sus marcas: se ve construida. Las sillas, más finas y algo más claras. El teleférico, blanco con una franja roja abajo. Las torres, más marcadas. **B · A + comba del cable.** El cable cuelga un poco entre torres (3 dp como mucho) y las sillas siguen la curva. **C · A + sombra del cable.** Una sombra tenue del cable y de las cabinas sobre la nieve. | **A.** Arregla la cinta (2,9:1 sobre la nieve, antes 1,5:1) y el teleférico ya no se confunde con las pistas rojas. B casi no se nota a 360 dp. C ensucia: deja manchas grises bajo las cabinas. | S | Bajo. Las sillas y cabinas siguen en su sitio (`LiftLookTest`). B tendría riesgo medio: los pasajeros tendrían que ir por la curva, y eso toca la simulación y `DotRules`. |
+| **Esquiadores** | **A · Colores y eses.** Chaquetas de cinco colores, ninguno naranja ni rojo. En la cola todos pasan al color de la espera, así que el naranja y el rojo de la cola se siguen leyendo igual. Las eses van según la dificultad: anchas y lentas en las verdes, cortas en las negras, siempre dentro de la cinta. **B · Contorno blanco y eses.** Puntos azul marino con un aro blanco, que se ven sobre cualquier fondo. **C · A + huella.** Una estela corta detrás de cada uno. | **A, con las pistas A.** Si en pistas eliges «ninguna», mejor **B**: sin el aro, en las negras de ahora no se ven. C emborrona las pistas llenas. | S | Medio-bajo. Las eses no pueden salir de la cinta: test nuevo por dificultad, además de `DotRules`. En el prototipo, el azul claro y el verde azulado se quedan en 2,3:1 y 2,6:1 sobre la negra A; en la fase se oscurecen, para que todas las chaquetas tengan al menos 3:1. |
+| **Montaña y relieve** | **A · Cielo y contraste.** El cielo pasa de un azul más fuerte arriba a casi blanco abajo, en 14 franjas lisas: parece un degradado y cuesta lo mismo que un color liso. Las montañas del fondo, la ladera en sombra y el glaciar, algo más marcados. **B · A + pinos nevados y fondo.** Además, nieve en la punta de los pinos y una cordillera lejana muy pálida. | **A.** La montaña se separa del cielo (1,4:1 arriba, antes 1,13:1) sin perder el estilo pálido y plano. B es cuestión de gusto: a 360 dp los pinos nevados se ven moteados. Las rocas en las cimas se quitaron: a 360 dp la cima queda arriba, bajo los avisos, y no se ven. | S | Ninguno: es fondo y no toca los puntos. |
+| **Pueblo y plaza** | **A · Borde de nieve y rótulo en su sitio.** Un borde blanco con su sombra entre la montaña y la plaza, y el paseo algo más claro. El rótulo de la zona siguiente nunca sale cortado por arriba y baja si el aviso de cuello de botella lo taparía. **B · A + sombra de los edificios.** Una sombra corta bajo la Taquilla y los servicios. | **A.** Lo importante es el rótulo: a 360 × 640 hoy sale cortado y medio tapado. B casi no se ve. | S | Bajo. El rótulo se toca donde se dibuja (`MountainTouchTest`). Test nuevo: el rótulo no pisa el aviso y no sale cortado. |
+| **Animación y vida** | **A · Destello al comprar.** Un halo naranja sobre lo comprado, que se apaga en 0,8 s; también al mejorar. **B · Se dibuja al estrenarlo.** La pista nueva se dibuja de arriba abajo en 0,9 s y el cable del remonte nuevo crece desde abajo en 0,6 s. **C · Cañones de nieve.** Con «Cañones de nieve» o «Innivación total», cañones junto a las pistas echando nieve. | **A y B juntas.** A da respuesta a cada compra, que casi siempre es una mejora. B hace que lo nuevo aparezca con gracia. C, si te gusta, como extra: solo se ve muy avanzada la partida. | M | Bajo. El renderer recuerda el nivel de cada cosa y cuándo cambió. Nada se guarda en la partida. Ningún esquiador puede estar en un trozo sin dibujar: llegan arriba subiendo en el remonte, y eso tarda más que la animación. |
+
+### Coste medido
+
+Medido como en el apartado 2, con `RenderCostTest` en la Gran Estación con los Picos (392 × 425 dp).
+Cada opción va sola, en rondas alternas, y se queda la mejor de cuatro. En esta máquina la medida
+varía un 5–10 % de una ronda a otra. Base de esta tanda: 327 µs grabado y 6,2 ms pintado.
+
+| Opción | Grabado | Pintado en la CPU |
+|---|---|---|
+| Pistas A | 242 µs (−26 %) | 5,0 ms (−20 %) |
+| Pistas B | 261 µs (−20 %) | 5,4 ms (−14 %) |
+| Pistas C | 405 µs (+24 %) | 7,8 ms (+25 %) |
+| Remontes A | 366 µs (+12 %) | 6,2 ms (0 %) |
+| Remontes B | 397 µs (+21 %) | 7,0 ms (+12 %); además, `sim.step` +2 µs |
+| Remontes C | 361 µs (+10 %) | 6,8 ms (+9 %) |
+| Esquiadores A | 344 µs (+5 %) | 6,3 ms (+1 %) |
+| Esquiadores B | 380 µs (+16 %) | 6,9 ms (+11 %) |
+| Esquiadores C | 387 µs (+18 %) | 7,0 ms (+13 %) |
+| Montaña A | 324 µs (−1 %) | 5,9 ms (−5 %) |
+| Montaña B | 395 µs (+21 %) | 7,0 ms (+12 %) |
+| Plaza A | 325 µs (−1 %) | 6,2 ms (0 %) |
+| Plaza B | 341 µs (+4 %) | 6,3 ms (+2 %) |
+| Vida C | 356 µs (+9 %) | 6,5 ms (+4 %) |
+| **Todo lo recomendado junto** | **292 µs (−11 %)** | **5,3 ms (−15 %)** |
+
+Las animaciones de vida A y B solo dibujan algo durante el segundo que sigue a una compra; el
+resto del tiempo no cuestan nada.
+
+Lo recomendado sale más barato que ahora por las pistas. Hoy cada cinta se rehace en cada frame,
+y su borde blanco es un trazo. En la opción A, las tres cintas de cada pista (el borde blanco, la
+de su color y la de dentro) se guardan hechas y solo se rehacen si se mueve la cámara o cambia la
+pista. Las tres son rellenos, que pintar cuesta menos que un trazo. Ninguna opción crea objetos en
+cada frame.
+
+Al probar las opciones salió algo que hay que vigilar. En la JVM de los tests, un método de más de
+8000 bytes de bytecode no se compila: va interpretado. El `draw()` del renderer ocupa hoy 6070
+bytes. Con las opciones metidas dentro llegó a 8236, y el frame pasó de unos 310 a unos 460 µs sin
+dibujar nada nuevo. Por eso, en las fases, lo nuevo va en funciones aparte (las pistas, los
+puntos…) y `draw()` no crece.
+
+Elige una opción por área, o «ninguna». Después de elegir van las fases 1 a 5 seguidas.
