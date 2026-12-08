@@ -509,8 +509,8 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   Estación con los Picos, 387 puntos): el `prewarm` tarda unos 23 ms y un paso de frame, 14 µs.
   «Ingresos ahora» cuesta 3–5 µs por tarjeta, y leerlo de la caché, 0,2–0,3 µs.
 - **El dibujo, medido en la JVM** (`RenderCostTest`, con `-PuiTests`), con la misma estación en el
-  lienzo de la montaña de un móvil de 392 × 850: `renderer.draw` graba el frame en unos 260–270 µs
-  (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 6,1–6,3 ms (en el móvil lo pinta
+  lienzo de la montaña de un móvil de 392 × 850: `renderer.draw` graba el frame en unos 230–250 µs
+  (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 6,0–6,3 ms (en el móvil lo pinta
   la GPU, en otro hilo). `sim.step` no crea ningún objeto. `renderer.draw` crea unos 200–240 bytes:
   los del `VectorPainter` de Compose al pintar los iconos de los edificios.
 - **El `prewarm` no se ha tocado.** Con menos segundos o pasos más largos, la estación se vería
@@ -1231,15 +1231,15 @@ mismo nombre en `docs/img/visual2/antes/` y `docs/img/visual2/despues/`.
   <tr><th>Antes</th><th>Después</th></tr>
   <tr>
     <td><img src="docs/img/visual2/antes/360x640/01_inicio.png" width="360" alt="Antes, primera partida a 360 dp: el cielo, liso y casi del color de la nieve; la cinta transportadora casi no se ve y el cartel de la Zona media sale cortado por arriba"></td>
-    <td><img src="docs/img/visual2/despues/360x640/01_inicio.png" width="360" alt="Después, primera partida a 360 dp: el cielo va de azul a casi blanco, con una cordillera lejana; la cinta transportadora, gris; la pista verde con su borde, pinos con nieve y el borde de nieve de la plaza"></td>
+    <td><img src="docs/img/visual2/despues/360x640/01_inicio.png" width="360" alt="Después, primera partida a 360 dp: el cielo va de azul a casi blanco, con una cordillera lejana; la cinta transportadora, gris; pinos con nieve y el borde de nieve de la plaza"></td>
   </tr>
   <tr>
     <td><img src="docs/img/visual2/antes/360x640/04_cumbre.png" width="360" alt="Antes, la primera estación entera a 360 dp: pistas de color liso; sobre las negras no se ven los esquiadores"></td>
-    <td><img src="docs/img/visual2/despues/360x640/04_cumbre.png" width="360" alt="Después, la primera estación entera a 360 dp: cada pista con el borde de su color y el interior más claro, las negras grises con su borde negro, y los esquiadores con un aro blanco que se ven en todas"></td>
+    <td><img src="docs/img/visual2/despues/360x640/04_cumbre.png" width="360" alt="Después, la primera estación entera a 360 dp: las pistas, de su color como antes, y los esquiadores con un aro blanco que se ven en todas, también en las negras"></td>
   </tr>
   <tr>
     <td><img src="docs/img/visual2/antes/360x640/08_gran_picos.png" width="360" alt="Antes, la Gran Estación con los Picos a 360 dp: pistas de color liso y, sobre las negras, casi no se ven los esquiadores"></td>
-    <td><img src="docs/img/visual2/despues/360x640/08_gran_picos.png" width="360" alt="Después, la Gran Estación con los Picos a 360 dp: las negras, grises con su borde negro; los esquiadores, con su aro blanco, se ven en todas las pistas; pinos con nieve y el cielo en degradado"></td>
+    <td><img src="docs/img/visual2/despues/360x640/08_gran_picos.png" width="360" alt="Después, la Gran Estación con los Picos a 360 dp: los esquiadores, con su aro blanco, se ven en todas las pistas, también en las negras; cabinas blancas con su franja roja, pinos con nieve y el cielo en degradado"></td>
   </tr>
   <tr>
     <td><img src="docs/img/visual2/antes/360x640/11_mejora_telecabina.png" width="360" alt="Antes, un segundo después de pasar el remonte del Valle de telesilla a telecabina: en la montaña no se nota la compra"></td>
@@ -1252,12 +1252,12 @@ mismo nombre en `docs/img/visual2/antes/` y `docs/img/visual2/despues/`.
 </table>
 
 - **Primera partida:** el cielo va de azul a casi blanco, con una cordillera lejana, y la montaña
-  se separa de él. La cinta transportadora se ve construida, la pista verde lleva su borde y los
-  pinos, nieve. La plaza tiene un borde de nieve.
-- **La primera estación entera:** cada pista lleva el borde de su color y el interior más claro; las
-  negras quedan grises con su borde negro. Los esquiadores llevan un aro blanco y se ven en todas.
-- **La Gran Estación con los Picos:** con muchas pistas, la montaña ya no parece un manojo de
-  cables, y los esquiadores se ven también en las negras.
+  se separa de él. La cinta transportadora se ve construida y los pinos llevan nieve. La plaza
+  tiene un borde de nieve.
+- **La primera estación entera:** las pistas son como antes, de su color con el borde blanco fino.
+  Los esquiadores llevan un aro blanco y se ven en todas, también en las negras.
+- **La Gran Estación con los Picos:** los esquiadores se ven en todas las pistas, y las cabinas del
+  teleférico, blancas con su franja roja, ya no se confunden con las pistas rojas.
 - **Al mejorar un remonte:** destella en naranja 0,8 s. La captura de después está a los 0,4 s de
   la mejora; la de antes, a 1 s, pero antes no había destello.
 - **El cartel de la zona, a 360 × 640:** antes salía cortado por arriba y el aviso de cuello de
@@ -1286,9 +1286,11 @@ aparte (su código no está en la rama), con su coste medido y su riesgo: el apa
 [docs/visual2.md](docs/visual2.md) y una imagen por área en `docs/img/visual2/parada/`. Lo
 recomendado, todo junto, dibuja más barato que ahora: −11 % grabado y −15 % pintado.
 
-Elegido: pistas B, remontes A, esquiadores B, montaña B, plaza B y vida A.
+Elegido: pistas B, remontes A, esquiadores B, montaña B, plaza B y vida A. Después de la fase 5,
+las pistas volvieron a ser como antes (al final de este apartado).
 
-**Fase 1, pistas (B).** Cada pista es una cinta con un borde de su color por dentro, el interior de
+**Fase 1, pistas (B).** *(Deshecha después de la fase 5: ver «Las pistas, como antes», más abajo.)*
+Cada pista es una cinta con un borde de su color por dentro, el interior de
 nieve con la mitad de su color y el borde blanco fino por fuera. Los esquiadores se ven en todas:
 sobre la negra, el punto pasa de 1,3:1 a 3,9:1. Las tres cintas de cada pista se guardan hechas y
 solo se rehacen si se mueve la cámara o cambia la pista, así que la montaña se dibuja más barata:
@@ -1331,6 +1333,16 @@ franja es la que separa las cimas del cielo. Las capturas de después están en
 las franjas del cielo. La galería de arriba se ha rehecho con el aspecto nuevo. Con todo, la
 montaña graba un frame un 17 % más barato que antes (324 → 268 µs) y lo pinta en casi lo mismo:
 6,3 → 6,1 ms en esta tanda, y un 5 % más caro en la de la fase 4. 322 tests, ninguno falla.
+
+**Las pistas, como antes.** Después de la fase 5, las pistas vuelven a ser como antes de la fase 1:
+una cinta de su color, casi opaca, con el borde blanco fino. Lo demás se queda. Los esquiadores se
+siguen viendo en las negras por su aro blanco (fase 3): 11,4:1 sobre la cinta negra, donde el
+punto solo tiene 1,25:1. Las cintas se siguen guardando hechas, y el borde blanco ya no es un trazo
+sino un relleno ya hecho (lo que queda entre la cinta algo más ancha y la algo más estrecha). Se ve
+igual que antes y no encarece el dibujo: respecto a la versión de antes, 308 → 231 µs grabado y
+5,97 → 5,99 ms pintado. En `SlopeLookTest`, el test de la fase 1 deja paso a otro: en cada pista,
+el punto o su aro tienen al menos 3:1 sobre la cinta. Las capturas de después y la galería de
+arriba están rehechas con las pistas de antes.
 
 ## Limitaciones conocidas
 

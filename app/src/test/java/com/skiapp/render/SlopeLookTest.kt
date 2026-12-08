@@ -1,17 +1,19 @@
 package com.skiapp.render
 
+import androidx.compose.ui.graphics.compositeOver
 import com.skiapp.data.Difficulty
 import com.skiapp.data.Stations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.hypot
+import kotlin.math.max
 
 /**
  * Cómo se ven las pistas, en cualquier estación y con cualquier zoom: la señal de salida con el
  * símbolo de la dificultad se ve entera (fuera de los cuadrados de los nodos y sin pisar otra
- * señal), la cinta se estrecha en los extremos sin pasarse de su tope y los puntos se leen sobre el
- * interior de cada pista.
+ * señal), la cinta se estrecha en los extremos sin pasarse de su tope y los esquiadores se ven
+ * sobre cada pista.
  */
 class SlopeLookTest {
 
@@ -83,17 +85,21 @@ class SlopeLookTest {
     }
 
     @Test
-    fun `los puntos se leen sobre el interior de cada pista y el borde se distingue`() {
-        // Contraste WCAG: ≥ 3:1 para objetos gráficos (los puntos sobre el interior teñido) y algo
-        // menos para separar el borde de color del interior (es un dibujo, no un texto).
+    fun `los esquiadores se ven sobre cada pista`() {
+        // La cinta es de su color, casi opaca, sobre la nieve. Cada esquiador es un punto azul marino
+        // con un aro blanco: basta con que uno de los dos se separe de la cinta con el contraste
+        // WCAG de los objetos gráficos (≥ 3:1). En la negra se ve el aro; en la verde, el punto.
         for (d in Difficulty.entries) {
-            val inside = Palette.slopeInside(d)
-            val dots = contrast(Palette.Ink, inside)
-            assertTrue("$d: puntos sobre el interior a ${"%.2f".format(dots)}:1", dots >= 3f)
-            val edge = contrast(Palette.difficulty(d), inside)
-            assertTrue("$d: borde sobre el interior a ${"%.2f".format(edge)}:1", edge >= 1.5f)
+            val ribbon = Palette.difficulty(d).copy(alpha = MountainRenderer.SLOPE_ALPHA).compositeOver(Palette.Snow)
+            val dot = contrast(Palette.Ink, ribbon)
+            val ring = contrast(Palette.Snow, ribbon)
+            assertTrue(
+                "$d: punto a ${"%.2f".format(dot)}:1 y aro a ${"%.2f".format(ring)}:1 sobre la cinta",
+                max(dot, ring) >= 3f,
+            )
         }
-        // El borde de color deja interior incluso en el centro de la pista más estrecha (≥ 3 dp).
-        assertTrue(2f * (Layout.slopeHalfWidthDp(1) - MountainRenderer.SLOPE_EDGE_DP) >= 3f)
+        // El punto se distingue de su aro, y el aro tiene grosor.
+        assertTrue(contrast(Palette.Ink, Palette.Snow) >= 3f)
+        assertTrue(MountainRenderer.DOT_RING_DP >= 0.5f)
     }
 }

@@ -75,14 +75,6 @@ object Palette {
         Difficulty.PARK -> Park
     }
 
-    /**
-     * El interior de una pista construida: nieve con la mitad de su color (mezcla en Oklab), por
-     * dentro de un borde de su color. Los puntos (tinta) se leen encima con contraste ≥ 3:1.
-     */
-    private val slopeInsides = Array(Difficulty.entries.size) { lerp(Snow, difficulty(Difficulty.entries[it]), 0.5f) }
-
-    fun slopeInside(d: Difficulty): Color = slopeInsides[d.ordinal]
-
     /** Franjas del cielo de la montaña: parece un degradado y cuesta casi lo mismo que un color liso. */
     const val SKY_BANDS = 14
     private val skyBands = Array(SKY_BANDS) { lerp(SkyTop, SkyLow, it / (SKY_BANDS - 1f)) }

@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -163,13 +164,14 @@ class MountainRenderer(private val density: Float) {
     private var liftVis = IntArray(0)
 
     /**
-     * Las cintas de las pistas construidas, ya en píxeles: el contorno, el interior (algo más
-     * estrecho, para el borde de color) y el borde blanco (algo más ancho). No se rehacen en cada
-     * frame: solo al cambiar la cámara, la estación o el nivel de la pista ([ensureRibbons]).
+     * Las cintas de las pistas construidas, ya en píxeles: el contorno y su borde blanco (un anillo
+     * de [CASING_DP] a cada lado del contorno). No se rehacen en cada frame: solo al cambiar la
+     * cámara, la estación o el nivel de la pista ([ensureRibbons]).
      */
     private var outerRibbons = emptyArray<Path>()
-    private var innerRibbons = emptyArray<Path>()
     private var casingRibbons = emptyArray<Path>()
+    /** El contorno de dentro del borde blanco, de paso hacia [casingRibbons]. */
+    private val casingInner = Path()
     /** Medio ancho (dp) con el que se hizo cada cinta; < 0 si está por hacer. */
     private var ribbonHalf = FloatArray(0)
     /** Para qué estación y qué cámara (origen y escala) se hicieron. */
@@ -370,11 +372,11 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Las pistas. Una construida es una cinta del ancho por el que van los esquiadores, más estrecha
-     * en los extremos: un borde de su color por dentro, el interior de nieve teñida con su color
-     * ([Palette.slopeInside], los puntos se leen encima) y un borde blanco fino por fuera que la
-     * separa de lo que cruza. Las que aún no están, a trazos. Va en su propia función para que
-     * `draw` no pase del tamaño que la JVM compila.
+     * Las pistas. Una construida es una cinta de su color del ancho por el que van los esquiadores,
+     * más estrecha en los extremos, con un borde blanco fino que la separa de lo que cruza. Los
+     * esquiadores se ven encima por su aro blanco (en las negras) o por el punto (en las verdes).
+     * Las que aún no están, a trazos. Va en su propia función para que `draw` no pase del tamaño que
+     * la JVM compila.
      */
     private fun DrawScope.drawSlopes(
         s: GameState, geos: Geo, cam: Camera, wpd: Float, sim: SkierSim, sel: Selection?, time: Float, reveal: Float,
@@ -401,10 +403,9 @@ class MountainRenderer(private val density: Float) {
                     // Recién comprada o mejorada: un halo naranja que se abre y se apaga.
                     drawPath(outer, Palette.Accent.copy(alpha = 0.7f * (1f - flash)), style = stroke(px(dp(6f + 6f * flash))))
                 }
-                // Tres rellenos y ningún trazo: el borde blanco, la cinta de su color y el interior.
+                // Dos rellenos ya hechos y ningún trazo: el borde blanco y la cinta de su color.
                 drawPath(casingRibbons[j], Palette.Snow)
-                drawPath(outer, Palette.difficulty(slot.difficulty))
-                drawPath(innerRibbons[j], Palette.slopeInside(slot.difficulty))
+                drawPath(outer, Palette.difficulty(slot.difficulty).copy(alpha = SLOPE_ALPHA))
                 if (slot.difficulty == Difficulty.PARK) kickers(geo, half, cam, wpd)
                 continue
             }
@@ -652,15 +653,14 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Rehace las tres cintas de la pista [j] si hace falta: si cambia la estación o la cámara (se
-     * mueve o hace zoom: al abrir una zona o al girar la pantalla), todas; si sube el nivel de la
-     * pista (más ancha), solo las suyas. El resto de frames se dibujan las de antes.
+     * Rehace la cinta de la pista [j] y su borde blanco si hace falta: si cambia la estación o la
+     * cámara (se mueve o hace zoom: al abrir una zona o al girar la pantalla), los de todas; si sube
+     * el nivel de la pista (más ancha), solo los suyos. El resto de frames se dibujan los de antes.
      */
     private fun ensureRibbons(j: Int, geos: Geo, geo: Geo.SlopeGeo, half: Float, cam: Camera, wpd: Float) {
         val n = geos.slopes.size
         if (outerRibbons.size != n) {
             outerRibbons = Array(n) { Path() }
-            innerRibbons = Array(n) { Path() }
             casingRibbons = Array(n) { Path() }
             ribbonHalf = FloatArray(n) { -1f }
         }
@@ -676,8 +676,13 @@ class MountainRenderer(private val density: Float) {
         if (ribbonHalf[j] != half) {
             ribbonHalf[j] = half
             ribbonPath(outerRibbons[j], geo, half, cam, wpd)
-            ribbonPath(innerRibbons[j], geo, half, cam, wpd, insetDp = SLOPE_EDGE_DP)
-            ribbonPath(casingRibbons[j], geo, half, cam, wpd, insetDp = -CASING_DP)
+            // El borde blanco es lo que queda entre la cinta algo más ancha y la algo más estrecha
+            // (relleno par-impar): lo mismo que un trazo de 2·CASING_DP por el contorno, pero ya hecho.
+            val casing = casingRibbons[j]
+            ribbonPath(casing, geo, half, cam, wpd, insetDp = -CASING_DP)
+            ribbonPath(casingInner, geo, half, cam, wpd, insetDp = CASING_DP)
+            casing.addPath(casingInner)
+            casing.fillType = PathFillType.EvenOdd
         }
     }
 
@@ -935,8 +940,8 @@ class MountainRenderer(private val density: Float) {
     /**
      * Contorno de una pista construida en [into]: los dos bordes de la cinta (el ancho de los
      * esquiadores, que se estrecha en los extremos) y dos puntas redondas. Un solo contorno, así que
-     * se rellena de una vez. Con [insetDp] sale más estrecho (> 0, el interior) o más ancho (< 0, el
-     * borde blanco); nunca por debajo de [MIN_HALF_DP] de medio ancho.
+     * se rellena de una vez. Con [insetDp] sale más estrecho (> 0) o más ancho (< 0): los dos lados
+     * del borde blanco. Nunca por debajo de [MIN_HALF_DP] de medio ancho.
      */
     private fun ribbonPath(into: Path, geo: Geo.SlopeGeo, halfDp: Float, cam: Camera, wpd: Float, insetDp: Float = 0f) {
         val n = Geo.RIBBON_SAMPLES
@@ -1190,10 +1195,10 @@ class MountainRenderer(private val density: Float) {
         const val CABIN_HEADS = 3
         const val TRAM_HEADS = 4
         const val HEAD_DP = 0.85f
-        /** Borde blanco de las pistas, por fuera de la cinta (dp). */
+        /** Borde blanco de las pistas: media anchura, a cada lado del contorno de la cinta (dp). */
         const val CASING_DP = 1f
-        /** Borde de color de las pistas, por dentro de la cinta (dp): el interior es más claro. */
-        const val SLOPE_EDGE_DP = 1.7f
+        /** Opacidad de la cinta de su color: deja ver un poco lo que hay debajo (lo que cruza). */
+        const val SLOPE_ALPHA = 0.88f
         /** Medio ancho mínimo de una cinta (dp): en las puntas de las estrechas solo queda el borde. */
         private const val MIN_HALF_DP = 0.3f
         /** Brazo de control de un cuarto de círculo con una curva cúbica (por unidad de radio). */

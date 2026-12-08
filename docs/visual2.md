@@ -1,8 +1,9 @@
 # Mejora visual 2
 
 **Estado:** terminada. Elegido en la parada (apartado 4): pistas B, remontes A, esquiadores B,
-montaña B, plaza B y vida A. Hecho en las fases 1 a 4 y repasado en la 5 (apartado 5). Las
-capturas de después están en `docs/img/visual2/despues/`.
+montaña B, plaza B y vida A. Hecho en las fases 1 a 4 y repasado en la 5 (apartado 5). Después,
+las pistas han vuelto a ser como antes (al final del apartado 5). Las capturas de después están en
+`docs/img/visual2/despues/`.
 
 Objetivo: que la estación se vea más bonita y más viva, en las dos estaciones y en todas las zonas
 (las pistas, los remontes y teleféricos, los esquiadores, la montaña y el pueblo), sin perder la
@@ -150,7 +151,7 @@ puntos…) y `draw()` no crece.
 
 | Área | Opción |
 |---|---|
-| Pistas | **B** · Color suave con borde |
+| Pistas | **B** · Color suave con borde (después de la fase 5, vuelven a ser como antes) |
 | Remontes y teleféricos | **A** · Retoques |
 | Esquiadores | **B** · Contorno blanco y eses |
 | Montaña y relieve | **B** · Cielo y contraste, pinos nevados y cordillera lejana |
@@ -429,3 +430,43 @@ Lo que queda fuera:
   en otro hilo. Cómo hacerlo, en el apartado «Rendimiento» del README.
 - Lo que no se eligió en la parada: las chaquetas de colores (esquiadores A), la comba del cable
   (remontes B), lo nuevo que se dibuja al estrenarlo (vida B) y los cañones de nieve (vida C).
+
+### Después de la fase 5 · Las pistas, como antes
+
+A petición, después de la fase 5, las pistas vuelven a ser como antes de la fase 1. Lo demás
+(remontes, esquiadores, montaña, plaza y destello) se queda.
+
+Qué cambia:
+
+- Cada pista construida es otra vez una cinta de su color al 88 % (`SLOPE_ALPHA`) con un borde
+  blanco de 1 dp a cada lado del contorno. El interior teñido y el borde de color de la fase 1 ya
+  no están (`Palette.slopeInside` y `SLOPE_EDGE_DP`, fuera).
+- Los esquiadores se siguen viendo en todas: en la negra, el punto azul marino solo tiene 1,25:1,
+  pero su aro blanco (fase 3) tiene 11,4:1. En la verde se ve el punto (4,9:1).
+- Las cintas se siguen guardando hechas (`ensureRibbons`). Antes de la fase 1, el borde blanco era
+  un trazo de 2 dp sobre un contorno que se rehacía en cada frame. Ahora es un relleno ya hecho: lo
+  que queda entre la cinta 1 dp más ancha y la 1 dp más estrecha (relleno par-impar). Se ve igual
+  que en `d548839`: en las capturas, entre el 79 y el 97 % de los píxeles de cada cinta salen
+  idénticos, y el resto queda bajo los esquiadores (ahora con aro) y los remontes, que sí cambiaron.
+
+Tests:
+
+- En `SlopeLookTest`, el test de la fase 1 (los puntos sobre el interior teñido) deja paso a otro:
+  en cada pista, el punto o su aro tienen al menos 3:1 sobre la cinta, y el aro tiene grosor.
+- 322 tests, ninguno falla.
+
+Rendimiento, la mejor de 4 rondas alternas:
+
+| Medida | Antes (`d548839`) | Ahora |
+|---|---|---|
+| `renderer.draw` grabado | 308 µs | 231 µs (−25 %) |
+| `renderer.draw` pintado en la CPU | 5,97 ms | 5,99 ms (igual) |
+| Bytes creados en cada frame | 290–300 | 204–237 |
+
+Ronda a ronda, grabar sale entre un 20 y un 30 % más barato que antes, y pintar, entre un 5 %
+más barato y un 3 % más caro. Con las pistas de la fase 1 (apartado anterior, en otra tanda: −17 %
+y −3 %), grabar costaba algo más: eran tres rellenos por pista y ahora son dos.
+
+Las capturas de después (`docs/img/visual2/despues/`) y la galería del README están rehechas con
+las pistas de antes. La hoja de la fase 1 (`docs/img/visual2/fases/1_pistas.png`) se queda como
+estaba: es lo que se hizo en esa fase.
