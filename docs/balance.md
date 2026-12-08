@@ -417,7 +417,9 @@ Lo desvelado se guarda en la partida y ya no desaparece.
 > versión 0.2.0 solo ha cambiado el precio de la afluencia, en dos vueltas (§6, «Afluencia más
 > cara»). Todas las cifras de esta sección salen de la última ejecución del test de ritmo.
 
-El test `PacingTest` simula una partida. Un bot toca la Taquilla 2 veces por segundo y compra siempre
+El test de ritmo simula una partida: `PacingTest`, la primera temporada (siempre, con `./gradlew
+test`), y `PacingFullGameTest`, la partida entera, el Turbo y la demanda (solo con `-Ppacing`,
+porque tarda unos 2 min). Un bot toca la Taquilla 2 veces por segundo y compra siempre
 lo que antes se amortiza: `espera hasta poder pagarlo + coste / ganancia`, con la ganancia medida en
 ingresos por segundo a la reputación de equilibrio. Solo ve lo que la interfaz enseñaría.
 
@@ -567,16 +569,18 @@ cuesta cada mejora ×2 de un generador cuando sale, en segundos de ingresos:
 2. Lanza el test de ritmo e imprime la partida del bot:
 
    ```bash
-   ./gradlew testDebugUnitTest --tests com.skiapp.engine.PacingTest -PshowTestOutput --rerun
+   ./gradlew testDebugUnitTest --tests 'com.skiapp.engine.Pacing*' -Ppacing -PshowTestOutput --rerun
    ```
 
    (`--rerun` lo ejecuta aunque Gradle crea que no ha cambiado nada; sin `-q`, que ocultaría la
    salida.) El informe también queda en
-   `app/build/test-results/testDebugUnitTest/TEST-com.skiapp.engine.PacingTest.xml`.
+   `app/build/test-results/testDebugUnitTest/TEST-com.skiapp.engine.PacingTest.xml` (primera
+   temporada) y en `TEST-com.skiapp.engine.PacingFullGameTest.xml` (partida entera).
    Lista la primera compra de cada cosa, un resumen cada 10 min, los hitos y el rato más largo sin
    comprar; después, la tabla de temporadas.
 3. Si un hito se sale de su rango, el test falla y dice cuál y por cuánto.
-4. Lanza también `./gradlew test`: los demás tests leen los valores de `Balance` y no números fijos.
+4. Lanza también `./gradlew test -Ppacing`: los demás tests leen los valores de `Balance` y no
+   números fijos. Hazlo antes de cada commit que toque `engine/` o `data/`.
 
 Qué tocar según lo que quieras cambiar:
 

@@ -755,15 +755,17 @@ class MountainRenderer(private val density: Float) {
         )
     }
 
-    /** Centro de la Taquilla en pantalla: en la fila de edificios de la plaza. */
+    /**
+     * Centro de la Taquilla en pantalla: en la fila de edificios de la plaza. Sale de [Layout], como
+     * en la simulación de los puntos y en los tests que los vigilan (`DotRules`, `BaseLookTest`).
+     */
     fun ticketCenter(cam: Camera, map: MountainMap): Offset =
-        Offset(cam.sx(map.ticketOffice.x), cam.sy(map.plazaTop) + dp(Layout.ROW_DP))
+        Offset(cam.sx(map.ticketOffice.x), cam.sy(Layout.rowY(map.plazaTop, density / cam.scale)))
 
     /** Centro del edificio de un servicio en pantalla (en la plaza, en su fila), o null si no tiene sitio. */
     fun serviceCenter(cam: Camera, map: MountainMap, id: String): Offset? {
         val spot = map.serviceSpots[id] ?: return null
-        val y = if (spot.y > map.plazaTop) cam.sy(map.plazaTop) + dp(Layout.ROW_DP) else cam.sy(spot.y)
-        return Offset(cam.sx(spot.x), y)
+        return Offset(cam.sx(spot.x), cam.sy(Layout.serviceY(spot.y, map.plazaTop, density / cam.scale)))
     }
 
     /** ¿Qué hay bajo el dedo? (coordenadas de pantalla). */

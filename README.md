@@ -134,7 +134,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 152 tests JVM, rápidos y sin emulador:
+Son 149 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -149,7 +149,7 @@ Son 152 tests JVM, rápidos y sin emulador:
 | `engine/WeatherTest` | Nevadas: la primera nube a los 8 min de juego, el azar entre 8 y 15 min (la mitad con la ventaja), el ×3 de ingresos y toques durante 1 min, que fuera de la app ni nieva ni pasan nubes (tampoco con el reloj hacia atrás) y que cada temporada empieza en calma |
 | `engine/AdRewardsTest` | Premios de anuncio: salen al abrir la Zona media; el Turbo suma 1 h por anuncio hasta 4 h, dobla ingresos y toques (×6 con nevada), se gasta jugando y con la app cerrada (la ausencia se parte donde acaba, también pasado el tope), no cambia con el reloj hacia atrás y sigue al cerrar la temporada; el +25 % de Cristales y «Doblar» |
 | `engine/AchievementsTest` | Que haya unos 30 logros, su bonus (que se suma al de los Cristales), que el tick los apunte una sola vez, el progreso de cada tipo de objetivo (abrir una zona o mudarse no cuentan hasta hacerlo), los 3 más cercanos y que se conserven al cerrar la temporada y al mudarse |
-| `engine/PacingTest` | **Test de ritmo**: un bot juega la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo). Con el Turbo siempre activo tiene que ir al menos un 20 % más rápido. Y no es fácil pasarse de demanda: en la primera temporada, Máx de un generador con 1 min de ingresos sube la demanda como mucho un 150 % de la capacidad (de mediana, menos de un 50 %) y cada mejora ×2 cuesta al menos 1 min de ingresos al salir; en toda la partida, Máx con 10 s de ingresos no la sube más de un 120 % |
+| `engine/PacingTest` | **Test de ritmo**, primera temporada: un bot juega 4 h y comprueba sus hitos (ver más abajo). La partida entera va en `PacingFullGameTest`, con `-Ppacing` |
 | `data/MountainMapTest` | Que cada mapa sea coherente: ids únicos, cada pista sale de un remonte y lleva a algún sitio, la cadena de requisitos, un sitio para cada servicio y todo dentro de la pantalla |
 | `data/SaveCodecTest` | Guardar y cargar devuelve la misma partida (también en la Gran Estación), tolera campos nuevos o que faltan y JSON corrupto, migra las partidas de la v0.1, corrige una estación que no existe, devuelve a la calma una nube o una nevada imposibles y recorta un Turbo imposible |
 | `data/SaveRepositoryTest` | El DataStore real en un archivo temporal: ida y vuelta, el último guardado gana y archivo ilegible |
@@ -158,13 +158,25 @@ Son 152 tests JVM, rápidos y sin emulador:
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
 | `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
-| `ui/GameViewModelTest` | Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes) |
+| `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes) |
+
+```bash
+./gradlew test -Ppacing
+```
+
+Añade las partidas enteras del test de ritmo (`engine/PacingFullGameTest`, unos 2 min): el bot juega
+la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo). Con el Turbo
+siempre activo tiene que ir al menos un 20 % más rápido. Y no es fácil pasarse de demanda: en la
+primera temporada, Máx de un generador con 1 min de ingresos sube la demanda como mucho un 150 % de
+la capacidad (de mediana, menos de un 50 %) y cada mejora ×2 cuesta al menos 1 min de ingresos al
+salir; en toda la partida, Máx con 10 s de ingresos no la sube más de un 120 %. **Lánzalo antes de
+cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 
 ```bash
 ./gradlew test -PuiTests
 ```
 
-Añade 74 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 76 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las fichas, el aviso offline, los
 ajustes, la hoja Progreso (cerrar la temporada, comprar ventajas, estrenar la Gran Estación y la
@@ -174,11 +186,22 @@ anuncio cargado y el premio solo llega si se ve entero. Y que todo lo que se toc
 dp, en todas las pantallas (también los pop-ups) y en la montaña (`MountainTouchTest`). El aviso de
 estación a tope se prueba con la alarma y las notificaciones de Robolectric (`FullReminderTest`): se
 programa al salir, se cancela al volver y sin permiso no sale; su permiso se pide al cerrar el
-primer «Mientras no estabas…». También guardan capturas en `app/screenshots/`, entre ellas la
+primer «Mientras no estabas…». `GameRouteTest` es una prueba de humo con el ViewModel de verdad: la
+pantalla sale al cargar la partida y los avisos llegan a ella. `BuildingPlacementTest` comprueba que
+el renderer dibuja los edificios donde los vigilan `DotRules` y `BaseLookTest` (con las mismas
+funciones de `Layout`). También guardan capturas en `app/screenshots/`, entre ellas la
 llegada a la Gran Estación y sus cuatro zonas con estados sacados de la partida del bot, los dos
 cuellos de botella, una mejora a mitad y un primer plano de la entrada del teleférico con cola. Son
 más lentos y la primera vez descargan la imagen de Android de Robolectric, así que solo se compilan
-con `-PuiTests`.
+con `-PuiTests`. Las capturas no se comparan con nada: hay que mirarlas.
+
+Todo junto, unos 5 min:
+
+```bash
+./gradlew test -PuiTests -Ppacing
+```
+
+Si una tarea de tests se cuelga, Gradle la corta a los 10 min (`timeout` en `app/build.gradle.kts`).
 
 ## Ajustar el balance
 
@@ -187,11 +210,14 @@ Todos los números están en
 **[docs/balance.md](docs/balance.md)** los documenta: fórmulas, tablas, ritmo medido y qué tocar en
 cada caso.
 
-Después de cambiar algo, lanza el test de ritmo con la partida del bot en pantalla:
+Después de cambiar algo, lanza el test de ritmo con la partida del bot en pantalla (la primera
+temporada y la partida entera):
 
 ```bash
-./gradlew testDebugUnitTest --tests com.skiapp.engine.PacingTest -PshowTestOutput --rerun
+./gradlew testDebugUnitTest --tests 'com.skiapp.engine.Pacing*' -Ppacing -PshowTestOutput --rerun
 ```
+
+Sin `-Ppacing` solo va la primera temporada (`PacingTest`, unos segundos).
 
 El bot toca 2 veces por segundo, compra siempre lo que antes se amortiza y toca todas las nubes.
 Estos son sus resultados actuales:
@@ -972,7 +998,7 @@ la demanda un 214 %. En los Picos se invierte y manda la demanda: allí ampliar 
 barato que llenarla. Y al empezar temporada con «Plantilla fija», los 10 Taquilleros dejan la
 demanda al 333–400 % hasta comprar el primer remonte (el bot tarda 1 s).
 
-`PacingTest` lo vigila (`no es facil pasarse de demanda`): en la primera temporada, Máx con 1 min de
+`PacingFullGameTest` lo vigila (`no es facil pasarse de demanda`, con `-Ppacing`): en la primera temporada, Máx con 1 min de
 ingresos no puede subir la demanda más de un 150 % de la capacidad y, de mediana, menos de un 50 %;
 cada mejora ×2 tiene que costar al menos 1 min de ingresos al salir; y en toda la partida, Máx con
 10 s de ingresos no puede subirla más de un 120 %. Con los precios de antes, el test falla. Detalles

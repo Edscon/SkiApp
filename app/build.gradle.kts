@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -84,7 +85,14 @@ if (uiTests) {
     android.sourceSets.getByName("test").kotlin.srcDir("src/uiTest/java")
 }
 
+// Las partidas enteras del test de ritmo (PacingFullGameTest) tardan más de dos minutos: solo se
+// ejecutan con `./gradlew test -Ppacing`. Los hitos de la primera temporada (PacingTest) van siempre.
+val pacing = providers.gradleProperty("pacing").isPresent
+
 tasks.withType<Test>().configureEach {
+    if (!pacing) exclude("**/PacingFullGameTest*")
+    // Si un test se cuelga (p. ej. un bucle de coroutines que no se para), Gradle lo corta a los 10 min.
+    timeout = Duration.ofMinutes(10)
     systemProperty("skiapp.screenshotDir", layout.projectDirectory.dir("screenshots").asFile.absolutePath)
     systemProperty("robolectric.graphicsMode", "NATIVE")
     systemProperty("roborazzi.test.record", "true")

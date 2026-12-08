@@ -55,8 +55,23 @@ class GameViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    /** Los VM que crea el test: [vmTest] los para todos al acabar. */
+    private val vms = ArrayList<GameViewModel>()
+
     private fun TestScope.newVm(store: SaveStore) =
-        GameViewModel(store, wallClock = { now }, monoClock = { testScheduler.currentTime * 1_000_000L })
+        GameViewModel(store, wallClock = { now }, monoClock = { testScheduler.currentTime * 1_000_000L }).also { vms += it }
+
+    /**
+     * Como [runTest], pero al acabar para el bucle de ticks de todos los VM del test, también si falla
+     * una aserción. Si no, el bucle seguiría vivo y `runTest` esperaría para siempre en vez de fallar.
+     */
+    private fun vmTest(body: suspend TestScope.() -> Unit) = runTest(dispatcher) {
+        try {
+            body()
+        } finally {
+            vms.forEach { it.onStop() }
+        }
+    }
 
     /** Juega [ms] milisegundos con la app abierta: avanzan los dos relojes. */
     private fun TestScope.play(ms: Long) {
@@ -66,23 +81,19 @@ class GameViewModelTest {
     }
 
     @Test
-    fun `cerrar y volver a abrir conserva la partida y suma lo ganado fuera`() = runTest(dispatcher) {
+    fun `cerrar y volver a abrir conserva la partida y suma lo ganado fuera`() = vmTest {
         val store = MemoryStore()
         val first = newVm(store)
         first.onStart()
         runCurrent()
-        try {
-            assertTrue(first.ready.value)
-            // 4 toques de 5 € pagan el primer Taquillero (20 €).
-            repeat(4) { first.tapTicket() }
-            assertTrue(first.buyGenerator("taquillero", BuyMode.ONE))
-            play(20_000)
-            assertTrue("autoguardado cada 15 s", store.writes >= 1)
-            assertTrue(first.state.value.money > 0.0)
-        } finally {
-            // Si algo falla, el bucle del juego se para igual y el test no se queda colgado.
-            first.onStop()
-        }
+        assertTrue(first.ready.value)
+        // 4 toques de 5 € pagan el primer Taquillero (20 €).
+        repeat(4) { first.tapTicket() }
+        assertTrue(first.buyGenerator("taquillero", BuyMode.ONE))
+        play(20_000)
+        assertTrue("autoguardado cada 15 s", store.writes >= 1)
+        assertTrue(first.state.value.money > 0.0)
+        first.onStop() // se cierra la app
         val closed = store.saved!!
         assertEquals(first.state.value, closed)
         assertEquals(now, closed.lastSeenEpochMs)
@@ -102,11 +113,10 @@ class GameViewModelTest {
         assertEquals(Unlocks.update(expected.state, Economy.of(expected.state)), second.state.value)
         second.dismissOffline()
         assertNull(second.offline.value)
-        second.onStop()
     }
 
     @Test
-    fun `una ausencia corta suma sin avisar`() = runTest(dispatcher) {
+    fun `una ausencia corta suma sin avisar`() = vmTest {
         val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(generators = mapOf("taquillero" to 3))))
         vm.onStart()
         runCurrent()
@@ -117,11 +127,10 @@ class GameViewModelTest {
         runCurrent()
         assertNull(vm.offline.value)
         assertTrue(vm.state.value.money > before)
-        vm.onStop()
     }
 
     @Test
-    fun `si se para antes de cargar no pisa la partida guardada`() = runTest(dispatcher) {
+    fun `si se para antes de cargar no pisa la partida guardada`() = vmTest {
         val store = MemoryStore(GameEngine.newGame(now).copy(money = 999.0))
         val vm = newVm(store)
         vm.onStart()
@@ -133,7 +142,7 @@ class GameViewModelTest {
     }
 
     @Test
-    fun `reiniciar empieza de cero y conserva la vibracion`() = runTest(dispatcher) {
+    fun `reiniciar empieza de cero y conserva la vibracion`() = vmTest {
         val store = MemoryStore(
             GameEngine.newGame(now).copy(money = 5_000.0, zone = 2, generators = mapOf("taquillero" to 12)),
         )
@@ -151,61 +160,52 @@ class GameViewModelTest {
         assertFalse(s.vibration)
         assertEquals(1, vm.generation.value)
         assertEquals(s, store.saved)
-        vm.onStop()
     }
 
     @Test
-    fun `los ajustes del aviso de estacion a tope se guardan al momento y sobreviven al reinicio`() = runTest(dispatcher) {
+    fun `los ajustes del aviso de estacion a tope se guardan al momento y sobreviven al reinicio`() = vmTest {
         val store = MemoryStore(GameEngine.newGame(now).copy(money = 5_000.0))
         val vm = newVm(store)
         vm.onStart()
         runCurrent()
-        try {
-            assertTrue(vm.state.value.notifyFull)
-            assertFalse(vm.state.value.notifyAsked)
-            vm.setNotify(false)
-            vm.markNotifyAsked()
-            assertFalse(store.saved!!.notifyFull)
-            assertTrue(store.saved!!.notifyAsked)
-            vm.resetGame()
-            assertFalse(vm.state.value.notifyFull)
-            assertTrue(vm.state.value.notifyAsked)
-        } finally {
-            vm.onStop()
-        }
+        assertTrue(vm.state.value.notifyFull)
+        assertFalse(vm.state.value.notifyAsked)
+        vm.setNotify(false)
+        vm.markNotifyAsked()
+        assertFalse(store.saved!!.notifyFull)
+        assertTrue(store.saved!!.notifyAsked)
+        vm.resetGame()
+        assertFalse(vm.state.value.notifyFull)
+        assertTrue(vm.state.value.notifyAsked)
     }
 
     @Test
-    fun `el dinero infinito no se acaba al comprar y al apagarlo vuelve el de antes`() = runTest(dispatcher) {
+    fun `el dinero infinito no se acaba al comprar y al apagarlo vuelve el de antes`() = vmTest {
         val store = MemoryStore(GameEngine.newGame(now).copy(money = 500.0, totalEarned = 500.0))
         val vm = newVm(store)
         vm.onStart()
         runCurrent()
-        try {
-            vm.setInfiniteMoney(true)
-            assertTrue(store.saved!!.infiniteMoney)
-            assertEquals(Balance.INFINITE_MONEY, vm.state.value.money, 0.0)
-            // Lo gastado vuelve al momento, también con Máx.
-            assertTrue(vm.buyGenerator("taquillero", BuyMode.MAX))
-            assertTrue(vm.state.value.generatorCount("taquillero") > 100)
-            assertEquals(Balance.INFINITE_MONEY, vm.state.value.money, 0.0)
-            // La Zona media ya está a la vista y se puede abrir.
-            assertTrue(vm.state.value.isRevealed(Unlocks.zoneKey(2)))
-            assertTrue(vm.unlockZone())
-            assertEquals(2, vm.state.value.zone)
-            assertEquals(Balance.INFINITE_MONEY, vm.state.value.money, 0.0)
+        vm.setInfiniteMoney(true)
+        assertTrue(store.saved!!.infiniteMoney)
+        assertEquals(Balance.INFINITE_MONEY, vm.state.value.money, 0.0)
+        // Lo gastado vuelve al momento, también con Máx.
+        assertTrue(vm.buyGenerator("taquillero", BuyMode.MAX))
+        assertTrue(vm.state.value.generatorCount("taquillero") > 100)
+        assertEquals(Balance.INFINITE_MONEY, vm.state.value.money, 0.0)
+        // La Zona media ya está a la vista y se puede abrir.
+        assertTrue(vm.state.value.isRevealed(Unlocks.zoneKey(2)))
+        assertTrue(vm.unlockZone())
+        assertEquals(2, vm.state.value.zone)
+        assertEquals(Balance.INFINITE_MONEY, vm.state.value.money, 0.0)
 
-            vm.setInfiniteMoney(false)
-            assertEquals(500.0, vm.state.value.money, 0.0)
-            assertEquals(2, vm.state.value.zone)
-            assertFalse(store.saved!!.infiniteMoney)
-        } finally {
-            vm.onStop()
-        }
+        vm.setInfiniteMoney(false)
+        assertEquals(500.0, vm.state.value.money, 0.0)
+        assertEquals(2, vm.state.value.zone)
+        assertFalse(store.saved!!.infiniteMoney)
     }
 
     @Test
-    fun `abrir una zona avisa y apunta el record`() = runTest(dispatcher) {
+    fun `abrir una zona avisa y apunta el record`() = vmTest {
         val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(money = Stations.first.zone(2).unlockCost + 10_000.0, playSeconds = 1_500.0)))
         vm.onStart()
         runCurrent()
@@ -216,11 +216,10 @@ class GameViewModelTest {
         assertEquals(1_500.0, vm.state.value.progress.records["1:2"]!!, 1.0)
         vm.dismissNotice()
         assertTrue(vm.notices.value.isEmpty())
-        vm.onStop()
     }
 
     @Test
-    fun `cerrar la temporada guarda, recrea la pantalla y avisa del bonus`() = runTest(dispatcher) {
+    fun `cerrar la temporada guarda, recrea la pantalla y avisa del bonus`() = vmTest {
         val summit = GameEngine.newGame(now).copy(zone = 3, totalEarned = 4e13, playSeconds = 9_000.0, money = 1e9)
         val store = MemoryStore(summit)
         val vm = newVm(store)
@@ -240,11 +239,10 @@ class GameViewModelTest {
         assertEquals(s.progress.incomeBonus, n.bonus, 1e-12)
         // Sin la última zona no se puede volver a cerrar.
         assertFalse(vm.closeSeason())
-        vm.onStop()
     }
 
     @Test
-    fun `un logro nuevo avisa y deja de ser novedad al abrir Progreso`() = runTest(dispatcher) {
+    fun `un logro nuevo avisa y deja de ser novedad al abrir Progreso`() = vmTest {
         val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(generators = mapOf("taquillero" to 1))))
         vm.onStart()
         runCurrent()
@@ -254,11 +252,10 @@ class GameViewModelTest {
         assertTrue(progressHasNews(vm.state.value))
         vm.markAchievementsSeen()
         assertFalse(progressHasNews(vm.state.value))
-        vm.onStop()
     }
 
     @Test
-    fun `varios logros a la vez van en un aviso y al cargar no se avisa de los que ya habia`() = runTest(dispatcher) {
+    fun `varios logros a la vez van en un aviso y al cargar no se avisa de los que ya habia`() = vmTest {
         val saved = GameEngine.newGame(now).copy(
             generators = mapOf("taquillero" to 1), services = mapOf("cafeteria" to 1), upgrades = setOf("tpv"),
             progress = Progress(achievements = setOf("taquillero"), achievementsSeen = 1),
@@ -269,11 +266,10 @@ class GameViewModelTest {
         play(200)
         val n = vm.notices.value.single() as Notice.AchievementsEarned
         assertEquals(listOf("mejora", "servicio"), n.ids)
-        vm.onStop()
     }
 
     @Test
-    fun `tocar la nube desata la nevada y avisa una vez`() = runTest(dispatcher) {
+    fun `tocar la nube desata la nevada y avisa una vez`() = vmTest {
         val cloudy = GameEngine.newGame(now).copy(
             generators = mapOf("taquillero" to 1),
             progress = Progress(achievements = setOf("taquillero"), achievementsSeen = 1),
@@ -282,22 +278,18 @@ class GameViewModelTest {
         val vm = newVm(MemoryStore(cloudy))
         vm.onStart()
         runCurrent()
-        try {
-            assertTrue(vm.catchCloud())
-            val s = vm.state.value
-            assertTrue(s.weather.snowing)
-            assertEquals((1.0 + s.progress.incomeBonus) * Balance.SNOW_MULT, vm.economy.value.incomeMult, 1e-12)
-            assertEquals(listOf(Notice.SnowStarted), vm.notices.value)
-            // La nube ya no está: un segundo toque no hace nada.
-            assertFalse(vm.catchCloud())
-            assertEquals(1, vm.notices.value.size)
-        } finally {
-            vm.onStop() // si algo falla, que el bucle de ticks no deje el test colgado
-        }
+        assertTrue(vm.catchCloud())
+        val s = vm.state.value
+        assertTrue(s.weather.snowing)
+        assertEquals((1.0 + s.progress.incomeBonus) * Balance.SNOW_MULT, vm.economy.value.incomeMult, 1e-12)
+        assertEquals(listOf(Notice.SnowStarted), vm.notices.value)
+        // La nube ya no está: un segundo toque no hace nada.
+        assertFalse(vm.catchCloud())
+        assertEquals(1, vm.notices.value.size)
     }
 
     @Test
-    fun `estrenar la Gran Estacion guarda, recrea la pantalla y avisa de la llegada`() = runTest(dispatcher) {
+    fun `estrenar la Gran Estacion guarda, recrea la pantalla y avisa de la llegada`() = vmTest {
         val summit = GameEngine.newGame(now).copy(
             zone = 3, totalEarned = 4e13, playSeconds = 9_000.0, money = 1e9,
             progress = Progress(seasons = 3, crystals = 10, crystalsEarned = Balance.GREAT_STATION_CRYSTALS),
@@ -317,81 +309,64 @@ class GameViewModelTest {
         assertEquals(s.progress.incomeBonus, n.bonus, 1e-12)
         // Ya no hay otra estación a la que ir.
         assertFalse(vm.moveToNextStation())
-        vm.onStop()
     }
 
     @Test
-    fun `doblar lo ganado fuera solo vale una vez y con el aviso abierto`() = runTest(dispatcher) {
+    fun `doblar lo ganado fuera solo vale una vez y con el aviso abierto`() = vmTest {
         val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(generators = mapOf("taquillero" to 5))))
         vm.onStart()
         runCurrent()
-        try {
-            assertFalse("sin aviso no hay nada que doblar", vm.doubleOffline())
-            vm.onStop()
-            now += 2 * 3600_000L
-            vm.onStart()
-            runCurrent()
-            val report = vm.offline.value!!
-            val before = vm.state.value
-            assertTrue(vm.doubleOffline())
-            assertEquals(before.money + report.earned, vm.state.value.money, 1e-6)
-            assertEquals(before.totalEarned + report.earned, vm.state.value.totalEarned, 1e-6)
-            val doubled = vm.offline.value!!
-            assertTrue(doubled.doubled)
-            assertEquals(2 * report.earned, doubled.earned, 1e-6)
-            assertFalse("una segunda vez no suma nada", vm.doubleOffline())
-            assertEquals(before.money + report.earned, vm.state.value.money, 1e-6)
-            vm.dismissOffline()
-            assertFalse(vm.doubleOffline())
-        } finally {
-            vm.onStop()
-        }
+        assertFalse("sin aviso no hay nada que doblar", vm.doubleOffline())
+        vm.onStop()
+        now += 2 * 3600_000L
+        vm.onStart()
+        runCurrent()
+        val report = vm.offline.value!!
+        val before = vm.state.value
+        assertTrue(vm.doubleOffline())
+        assertEquals(before.money + report.earned, vm.state.value.money, 1e-6)
+        assertEquals(before.totalEarned + report.earned, vm.state.value.totalEarned, 1e-6)
+        val doubled = vm.offline.value!!
+        assertTrue(doubled.doubled)
+        assertEquals(2 * report.earned, doubled.earned, 1e-6)
+        assertFalse("una segunda vez no suma nada", vm.doubleOffline())
+        assertEquals(before.money + report.earned, vm.state.value.money, 1e-6)
+        vm.dismissOffline()
+        assertFalse(vm.doubleOffline())
     }
 
     @Test
-    fun `el Turbo se suma por anuncio hasta 4 h y dobla los ingresos`() = runTest(dispatcher) {
+    fun `el Turbo se suma por anuncio hasta 4 h y dobla los ingresos`() = vmTest {
         val vm = newVm(MemoryStore(GameEngine.newGame(now).copy(zone = 2, generators = mapOf("taquillero" to 5))))
         vm.onStart()
         runCurrent()
-        try {
-            val plain = vm.economy.value.incomeMult
-            repeat(4) { assertTrue(vm.grantTurbo()) }
-            assertFalse("ya no cabe otra hora", vm.grantTurbo())
-            assertEquals(Balance.TURBO_MAX_SECONDS, vm.state.value.progress.turboSeconds, 0.0)
-            assertEquals(plain * Balance.TURBO_MULT, vm.economy.value.incomeMult, 1e-12)
-            play(60_000)
-            assertEquals(Balance.TURBO_MAX_SECONDS - 60.0, vm.state.value.progress.turboSeconds, 0.5)
-        } finally {
-            vm.onStop()
-        }
+        val plain = vm.economy.value.incomeMult
+        repeat(4) { assertTrue(vm.grantTurbo()) }
+        assertFalse("ya no cabe otra hora", vm.grantTurbo())
+        assertEquals(Balance.TURBO_MAX_SECONDS, vm.state.value.progress.turboSeconds, 0.0)
+        assertEquals(plain * Balance.TURBO_MULT, vm.economy.value.incomeMult, 1e-12)
+        play(60_000)
+        assertEquals(Balance.TURBO_MAX_SECONDS - 60.0, vm.state.value.progress.turboSeconds, 0.5)
     }
 
     @Test
-    fun `sin la Zona media no hay Turbo`() = runTest(dispatcher) {
+    fun `sin la Zona media no hay Turbo`() = vmTest {
         val vm = newVm(MemoryStore(GameEngine.newGame(now)))
         vm.onStart()
         runCurrent()
-        try {
-            assertFalse(vm.grantTurbo())
-            assertEquals(0.0, vm.state.value.progress.turboSeconds, 0.0)
-        } finally {
-            vm.onStop()
-        }
+        assertFalse(vm.grantTurbo())
+        assertEquals(0.0, vm.state.value.progress.turboSeconds, 0.0)
     }
 
     @Test
-    fun `cerrar la temporada con el anuncio da un 25 % mas de Cristales`() = runTest(dispatcher) {
+    fun `cerrar la temporada con el anuncio da un 25 % mas de Cristales`() = vmTest {
         val summit = GameEngine.newGame(now).copy(zone = 3, totalEarned = 4e13, playSeconds = 9_000.0, money = 1e9)
         val vm = newVm(MemoryStore(summit))
         vm.onStart()
         runCurrent()
-        try {
-            val gained = GameEngine.seasonCrystals(summit, adBonus = true)
-            assertTrue(gained > GameEngine.seasonCrystals(summit))
-            assertTrue(vm.closeSeason(adBonus = true))
-            assertEquals(gained, vm.state.value.progress.crystals)
-        } finally {
-            vm.onStop()
-        }
+        val gained = GameEngine.seasonCrystals(summit, adBonus = true)
+        assertTrue(gained > GameEngine.seasonCrystals(summit))
+        assertTrue(vm.closeSeason(adBonus = true))
+        assertEquals(gained, vm.state.value.progress.crystals)
     }
 }

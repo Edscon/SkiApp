@@ -68,7 +68,7 @@ class BaseLookTest {
                 boxes += "la Taquilla" to box(map.ticketOffice.x, row, Layout.TICKET_W_DP * grow, Layout.TICKET_H_DP * grow, wpd)
                 for ((id, p) in map.serviceSpots) {
                     if (p.y < map.plazaTop) continue
-                    boxes += id to box(p.x, row, Layout.BUILDING_W_DP, Layout.BUILDING_H_DP, wpd)
+                    boxes += id to box(p.x, Layout.serviceY(p.y, map.plazaTop, wpd), Layout.BUILDING_W_DP, Layout.BUILDING_H_DP, wpd)
                 }
                 // Con margen bajo el paseo (la franja que se dibuja) y sobre el borde de la plaza.
                 val walk = Layout.walkY(map.plazaTop, wpd) + MountainRenderer.WALKWAY_DP / 2f * wpd
@@ -125,7 +125,7 @@ class BaseLookTest {
             val rules = PineRules(st)
             for (wpd in rules.wpds) for ((id, p) in map.serviceSpots) {
                 if (p.y >= map.plazaTop) continue
-                val r = box(p.x, p.y, Layout.BUILDING_W_DP, Layout.BUILDING_H_DP, wpd)
+                val r = box(p.x, Layout.serviceY(p.y, map.plazaTop, wpd), Layout.BUILDING_W_DP, Layout.BUILDING_H_DP, wpd)
                 val why = rules.obstacle(r[0], r[1], r[2], r[3], wpd, skipService = id, gapDp = PineRules.BUILDING_GAP_DP)
                 if (why != null) fails += "${st.id}: el edificio $id está $why"
             }

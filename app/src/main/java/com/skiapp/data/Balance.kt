@@ -106,7 +106,8 @@ data class AchievementDef(val id: String, val goal: Goal)
 
 /**
  * TODOS los números de balance del juego. Están documentados en docs/balance.md.
- * Para ajustar el ritmo, toca este archivo y ejecuta el test de ritmo (PacingTest).
+ * Para ajustar el ritmo, toca este archivo y ejecuta el test de ritmo con la partida entera
+ * (`./gradlew test -Ppacing`: PacingTest y PacingFullGameTest).
  */
 object Balance {
     // --- Tiempo ---

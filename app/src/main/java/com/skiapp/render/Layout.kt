@@ -1,5 +1,6 @@
 package com.skiapp.render
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -84,10 +85,6 @@ object Layout {
 
     /** Separación entre los de la cola (dp). */
     const val SLOT_DP = 5f
-    /** Medio ancho de los carriles del zigzag (dp). */
-    const val LANE_HALF_DP = 10f
-    /** Alto de los tres carriles bajo la línea de la plaza (dp). */
-    val LANE_Y_DP = floatArrayOf(3.75f, 9.25f, 14.75f)
     /** Sitio del zigzag bajo la línea de la plaza (dp): no se dibuja, pero nadie más pasa por él. */
     const val ZIGZAG_HALF_DP = 12.5f
     const val ZIGZAG_TOP_DP = 1f
@@ -102,6 +99,14 @@ object Layout {
     private val BASE_PATH_X = floatArrayOf(0f, 0f, 10f, 10f, -10f, -10f, 10f, 10f)
     private val BASE_PATH_Y = floatArrayOf(0f, 3.75f, 3.75f, 9.25f, 9.25f, 14.75f, 14.75f, WALK_DP)
     private val BASE_PATH_S = floatArrayOf(0f, 3.75f, 13.75f, 19.25f, 39.25f, 44.75f, 64.75f, 71f)
+
+    /** Medio ancho de los carriles del zigzag (dp), sacado del recorrido. */
+    val LANE_HALF_DP: Float = BASE_PATH_X.maxOf { abs(it) }
+    /** Alto de los carriles bajo la línea de la plaza (dp), de arriba abajo: los tramos horizontales del recorrido. */
+    val LANE_Y_DP: FloatArray = (0 until BASE_PATH_Y.size - 1)
+        .filter { BASE_PATH_Y[it] == BASE_PATH_Y[it + 1] && BASE_PATH_X[it] != BASE_PATH_X[it + 1] }
+        .map { BASE_PATH_Y[it] }
+        .toFloatArray()
 
     /** Donde la cola del pueblo sale al paseo: hasta aquí llegan andando los que vienen a hacerla. */
     val BASE_ENTRY_S: Float = BASE_PATH_S.last()
