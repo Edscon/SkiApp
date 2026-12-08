@@ -1,8 +1,8 @@
 # Mejora visual 2
 
-**Estado:** elegido en la parada (apartado 4): pistas B, remontes A, esquiadores B, montaña B,
-plaza B y vida A. Hechas las fases 1 a 4 (pistas, remontes, esquiadores, y montaña, plaza y
-vida); queda la 5, el repaso final (apartado 5).
+**Estado:** terminada. Elegido en la parada (apartado 4): pistas B, remontes A, esquiadores B,
+montaña B, plaza B y vida A. Hecho en las fases 1 a 4 y repasado en la 5 (apartado 5). Las
+capturas de después están en `docs/img/visual2/despues/`.
 
 Objetivo: que la estación se vea más bonita y más viva, en las dos estaciones y en todas las zonas
 (las pistas, los remontes y teleféricos, los esquiadores, la montaña y el pueblo), sin perder la
@@ -32,16 +32,19 @@ En el móvil no se dibuja lo seleccionado: abriría su ficha encima de la monta�
 `MountainScreenshotTest`.
 
 Las saca `PhoneShotsTest`, que dibuja la pantalla entera con la partida quieta y guarda la pantalla
-(`movil_*.png`) y la montaña (`montana_*.png`). Con `-Pscreen` (`ScreenSizeRule`), los tests de
-capturas se dibujan a otro tamaño y guardan en `app/screenshots/<tamaño>/`:
+(`movil_*.png`) y la montaña (`montana_*.png`); la galería, `GameScreenTest` y `ShopScreenTest`. Con
+`-Pscreen` (`ScreenSizeRule`), los tests de capturas se dibujan a otro tamaño y guardan en
+`app/screenshots/<tamaño>/`:
 
 ```bash
-./gradlew :app:testDebugUnitTest -PuiTests --tests 'com.skiapp.ui.PhoneShotsTest'
+./gradlew :app:testDebugUnitTest -PuiTests --tests 'com.skiapp.ui.PhoneShotsTest' --tests 'com.skiapp.ui.GameScreenTest' --tests 'com.skiapp.ui.ShopScreenTest'
 ```
 
 ```bash
-./gradlew :app:testDebugUnitTest -PuiTests -Pscreen=w360dp-h640dp --tests 'com.skiapp.ui.PhoneShotsTest' --tests 'com.skiapp.ui.GameScreenTest.captura*'
+./gradlew :app:testDebugUnitTest -PuiTests -Pscreen=w360dp-h640dp --tests 'com.skiapp.ui.PhoneShotsTest' --tests 'com.skiapp.ui.GameScreenTest' --tests 'com.skiapp.ui.ShopScreenTest'
 ```
+
+Las de después (fase 5) están en `docs/img/visual2/despues/`, con los mismos nombres.
 
 ## 2. Rendimiento de partida
 
@@ -159,8 +162,9 @@ Van en las fases 1 a 4, una o varias áreas por fase, y la 5 repasa el conjunto 
 ## 5. Fases
 
 Cada fase lleva sus tests, su medida contra la versión de antes de empezar (`d548839`, en rondas
-alternas con `RenderCostTest`, la mejor de varias rondas) y una hoja de capturas de antes y después a 360 dp
-en `docs/img/visual2/fases/`. En las hojas, las capturas de antes salen de esa misma versión.
+alternas con `RenderCostTest`, la mejor de varias rondas) y una hoja de capturas de antes y después
+a 360 dp en `docs/img/visual2/fases/`. En las hojas, las capturas de antes salen de esa misma
+versión.
 
 ### Fase 1 · Pistas (B)
 
@@ -365,3 +369,63 @@ la cordillera y la nieve. Pintar cuesta un 10 % más, y un 5 % más que antes: e
 y la nieve son más píxeles que pintar (en el móvil los pinta la GPU, en otro hilo). El destello solo
 dibuja algo en los 0,8 s que siguen a una compra; esta medida no lo incluye. `draw()` pasa de 5219 a
 3276 bytes de bytecode: el cartel y la leyenda van ahora en sus propias funciones.
+
+### Fase 5 · Repaso final
+
+Las capturas de después están en `docs/img/visual2/despues/`, con los mismos nombres y tamaños que
+las de antes (apartado 1). En el README, una tabla de antes y después a 360 × 640.
+
+Qué se ha repasado:
+
+- Las 12 situaciones en un móvil de 360 × 640, a 1x (su tamaño de verdad) y al 200 %, y la galería,
+  también con la letra al 200 %. Todo se lee y nada se pisa: los esquiadores se ven en todas las
+  pistas, el cartel de la zona y la leyenda no tocan el aviso, y el destello se ve.
+- Arriba, el cielo de la montaña es algo más azul que la barra de arriba de la pantalla, y se nota
+  dónde empieza la montaña. Se queda así: es la franja más azul del cielo, la que separa las
+  cimas, que quedan arriba, del cielo (al menos 1,35:1). Si fuese del color de la barra, la nieve de
+  las cimas volvería a fundirse con el cielo, como antes.
+- No cambia el código, así que no hay tests nuevos: 322 tests, ninguno falla.
+
+Capturas:
+
+- Las de antes se han vuelto a sacar de la versión de antes (`d548839`) y salen iguales, píxel a
+  píxel, a las de la fase 0. Las dos tandas se guardan igual: 256 colores con MEDIANCUT y unas
+  vueltas de k-means, sin tramado. En la fase 0 se usó FASTOCTREE, que con el cielo nuevo junta
+  las franjas de tres en tres.
+- La galería del README (`docs/img/`) se ha rehecho con las capturas de ahora: 16 de sus 20
+  imágenes. Las otras 4 (los tres pop-ups del HUD y «Comprar») casi no enseñan la montaña y no
+  cambian.
+
+Rendimiento, la mejor de 4 rondas alternas, en la misma tanda:
+
+| Medida | Antes (`d548839`) | Ahora |
+|---|---|---|
+| `sim.step`, un paso de los puntos | 24 µs | 24 µs |
+| `renderer.draw` grabado | 324 µs | 268 µs (−17 %) |
+| `renderer.draw` pintado en la CPU | 6,29 ms | 6,12 ms (−3 %) |
+| Bytes creados en cada frame | 289–293 | 204–237 |
+
+Es el mismo código que en la fase 4, medido en otra tanda. Esta salió algo más lenta en las dos
+versiones (en esta máquina una tanda puede ir un 10–20 % más lenta que otra) y en las dos
+primeras rondas la medida bailó más. Juntando las dos tandas, ahora se graba entre un 15 y un 17 %
+más barato que antes, y se pinta entre un 3 % más barato y un 5 % más caro.
+
+Cada fase, respecto a antes en su propia tanda:
+
+| Fase | Grabado | Pintado en la CPU |
+|---|---|---|
+| 1 · Pistas | −20 % | −17 % |
+| 2 · Remontes | −32 % | −21 % |
+| 3 · Esquiadores | −15 % | −8 % |
+| 4 · Montaña, plaza y vida | −15 % | +5 % |
+
+Ninguna se acerca al +25 % a partir del cual había que preguntar. El código del renderer sigue sin
+crear objetos en cada frame: los bytes que quedan son de los iconos de los edificios, que crea
+Compose. `draw()` ocupa 3276 bytes de bytecode, lejos del límite de 8000.
+
+Lo que queda fuera:
+
+- Medirlo en un móvil de verdad: en la JVM, pintar es lo más caro, y en el móvil lo hace la GPU,
+  en otro hilo. Cómo hacerlo, en el apartado «Rendimiento» del README.
+- Lo que no se eligió en la parada: las chaquetas de colores (esquiadores A), la comba del cable
+  (remontes B), lo nuevo que se dibuja al estrenarlo (vida B) y los cañones de nieve (vida C).

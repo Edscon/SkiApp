@@ -87,8 +87,8 @@ Las cifras van en la escala larga: 1,2 K · 3,4 M · 5,6 mil M · 7,8 B (billone
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
-tras ejecutar `./gradlew test -PuiTests`. Cómo se veía antes, en
-[Mejora visual](#mejora-visual).)*
+tras ejecutar `./gradlew test -PuiTests`. Cómo se veía antes, en [Mejora visual](#mejora-visual)
+y en [Mejora visual 2](#mejora-visual-2).)*
 
 - Solo necesita internet para los anuncios: sin conexión el juego funciona igual y no salen los
   botones de anuncio. Sin cuentas ni analíticas propias.
@@ -509,10 +509,10 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   Estación con los Picos, 387 puntos): el `prewarm` tarda unos 23 ms y un paso de frame, 14 µs.
   «Ingresos ahora» cuesta 3–5 µs por tarjeta, y leerlo de la caché, 0,2–0,3 µs.
 - **El dibujo, medido en la JVM** (`RenderCostTest`, con `-PuiTests`), con la misma estación en el
-  lienzo de la montaña de un móvil de 392 × 850: `renderer.draw` graba el frame en unos 320 µs (lo
-  que mide su traza en el móvil) y lo pinta en la CPU en unos 6,2 ms (en el móvil lo pinta la GPU,
-  en otro hilo). `sim.step` no crea ningún objeto. `renderer.draw` crea unos 290 bytes: los del
-  `VectorPainter` de Compose al pintar los iconos de los edificios.
+  lienzo de la montaña de un móvil de 392 × 850: `renderer.draw` graba el frame en unos 260–270 µs
+  (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 6,1–6,3 ms (en el móvil lo pinta
+  la GPU, en otro hilo). `sim.step` no crea ningún objeto. `renderer.draw` crea unos 200–240 bytes:
+  los del `VectorPainter` de Compose al pintar los iconos de los edificios.
 - **El `prewarm` no se ha tocado.** Con menos segundos o pasos más largos, la estación se vería
   distinta al abrir (otros puntos en otros sitios), y la regla era cambiarlo solo si la imagen
   quedaba igual. En un móvil puede tardar varias veces más que en la JVM, así que conviene medirlo
@@ -1223,6 +1223,46 @@ Zona media sale y se abre, que al apagarlo vuelve el dinero de antes y que lo ga
 Segunda ronda para que la estación se vea más bonita y más viva, sin cambiar el juego. Va por
 fases, cada una en su commit; el detalle está en [docs/visual2.md](docs/visual2.md).
 
+**Antes y después, a 360 × 640.** A la izquierda, antes de la fase 1; a la derecha, como está
+ahora. Cada fila es la misma partida. Todas las capturas, a 360 × 640 y a 392 × 850, están con el
+mismo nombre en `docs/img/visual2/antes/` y `docs/img/visual2/despues/`.
+
+<table>
+  <tr><th>Antes</th><th>Después</th></tr>
+  <tr>
+    <td><img src="docs/img/visual2/antes/360x640/01_inicio.png" width="360" alt="Antes, primera partida a 360 dp: el cielo, liso y casi del color de la nieve; la cinta transportadora casi no se ve y el cartel de la Zona media sale cortado por arriba"></td>
+    <td><img src="docs/img/visual2/despues/360x640/01_inicio.png" width="360" alt="Después, primera partida a 360 dp: el cielo va de azul a casi blanco, con una cordillera lejana; la cinta transportadora, gris; la pista verde con su borde, pinos con nieve y el borde de nieve de la plaza"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/visual2/antes/360x640/04_cumbre.png" width="360" alt="Antes, la primera estación entera a 360 dp: pistas de color liso; sobre las negras no se ven los esquiadores"></td>
+    <td><img src="docs/img/visual2/despues/360x640/04_cumbre.png" width="360" alt="Después, la primera estación entera a 360 dp: cada pista con el borde de su color y el interior más claro, las negras grises con su borde negro, y los esquiadores con un aro blanco que se ven en todas"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/visual2/antes/360x640/08_gran_picos.png" width="360" alt="Antes, la Gran Estación con los Picos a 360 dp: pistas de color liso y, sobre las negras, casi no se ven los esquiadores"></td>
+    <td><img src="docs/img/visual2/despues/360x640/08_gran_picos.png" width="360" alt="Después, la Gran Estación con los Picos a 360 dp: las negras, grises con su borde negro; los esquiadores, con su aro blanco, se ven en todas las pistas; pinos con nieve y el cielo en degradado"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/visual2/antes/360x640/11_mejora_telecabina.png" width="360" alt="Antes, un segundo después de pasar el remonte del Valle de telesilla a telecabina: en la montaña no se nota la compra"></td>
+    <td><img src="docs/img/visual2/despues/360x640/11_mejora_telecabina.png" width="360" alt="Después, a los 0,4 s de la misma mejora: un halo naranja a lo largo del cable y un aro que se abre en la punta de arriba"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/visual2/antes/360x640/galeria/cuello_botella.png" width="240" alt="Antes, la pantalla entera a 360 × 640: el cartel «Zona media · 100 K €» sale cortado por arriba y el aviso de cuello de botella le tapa la mitad"></td>
+    <td><img src="docs/img/visual2/despues/360x640/galeria/cuello_botella.png" width="240" alt="Después, la pantalla entera a 360 × 640: el cartel baja y se lee entero bajo el aviso de cuello de botella"></td>
+  </tr>
+</table>
+
+- **Primera partida:** el cielo va de azul a casi blanco, con una cordillera lejana, y la montaña
+  se separa de él. La cinta transportadora se ve construida, la pista verde lleva su borde y los
+  pinos, nieve. La plaza tiene un borde de nieve.
+- **La primera estación entera:** cada pista lleva el borde de su color y el interior más claro; las
+  negras quedan grises con su borde negro. Los esquiadores llevan un aro blanco y se ven en todas.
+- **La Gran Estación con los Picos:** con muchas pistas, la montaña ya no parece un manojo de
+  cables, y los esquiadores se ven también en las negras.
+- **Al mejorar un remonte:** destella en naranja 0,8 s. La captura de después está a los 0,4 s de
+  la mejora; la de antes, a 1 s, pero antes no había destello.
+- **El cartel de la zona, a 360 × 640:** antes salía cortado por arriba y el aviso de cuello de
+  botella le tapaba la mitad. Ahora baja y se lee entero.
+
 **Fase 0, diagnóstico.** Sin tocar la app:
 
 - Capturas de antes, a 360 × 640 y a 392 × 850, en `docs/img/visual2/antes/`: las 12 situaciones
@@ -1278,8 +1318,19 @@ franjas, con una cordillera lejana muy pálida. La montaña se separa del cielo 
 1,13:1) y los pinos llevan nieve. La plaza tiene un borde de nieve y los edificios, una sombra
 corta. El cartel de la zona siguiente ya no sale cortado ni tapado por el aviso de cuello de
 botella. Al comprar o mejorar un remonte o una pista, destella en naranja 0,8 s. Tests nuevos:
-`SceneryLookTest`, `ZoneLabelTest` y `FlashesTest`. Grabar sigue más barato que antes (300 → 256 µs); pintar, un 5 % más caro (5,9 → 6,2 ms), por el cielo y la cordillera. Antes y después:
+`SceneryLookTest`, `ZoneLabelTest` y `FlashesTest`. Grabar sigue más barato que antes
+(300 → 256 µs); pintar, un 5 % más caro (5,9 → 6,2 ms), por el cielo y la cordillera. Antes y
+después:
 [docs/img/visual2/fases/4_montana_plaza_vida.png](docs/img/visual2/fases/4_montana_plaza_vida.png).
+
+**Fase 5, repaso final.** Repasadas a 360 dp, a tamaño de móvil, las 12 situaciones de la montaña y
+la galería, también con la letra al 200 %: todo se lee y nada se pisa, así que el código no cambia.
+Arriba, el cielo de la montaña es algo más azul que la barra de la pantalla. Se queda así: esa
+franja es la que separa las cimas del cielo. Las capturas de después están en
+`docs/img/visual2/despues/`. Las de antes se han vuelto a guardar con el mismo método, que respeta
+las franjas del cielo. La galería de arriba se ha rehecho con el aspecto nuevo. Con todo, la
+montaña graba un frame un 17 % más barato que antes (324 → 268 µs) y lo pinta en casi lo mismo:
+6,3 → 6,1 ms en esta tanda, y un 5 % más caro en la de la fase 4. 322 tests, ninguno falla.
 
 ## Limitaciones conocidas
 
