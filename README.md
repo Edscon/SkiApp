@@ -325,8 +325,9 @@ app/src/main/java/com/skiapp/
 
 Los tests están en `app/src/test` (JVM, con el `AdService` falso) y `app/src/uiTest` (solo con
 `-PuiTests`). En `docs/` están el balance ([balance.md](docs/balance.md)), la guía para Play Console
-([play-store.md](docs/play-store.md)) y el borrador de la política de privacidad
-([privacidad.md](docs/privacidad.md)).
+([play-store.md](docs/play-store.md)), el borrador de la política de privacidad
+([privacidad.md](docs/privacidad.md)) y la propuesta de tienda con dinero real
+([tienda.md](docs/tienda.md)).
 
 ## Modelo de datos
 
@@ -672,7 +673,8 @@ Se hace por partes, cada una en su commit:
 - [x] **Aviso de estación a tope** (opcional): «Tu estación está a tope: vuelve a cobrar» cuando se
   llena el tope offline, con el permiso pedido tras la primera vuelta y un interruptor en Ajustes.
 - [ ] **«Sin anuncios»** (opcional): no se ha hecho. Los motivos, y cómo encajaría, están en
-  [Decisiones y desviaciones](#decisiones-y-desviaciones).
+  [Decisiones y desviaciones](#decisiones-y-desviaciones). En su lugar se propone una tienda con
+  dinero real, «Ingresos ×2 para siempre» y packs de Cristales: [docs/tienda.md](docs/tienda.md).
 
 Fuera de esta fase, la arquitectura admite sin rehacer nada:
 
