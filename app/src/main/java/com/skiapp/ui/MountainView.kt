@@ -17,13 +17,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -36,6 +36,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
+import androidx.tracing.trace
 import com.skiapp.R
 import com.skiapp.data.Stations
 import com.skiapp.engine.Economy
@@ -150,11 +151,13 @@ fun MountainView(
                     camera.update(dt)
                     val wpd = worldPerDp()
                     if (wpd > 0f) {
+                        // Las secciones de traza se ven en Perfetto o en el System Trace de Android
+                        // Studio (ver «Rendimiento» en el README).
                         if (!prewarmed) {
-                            sim.prewarm(prewarmSeconds, wpd)
+                            trace("prewarm") { sim.prewarm(prewarmSeconds, wpd) }
                             prewarmed = true
                         }
-                        sim.step(dt, wpd)
+                        trace("sim.step") { sim.step(dt, wpd) }
                     }
                 }
                 last = now
@@ -206,7 +209,7 @@ fun MountainView(
     ) {
         @Suppress("UNUSED_EXPRESSION")
         frame // Leer el frame invalida el dibujo en cada frame sin recomponer.
-        renderer.draw(this, camera, sim, ui, icons, textMeasurer, floaters)
+        trace("renderer.draw") { renderer.draw(this, camera, sim, ui, icons, textMeasurer, floaters) }
     }
 }
 

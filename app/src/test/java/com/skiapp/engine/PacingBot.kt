@@ -1,6 +1,7 @@
 package com.skiapp.engine
 
 import com.skiapp.data.Balance
+import com.skiapp.data.Effect
 import com.skiapp.data.Stations
 import kotlin.math.min
 import kotlin.random.Random
@@ -16,13 +17,28 @@ import kotlin.random.Random
  *
  * Con [turbo] es el perfil «Turbo siempre activo»: en cuanto salen los anuncios ve uno cada vez que
  * cabe otra hora de Turbo, así que nunca se le acaba.
+ *
+ * Con [playSessions] juega unos minutos al día y entre medias cierra la app ([goOffline]). Entonces
+ * conviene [wallRate]: cerrar la temporada mirando los Cristales por hora de reloj, no de juego.
  */
-class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Boolean = false) {
+class PacingBot(
+    private val tapsPerSecond: Double = 2.0,
+    private val turbo: Boolean = false,
+    private val wallRate: Boolean = false,
+) {
 
     var state: GameState = GameEngine.newGame()
         private set
     /** Tiempo de juego activo total, sumando todas las temporadas (s). */
     var time = 0.0
+        private set
+    /** Tiempo de reloj (s): el de juego más las ausencias de [goOffline]. */
+    var wall = 0.0
+        private set
+    /** Cuándo se estrenó cada estación, en tiempo de reloj (s). */
+    val stationOpenedAtWall = HashMap<Int, Double>()
+    /** Sesiones jugadas con [playSessions]. */
+    var sessions = 0
         private set
     var firstGenerator: Double? = null
         private set
@@ -82,6 +98,7 @@ class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Bool
     private val counts = LinkedHashMap<String, Int>()
     private var seasonZones = HashMap<Int, Double>()
     private var seasonStart = 0.0
+    private var seasonWallStart = 0.0
     private var bestRate = 0.0
 
     /** Una compra posible. [capacity]: esq/min que añade (solo remontes y pistas, para emparejarlos). */
@@ -114,6 +131,7 @@ class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Bool
             }
             state = GameEngine.tick(state, dt, random)
             time += dt
+            wall += dt
             if (time >= nextSnapshot) {
                 snapshots += time to state
                 nextSnapshot += SNAPSHOT_SECONDS
@@ -151,7 +169,8 @@ class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Bool
         if (!GameEngine.canCloseSeason(state)) return
         val moveOn = GameEngine.nextStation(state) != null
         if (!moveOn) {
-            val rate = GameEngine.crystalsFor(state.station, state.totalEarned) / state.playSeconds.coerceAtLeast(1.0)
+            val elapsed = if (wallRate) wall - seasonWallStart else state.playSeconds
+            val rate = GameEngine.crystalsFor(state.station, state.totalEarned) / elapsed.coerceAtLeast(1.0)
             if (rate > bestRate) bestRate = rate
             if (rate >= bestRate * (1.0 - RATE_DROP) && state.playSeconds < MAX_SEASON_SECONDS) return
         }
@@ -160,7 +179,10 @@ class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Bool
         val station = state.progress.station
         val length = state.playSeconds
         state = GameEngine.closeSeason(state, 0L, moveOn) ?: return
-        if (moveOn) stationOpenedAt[state.progress.station] = time
+        if (moveOn) {
+            stationOpenedAt[state.progress.station] = time
+            stationOpenedAtWall[state.progress.station] = wall
+        }
         val perks = ArrayList<String>()
         while (true) {
             val p = Balance.perks.filter { !state.progress.hasPerk(it.id) && it.cost <= state.progress.crystals }
@@ -176,8 +198,51 @@ class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Bool
         seasons += Season(number, station, seasonStart, seasonZones, length, gained, progress.crystalsEarned, progress.incomeBonus, perks)
         seasonZones = HashMap()
         seasonStart = time
+        seasonWallStart = wall
         bestRate = 0.0
         markPurchase()
+    }
+
+    /**
+     * Juega por sesiones: cada día, [minutes] min a cada hora de [starts] (0–24), con la app cerrada
+     * entre una y otra. Empieza el primer día a la primera hora y para al tenerlo todo o a los
+     * [maxDays] días. El reloj ([wall]) cuenta desde que empieza la primera sesión.
+     */
+    fun playSessions(starts: List<Double>, minutes: Double, maxDays: Int) {
+        var clock = starts.first() * 3600.0
+        for (day in 0 until maxDays) {
+            for (hour in starts) {
+                val start = day * 86_400.0 + hour * 3600.0
+                if (start > clock) goOffline(start - clock)
+                clock = start
+                val played = time
+                sessions++
+                run(maxSeconds = time + minutes * 60.0, dt = 0.2, stopAtLastZone = false, closeSeasons = true) { it.finished }
+                clock += time - played
+                if (finished) return
+            }
+        }
+    }
+
+    /**
+     * La app cerrada [seconds] s de reloj: antes de irse compra la mejora de horas offline si ya
+     * puede, y al volver cobra el progreso offline como la app (al ritmo del cierre y con tope).
+     */
+    fun goOffline(seconds: Double) {
+        for (u in state.station.upgrades) {
+            if (u.effect is Effect.OfflineHours && !state.hasUpgrade(u.id) && GameEngine.upgradeVisible(state, u) &&
+                state.money >= GameEngine.upgradeCost(state, u)
+            ) {
+                state = GameEngine.buyUpgrade(state, u.id) ?: state
+            }
+        }
+        val leftAt = OFFLINE_EPOCH_MS + (wall * 1000.0).toLong()
+        state = GameEngine.applyOffline(state.copy(lastSeenEpochMs = leftAt), leftAt + (seconds * 1000.0).toLong()).state
+        wall += seconds
+        val eco = Economy.of(state)
+        state = Achievements.update(Unlocks.update(state, eco), eco)
+        // La espera más larga sin comprar se mide jugando, no con la app cerrada.
+        lastPurchase = time
     }
 
     /** Compra mientras lo mejor sea asequible; si no, espera a poder pagarlo. */
@@ -508,6 +573,8 @@ class PacingBot(private val tapsPerSecond: Double = 2.0, private val turbo: Bool
 
     companion object {
         private const val SEED = 2026
+        /** Un momento cualquiera del reloj real, para el progreso offline. */
+        private const val OFFLINE_EPOCH_MS = 1_800_000_000_000L
         private const val CHECKPOINT_SECONDS = 600.0
         private const val SNAPSHOT_SECONDS = 60.0
         /** Se cierra cuando la tasa de Cristales/h baja un 0,5 % desde su máximo. */

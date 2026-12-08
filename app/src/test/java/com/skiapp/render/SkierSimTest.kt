@@ -246,7 +246,44 @@ class SkierSimTest {
         assertRules(Scene("cumbre sin bajada", Stations.first, closed))
     }
 
+    /**
+     * Lo que cuesta, medido en la JVM con la estación más grande (la Gran Estación con los Picos):
+     * el precalentamiento al abrir la app (150 s de simulación de golpe, como `MountainView`) y un
+     * paso de frame. Se imprime y se apunta en el README; no compara tiempos, que varían con la
+     * máquina. En un móvil se mide con la traza «prewarm» (ver «Rendimiento» en el README).
+     */
+    @Test
+    fun `lo que cuesta el prewarm, medido`() {
+        val station = Stations.great
+        val s = GreatFixtures.picos
+        val cam = Camera(station.map, s.zone)
+        cam.fit(W, H)
+        val wpd = 1f / cam.scale
+        fun fresh() = SkierSim(station).apply { sync(s, Economy.of(s)) }
+        repeat(3) { fresh().prewarm(APP_PREWARM, wpd) }
+        val runs = 5
+        var nanos = 0L
+        repeat(runs) {
+            val sim = fresh()
+            val t0 = System.nanoTime()
+            sim.prewarm(APP_PREWARM, wpd)
+            nanos += System.nanoTime() - t0
+        }
+        val sim = fresh().apply { prewarm(APP_PREWARM, wpd) }
+        val frames = 600
+        val t1 = System.nanoTime()
+        repeat(frames) { sim.step(1f / 60f, wpd) }
+        val step = (System.nanoTime() - t1) / 1000.0 / frames
+        println(
+            "Prewarm de %.0f s en la Gran Estación con los Picos: %.0f ms; un paso de frame: %.0f µs; %d puntos"
+                .format(java.util.Locale.ROOT, APP_PREWARM, nanos / 1e6 / runs, step, sim.activeDots),
+        )
+        assertTrue(sim.activeDots > 0)
+    }
+
     private companion object {
+        /** El precalentamiento de `MountainView` al abrir la app (s). */
+        const val APP_PREWARM = 150f
         /** Lienzo de la montaña en un móvil (dp), como en las capturas. */
         const val W = 392f
         const val H = 420f

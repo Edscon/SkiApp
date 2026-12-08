@@ -9,8 +9,8 @@ import org.junit.Test
 
 /**
  * Test de ritmo con la partida entera: el mismo bot que [PacingTest] juega hasta tener toda la
- * tienda y las dos estaciones. Tarda unos dos minutos, así que solo se ejecuta con
- * `./gradlew test -Ppacing`; `-PshowTestOutput` imprime la partida.
+ * tienda y las dos estaciones, de seguido y por sesiones. Tarda unos cuatro minutos, así que solo se
+ * ejecuta con `./gradlew test -Ppacing`; `-PshowTestOutput` imprime la partida.
  */
 class PacingFullGameTest {
 
@@ -170,5 +170,36 @@ class PacingFullGameTest {
         ))
         assertTrue("con Turbo no llega a todo", turbo.finished)
         assertTrue("con Turbo: ${turbo.time / 3600} h frente a ${plain.time / 3600} h", turbo.time <= 0.8 * plain.time)
+    }
+
+    /**
+     * Por sesiones, sin anuncios: el mismo bot juega unos minutos al día y entre medias cierra la app
+     * (cobra el progreso offline, con su tope de horas, y antes de irse compra la mejora de horas
+     * offline). Cierra cada temporada cuando sus Cristales por hora de reloj dejan de subir. Tiene
+     * que tenerlo todo en los días medidos con este balance, ±20 % (ver docs/balance.md):
+     * - 4 × 10 min al día (a las 8, 13, 18 y 22 h): 11 días.
+     */
+    @Test
+    fun `por sesiones de 4 x 10 min al dia lo tiene todo en unos 11 dias`() =
+        sessions(listOf(8.0, 13.0, 18.0, 22.0), 10.0, expectedDays = 11.0)
+
+    /** Lo mismo con 2 × 5 min al día (a las 8 y a las 21 h): 27,5 días, ±20 %. */
+    @Test
+    fun `por sesiones de 2 x 5 min al dia lo tiene todo en unos 27 dias y medio`() =
+        sessions(listOf(8.0, 21.0), 5.0, expectedDays = 27.5)
+
+    private fun sessions(starts: List<Double>, minutes: Double, expectedDays: Double) {
+        val bot = PacingBot(wallRate = true).apply { playSessions(starts, minutes, maxDays = 200) }
+        val days = bot.wall / 86_400.0
+        val great = bot.stationOpenedAtWall[Stations.great.id]
+        println(bot.seasonTable())
+        println(
+            "Sesiones de %.0f min a las %s h: todo completo en %.1f días (%d sesiones, %s de juego); Gran Estación el día %.1f; %d temporadas".format(
+                minutes, starts.joinToString(", ") { "%.0f".format(it) }, days, bot.sessions, Fmt.duration(bot.time),
+                (great ?: Double.NaN) / 86_400.0, bot.seasons.size,
+            ),
+        )
+        assertTrue("no llega a todo en 200 días", bot.finished)
+        assertTrue("todo completo en $days días; se esperaban $expectedDays ±20 %", days in expectedDays * 0.8..expectedDays * 1.2)
     }
 }

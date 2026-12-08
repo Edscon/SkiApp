@@ -157,7 +157,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 173 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
+Son 175 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -180,19 +180,21 @@ Son 173 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `data/BackupRulesTest` | La copia de seguridad de Android (en la nube y al pasar a otro móvil, y en Android 8–11) solo lleva el archivo de la partida, y el manifiesto usa esas reglas |
 | `ads/AdRequestsTest` | Cada petición de anuncio pide anuncios aptos para todos (G) y no va marcada como dirigida a niños ni a menores de la edad de consentimiento |
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
-| `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda |
+| `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda. Y lo que cuesta el `prewarm`, medido (ver [Rendimiento](#rendimiento)) |
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
 | `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
-| `ui/PreviewCacheTest` | «Ingresos ahora» no se calcula en cada tick: sin comprar, nada en 600 ticks; al comprar o cambiar de modo, sí, pero como mucho una vez por segundo; en Máx sigue al dinero una vez por segundo. Y lo que cuesta, medido (ver [Decisiones](#decisiones-y-desviaciones)) |
+| `ui/PreviewCacheTest` | «Ingresos ahora» y la estrella no se calculan en cada tick: sin comprar, nada en 600 ticks. «Ingresos ahora», al comprar o cambiar de modo, como mucho una vez por segundo; la estrella, en cuanto cambia lo comprado; en Máx, los dos siguen al dinero una vez por segundo. Y lo que cuesta, medido (ver [Rendimiento](#rendimiento)) |
 | `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, una partida ilegible empieza una nueva y avisa, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes) |
 
 ```bash
 ./gradlew test -Ppacing
 ```
 
-Añade las partidas enteras del test de ritmo (`engine/PacingFullGameTest`, unos 2 min): el bot juega
-la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo). Con el Turbo
+Añade las partidas enteras del test de ritmo (`engine/PacingFullGameTest`, unos 4 min): el bot juega
+la partida entera, con las dos estaciones, y comprueba los hitos (ver más abajo). También la juega
+por sesiones, con la app cerrada entre medias: con 4 × 10 min al día lo tiene todo en 11 días, y con
+2 × 5 min en 27,5 (±20 %; ver [docs/balance.md](docs/balance.md#por-sesiones)). Con el Turbo
 siempre activo tiene que ir al menos un 20 % más rápido. Y no es fácil pasarse de demanda: en la
 primera temporada, Máx de un generador con 1 min de ingresos sube la demanda como mucho un 150 % de
 la capacidad (de mediana, menos de un 50 %) y cada mejora ×2 cuesta al menos 1 min de ingresos al
@@ -444,6 +446,41 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   (`RewardGate`). Entonces la pantalla llama a `GameActions` (`grantTurbo`, `doubleOffline`,
   `closeSeason(adBonus = true)`), que lo aplica con funciones puras de `GameEngine`. En la app, el
   `AdService` es `AdMobAds`; en los tests, uno falso que decide si el anuncio se ve entero.
+
+### Rendimiento
+
+- **Nada de las tarjetas se calcula en cada tick.** «Ingresos ahora» se recalcula al comprar o al
+  cambiar ×1/×10/Máx, como mucho una vez por segundo de juego. La estrella de la mejor opción, en
+  cuanto cambia lo comprado (el aviso de cuello de botella lleva a ella y no puede ir por detrás).
+  En Máx, que depende del dinero, los dos se recalculan una vez por segundo. Lo vigila
+  `PreviewCacheTest`: 600 ticks sin comprar no recalculan nada.
+- **Trazas.** `MountainView` marca tres secciones: `prewarm` (los 150 s de simulación de golpe al
+  abrir la pantalla, para que la estación ya tenga vida), `sim.step` (los puntos, en cada frame) y
+  `renderer.draw` (el dibujo de la montaña, en cada frame).
+- **Medido en la JVM** (`SkierSimTest`, `PreviewCacheTest`), con la estación más grande (la Gran
+  Estación con los Picos, 387 puntos): el `prewarm` tarda unos 23 ms y un paso de frame, 14 µs.
+  «Ingresos ahora» cuesta 3–5 µs por tarjeta, y leerlo de la caché, 0,2–0,3 µs.
+- **El `prewarm` no se ha tocado.** Con menos segundos o pasos más largos, la estación se vería
+  distinta al abrir (otros puntos en otros sitios), y la regla era cambiarlo solo si la imagen
+  quedaba igual. En un móvil puede tardar varias veces más que en la JVM, así que conviene medirlo
+  allí:
+  1. Instala la versión debug (la release necesita `<profileable android:shell="true"/>` en el
+     manifiesto).
+  2. Graba una traza de 10 s mientras abres la app:
+
+     ```bash
+     adb shell perfetto -o /data/misc/perfetto-traces/skiapp.perfetto-trace -t 10s -a com.skiapp sched gfx view
+     ```
+
+  3. Descárgala y ábrela en [ui.perfetto.dev](https://ui.perfetto.dev):
+
+     ```bash
+     adb pull /data/misc/perfetto-traces/skiapp.perfetto-trace
+     ```
+
+  4. Busca las secciones en el hilo principal de `com.skiapp`. `prewarm` sale una vez al abrir;
+     `sim.step` y `renderer.draw`, en cada frame, y juntas deberían quedar muy por debajo de 16 ms
+     (8 ms a 120 Hz). El System Trace del profiler de Android Studio enseña lo mismo.
 
 ---
 

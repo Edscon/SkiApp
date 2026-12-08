@@ -417,13 +417,14 @@ Lo desvelado se guarda en la partida y ya no desaparece.
 
 > **Balance actual.** El bot sin anuncios cumple todos los objetivos: la Cumbre en 1 h 39 min, el
 > primer cierre a las 2 h 50 min, la Gran Estación a las 6 h 39 min, sus Picos en 2 h 20 min y todo
-> completo en 18 h 8 min. Con el Turbo siempre activo llega a todo un 47 % antes. Después de la
+> completo en 18 h 8 min. Con el Turbo siempre activo llega a todo un 47 % antes. Jugando por
+> sesiones lo tiene todo en 11 días con 4 × 10 min al día, y en 27,5 días con 2 × 5 min. Después de la
 > versión 0.2.0 solo ha cambiado el precio de la afluencia, en dos vueltas (§6, «Afluencia más
 > cara»). Todas las cifras de esta sección salen de la última ejecución del test de ritmo.
 
 El test de ritmo simula una partida: `PacingTest`, la primera temporada (siempre, con `./gradlew
-test`), y `PacingFullGameTest`, la partida entera, el Turbo y la demanda (solo con `-Ppacing`,
-porque tarda unos 2 min). Un bot toca la Taquilla 2 veces por segundo y compra siempre
+test`), y `PacingFullGameTest`, la partida entera, el Turbo, la demanda y el juego por sesiones
+(solo con `-Ppacing`, porque tarda unos 4 min). Un bot toca la Taquilla 2 veces por segundo y compra siempre
 lo que antes se amortiza: `espera hasta poder pagarlo + coste / ganancia`, con la ganancia medida en
 ingresos por segundo a la reputación de equilibrio. Solo ve lo que la interfaz enseñaría.
 
@@ -564,6 +565,25 @@ cuesta cada mejora ×2 de un generador cuando sale, en segundos de ingresos:
 | Partida entera, Máx con 10 s de ingresos: subida mediana | — | +25 % | +5 % |
 
 «Antes» son los precios de la primera vuelta de «Afluencia más cara» (§6), con los que el test falla.
+
+### Por sesiones
+
+Los dos últimos tests juegan la partida entera por sesiones, sin anuncios: el mismo bot, unos
+minutos al día y con la app cerrada entre medias. Al volver cobra el progreso offline (al ritmo del
+cierre, hasta el tope de horas). Antes de irse compra la mejora de horas offline si ya puede. Cierra
+cada temporada cuando sus Cristales por hora de reloj dejan de subir, porque con la app cerrada
+también se gana.
+
+| Jugador | Todo completo | Exige (±20 %) | Sesiones | De juego | Gran Estación | Temporadas |
+|---|---:|---:|---:|---:|---:|---:|
+| 4 × 10 min al día (8, 13, 18 y 22 h) | 11,0 días | 8,8–13,2 días | 45 | 7 h 20 min | día 3 | 10 |
+| 2 × 5 min al día (8 y 21 h) | 27,5 días | 22–33 días | 56 | 4 h 35 min | día 7 | 10 |
+
+Así se juega mucho menos que de seguido (18 h 8 min): el progreso offline hace buena parte del
+trabajo. Los márgenes no son un objetivo de diseño. Son los días medidos con este balance, ±20 %, y
+avisan si un cambio mueve el ritmo de quien juega poco. El bot de las medidas de la tienda
+([tienda.md](tienda.md)) es más lento (toca menos, coge la mitad de las nubes y decide cada 20 s):
+con él salen 13 y 31 días.
 
 ---
 

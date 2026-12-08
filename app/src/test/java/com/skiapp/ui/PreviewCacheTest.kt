@@ -1,6 +1,7 @@
 package com.skiapp.ui
 
 import com.skiapp.engine.BuyMode
+import com.skiapp.engine.CapacityKind
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
@@ -77,6 +78,36 @@ class PreviewCacheTest {
             for (p in cards) cache.incomeChange(s, e, p)
         }
         assertEquals(3 * cards.size, cache.computations)
+    }
+
+    @Test
+    fun `la estrella tampoco se calcula en cada tick`() {
+        val cache = PreviewCache()
+        var s = start.copy(money = 1e12)
+        val star = cache.bestCapacityOffer(s, Economy.of(s), BuyMode.ONE)!!
+        assertEquals(Preview.bestCapacityOffer(s, Economy.of(s), BuyMode.ONE), star)
+        repeat(600) {
+            s = tick(s)
+            cache.bestCapacityOffer(s, Economy.of(s), BuyMode.ONE)
+        }
+        assertEquals(1, cache.computations)
+        // Comprar la de la estrella la recalcula al momento, sin esperar al segundo: el aviso de
+        // cuello de botella lleva a ella.
+        s = when (star.kind) {
+            CapacityKind.LIFT -> GameEngine.buyLift(s, star.id)
+            CapacityKind.SLOPE -> GameEngine.buySlope(s, star.id, BuyMode.ONE)
+            CapacityKind.UPGRADE -> GameEngine.buyUpgrade(s, star.id)
+        }!!
+        val now = cache.bestCapacityOffer(s, Economy.of(s), BuyMode.ONE)
+        assertEquals(2, cache.computations)
+        assertEquals(Preview.bestCapacityOffer(s, Economy.of(s), BuyMode.ONE), now)
+        // En Máx depende del dinero: una vez por segundo (10 s de ticks, 10 u 11 cálculos).
+        val before = cache.computations
+        repeat(100) {
+            s = tick(s)
+            cache.bestCapacityOffer(s, Economy.of(s), BuyMode.MAX)
+        }
+        assertTrue("${cache.computations - before}", cache.computations - before in 10..11)
     }
 
     @Test

@@ -81,7 +81,6 @@ import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
-import com.skiapp.engine.Preview
 import com.skiapp.engine.Unlocks
 import com.skiapp.notify.FullReminder
 import com.skiapp.render.Palette
@@ -140,11 +139,11 @@ fun GameScreen(
     var showTurbo by rememberSaveable { mutableStateOf(false) }
     // El pop-up del HUD abierto (dinero, esquiadores o estrella), si hay uno.
     var info by rememberSaveable { mutableStateOf<HudInfo?>(null) }
-    // La mejor opción para la capacidad (la de la estrella) y la tarjeta a la que bajar la lista.
-    val best = remember(state, eco, mode) { Preview.bestCapacityOffer(state, eco, mode) }
-    var focus by remember { mutableStateOf<CapacityOffer?>(null) }
-    // «Ingresos ahora» de las tarjetas: se recalcula al comprar, no en cada tick.
+    // «Ingresos ahora» de las tarjetas y la estrella: se recalculan al comprar, no en cada tick.
     val previews = remember { PreviewCache() }
+    // La mejor opción para la capacidad (la de la estrella) y la tarjeta a la que bajar la lista.
+    val best = previews.bestCapacityOffer(state, eco, mode)
+    var focus by remember { mutableStateOf<CapacityOffer?>(null) }
     val sim = remember { SkierSim(state.station) }
     val view = LocalView.current
     val onBought = {
