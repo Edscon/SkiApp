@@ -8,11 +8,24 @@ import kotlin.math.pow
 import kotlin.math.roundToLong
 
 /**
- * Formato compacto de números en español (coma decimal): 5 · 12,5 · 1,2 K · 3,4 M · 5,6 B · 7,8 T…
- * No depende del Locale del sistema, así el resultado es siempre el mismo.
+ * Formato compacto de números en español (coma decimal), con la escala larga: 5 · 12,5 · 1,2 K ·
+ * 3,4 M · 5,6 mil M · 7,8 B (billones, 10¹²) · 9,1 mil B · 2,5 T (trillones, 10¹⁸)… Después de
+ * «mil Qt» (10³³), notación científica: 1,00e36. No depende del Locale del sistema, así el
+ * resultado es siempre el mismo.
+ *
+ * Entre la cifra y su sufijo o su unidad va un espacio que no se parte ([NB]): «98,2 mil M €» o
+ * «−0,2 %» nunca se cortan en dos líneas. En «esq/min», la barra tampoco ([WJ]).
  */
 object Fmt {
-    private val SUFFIXES = arrayOf("", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc")
+    /** Espacio que no se parte. */
+    const val NB = "\u00A0"
+
+    /** Une sin espacio y sin dejar partir la línea (después de la barra de «esq/min»). */
+    const val WJ = "\u2060"
+
+    /** Un sufijo por cada potencia de mil: mil, millón, mil millones, billón… */
+    private val SUFFIXES = arrayOf("", "K", "M", "mil M", "B", "mil B", "T", "mil T", "Ct", "mil Ct", "Qt", "mil Qt")
+        .map { it.replace(" ", NB) }
 
     fun compact(value: Double): String {
         if (value.isNaN()) return "—"
@@ -38,10 +51,10 @@ object Fmt {
         }
         if (tier >= SUFFIXES.size) return sign + scientific(v)
         val decimals = if (mantissa < 100.0) 1 else 0
-        return sign + fixed(mantissa, decimals) + " " + SUFFIXES[tier]
+        return sign + fixed(mantissa, decimals) + NB + SUFFIXES[tier]
     }
 
-    fun money(value: Double): String = compact(value) + " €"
+    fun money(value: Double): String = compact(value) + NB + "€"
 
     /**
      * Cantidades redondas (la escala de los puntos): 1 · 1.000 · 20.000 · 500.000 · 1 M · 1,5 M.
@@ -50,7 +63,7 @@ object Fmt {
     fun whole(value: Double): String {
         if (value.isNaN() || value.isInfinite()) return compact(value)
         val v = abs(value)
-        if (v >= 1e6) return compact(value).replace(",0 ", " ")
+        if (v >= 1e6) return compact(value).replace(",0$NB", NB)
         return (if (value < 0) "-" else "") + grouped(v.roundToLong())
     }
 
@@ -76,17 +89,29 @@ object Fmt {
      * «+<0,1 %»: así una subida pequeña no parece nada.
      */
     fun gain(fraction: Double): String = when {
-        fraction.isNaN() || fraction <= Preview.MIN_GAIN -> "+0 %"
-        fraction < 0.001 -> "+<0,1 %"
-        fraction < 0.1 -> "+" + trimmed(fraction * 100.0, 1) + " %"
-        else -> "+" + whole(fraction * 100.0) + " %"
+        fraction.isNaN() || fraction <= Preview.MIN_GAIN -> "+0${NB}%"
+        fraction < 0.001 -> "+<0,1${NB}%"
+        fraction < 0.1 -> "+" + trimmed(fraction * 100.0, 1) + NB + "%"
+        else -> "+" + whole(fraction * 100.0) + NB + "%"
     }
 
-    fun perSecond(value: Double): String = compact(value) + " €/s"
+    /**
+     * Lo que cambia algo, con su signo, en tanto por ciento («Ingresos ahora» de las tarjetas):
+     * +16 % · +7,5 % · +<0,1 % · +0 % · −<0,1 % · −0,4 % · −12 %. Las subidas son como [gain]; las
+     * bajadas llevan el signo menos (−), así se entienden sin el color.
+     */
+    fun change(fraction: Double): String = when {
+        fraction.isNaN() || fraction > -Preview.MIN_GAIN -> gain(fraction)
+        fraction > -0.001 -> "−<0,1${NB}%"
+        fraction > -0.1 -> "−" + trimmed(-fraction * 100.0, 1) + NB + "%"
+        else -> "−" + whole(-fraction * 100.0) + NB + "%"
+    }
 
-    fun skiersPerMin(value: Double): String = compact(value) + " esq/min"
+    fun perSecond(value: Double): String = compact(value) + NB + "€/s"
 
-    fun percent(fraction: Double): String = fixed(fraction * 100.0, 0) + " %"
+    fun skiersPerMin(value: Double): String = compact(value) + NB + "esq/" + WJ + "min"
+
+    fun percent(fraction: Double): String = fixed(fraction * 100.0, 0) + NB + "%"
 
     /** 1,5 (una cifra decimal, para la reputación). */
     fun oneDecimal(value: Double): String = fixed(value, 1)
@@ -118,8 +143,13 @@ object Fmt {
     }
 
     private fun scientific(v: Double): String {
-        val exp = floor(log10(v)).toInt()
-        val m = v / 10.0.pow(exp)
+        var exp = floor(log10(v)).toInt()
+        var m = v / 10.0.pow(exp)
+        // 9,996e35 se redondearía a «10,00e35»: pasa a 1,00e36.
+        if ((m * 100.0).roundToLong() >= 1000L) {
+            m /= 10.0
+            exp++
+        }
         return fixed(m, 2) + "e" + exp
     }
 

@@ -34,6 +34,16 @@ exacto y de dónde sale.
 Una estrella en la esquina del icono marca siempre la compra que más capacidad da por su precio.
 Cuando falta capacidad, el aviso «Cuello de botella» lleva hasta ella.
 
+Cada tarjeta dice cuánto cambiarían tus ingresos al comprarla: «Ingresos ahora: +12 %». Suben si
+faltaba capacidad. Bajan si traes más esquiadores de los que caben: no entran más, y los que
+esperan están menos contentos y gastan menos.
+
+Al empezar, un mensaje dice el objetivo: llegar a la Gran Estación. La primera vez que se puede
+cerrar la temporada, otro explica qué pasa al cerrarla y cuántos Cristales darían.
+
+Las cifras van en la escala larga: 1,2 K · 3,4 M · 5,6 mil M · 7,8 B (billones) · 9,1 mil B ·
+2,5 T (trillones)…
+
 <p>
   <img src="docs/img/inicio.png" width="240" alt="Primera partida: colina, cinta, pista verde y Taquilla">
   <img src="docs/img/cuello_botella.png" width="240" alt="Cuello de botella en los remontes: cola naranja y roja">
@@ -60,6 +70,11 @@ Cuando falta capacidad, el aviso «Cuello de botella» lleva hasta ella.
 <p>
   <img src="docs/img/mejor_opcion.png" width="240" alt="Pestaña Pistas cuando faltan pistas: una estrella naranja en la esquina del icono de Ardilla, la compra que más capacidad da por su precio (165 €)">
   <img src="docs/img/ficha_pista.png" width="240" alt="Ficha de la pista Conejo: capacidad, estado, siguiente nivel y «Capacidad de la estación +60 %», cuánto la sube mejorarla">
+</p>
+<p>
+  <img src="docs/img/mensaje_inicio.png" width="240" alt="Primera partida con el mensaje «Tu objetivo es llegar a la Gran Estación.» y el botón «¡A esquiar!» sobre la montaña">
+  <img src="docs/img/mensaje_cumbre.png" width="240" alt="Mensaje «Ya puedes cerrar la temporada»: dónde se cierra, el +2 % de ingresos por Cristal, cuántos darían ahora y que con 90 se estrena la Gran Estación">
+  <img src="docs/img/letra_200.png" width="240" alt="La pantalla con la letra al 200 % en 360×640 dp: el HUD, las pestañas y el aviso crecen como mucho 1,15×, la leyenda de los puntos baja bajo el aviso y la tarjeta crece entera, con su «Ingresos ahora: −0,2 %»">
 </p>
 
 *(Capturas generadas por los tests de UI con Robolectric. Las reales están en `app/screenshots/`
@@ -142,7 +157,7 @@ la política de privacidad, para completar y publicar en una URL.
 ./gradlew test
 ```
 
-Son 155 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
+Son 173 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -150,8 +165,9 @@ Son 155 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `engine/EconomyTest` | Capacidad = mínimo de remontes y pistas, cuello de botella, satisfacción, reputación, variedad e hitos; y que las cuentas de los pop-ups del HUD dan justo sus cifras |
 | `engine/GameEngineTest` | Toque, compras, remontes y pistas, zonas, mejoras, desbloqueo progresivo, tick, reinicio y el dinero infinito de pruebas |
 | `engine/OfflineTest` | Ganancia al ritmo del cierre, tope de 4 h y su mejora, tiempos negativos, cuándo se avisa y a qué hora sale «Tu estación está a tope» (nunca con el aviso apagado ni sin nada que ganar) |
-| `engine/FmtTest` | Números compactos (1,2 K · 3,4 M…), las cifras exactas (104.321) y los multiplicadores (×1,38) de los pop-ups, lo que sube la capacidad en la ficha (+2,7 %), duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
-| `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía; cuánto sube la capacidad de la estación cada compra (construir un remonte cuenta la pista que abre; con ×1, ×10 y Máx) y que la estrella vaya a la que más da por cada €, también cuando aún caben todos |
+| `engine/FmtTest` | Números compactos en la escala larga (1,2 K · 5,6 mil M · 7,8 B · 2,5 T…, y el redondeo que salta de sufijo), sin un espacio por donde partirse; las cifras exactas (104.321) y los multiplicadores (×1,38) de los pop-ups, lo que sube la capacidad en la ficha (+2,7 %), lo que cambian los ingresos con su signo (−0,4 %), duraciones, la cuenta atrás del Turbo (h:mm) y extremos |
+| `engine/PreviewTest` | Lo que promete una tarjeta es lo que luego da la economía; cuánto sube la capacidad de la estación cada compra (construir un remonte cuenta la pista que abre; con ×1, ×10 y Máx) y que la estrella vaya a la que más da por cada €, también cuando aún caben todos. «Ingresos ahora»: más afluencia de la que cabe los baja (sin servicios no cambia nada), la capacidad que falta los sube, y lo que dice es lo que se gana al comprar |
+| `engine/TipsTest` | Los dos mensajes: el de inicio sale en cada partida nueva y al reiniciar, no al cerrar la temporada; el de la Cumbre, solo la primera vez que se puede cerrar y nunca si ya se cerró una. Las partidas guardadas de antes no ven ninguno |
 | `engine/SeasonTest` | Fórmula de los Cristales, qué se reinicia y qué se conserva al cerrar la temporada, ventajas y récords |
 | `engine/GreatStationTest` | Cuándo se puede estrenar la Gran Estación, qué se conserva al mudarse, que allí se siguen cerrando temporadas, sus tablas propias (teleférico, contenido nuevo) y el snowpark como quinto color |
 | `engine/WeatherTest` | Nevadas: la primera nube a los 8 min de juego, el azar entre 8 y 15 min (la mitad con la ventaja), el ×3 de ingresos y toques durante 1 min, que fuera de la app ni nieva ni pasan nubes (tampoco con el reloj hacia atrás) y que cada temporada empieza en calma |
@@ -168,6 +184,7 @@ Son 155 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
 | `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
+| `ui/PreviewCacheTest` | «Ingresos ahora» no se calcula en cada tick: sin comprar, nada en 600 ticks; al comprar o cambiar de modo, sí, pero como mucho una vez por segundo; en Máx sigue al dinero una vez por segundo. Y lo que cuesta, medido (ver [Decisiones](#decisiones-y-desviaciones)) |
 | `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, una partida ilegible empieza una nueva y avisa, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes) |
 
 ```bash
@@ -186,13 +203,17 @@ cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 ./gradlew test -PuiTests
 ```
 
-Añade 81 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 93 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las
 fichas, el aviso offline, el de la partida ilegible, los ajustes (también con la letra al 130 % y al
 200 % en 360×640: se puede bajar hasta «Privacidad de anuncios» y «Reiniciar» y pulsarlos, y las
 cifras no se parten), la hoja Progreso (cerrar la temporada, comprar ventajas, estrenar la Gran
 Estación y la lista de logros), tocar la nube de nevada y los pop-ups de las cifras del HUD. Los
+dos mensajes: el de inicio deja jugar con él a la vista y se aparta mientras sale un aviso; el de
+la Cumbre espera a que acabe el aviso de la zona. «Ingresos ahora» sale en las tarjetas, en rojo y
+con el menos si bajan. Y la pantalla con la letra al 100, 130 y 200 % en 360×640 y 392×850, con
+todas las pestañas, ×10 y Máx: ningún texto se corta (se miden las líneas de cada uno). Los
 anuncios se prueban con un `AdService` falso: no salen antes de la Zona media, sus botones solo se
 ven con un anuncio cargado, el premio solo llega si se ve entero y la privacidad de anuncios sigue
 en Ajustes tras reiniciar sin pedir el consentimiento antes de tiempo. Y que todo lo que se toca
@@ -290,7 +311,7 @@ app/src/main/java/com/skiapp/
 │   ├── Unlocks.kt           Desbloqueo progresivo de pestañas y tarjetas
 │   ├── Achievements.kt      Logros: cuánto falta para cada uno y cuáles se acaban de conseguir
 │   ├── Preview.kt           «Qué cambiaría si compro esto» para las tarjetas y fichas, y la mejor opción para la capacidad
-│   └── Fmt.kt               Números compactos en español (1,2 K · 3,4 M · 5,6 B…)
+│   └── Fmt.kt               Números compactos en español (1,2 K · 3,4 M · 5,6 mil M…)
 ├── data/                    Balance y guardado
 │   ├── Balance.kt           TODOS los números de balance
 │   ├── Station.kt           Las estaciones (`StationDef`): mapa, zonas y contenido de cada una
@@ -467,7 +488,36 @@ cambian algo visible.
 - La escala de los puntos se elige con los que se ven (sin contar a los que van tapados en las
   cabinas cerradas), medidos con lo que dura de verdad cada esquiador: unos 200 a la vista
   como mucho, y que las colas puedan avanzar al ritmo de su remonte. La leyenda «● = 10
-  esquiadores» aparece al pasar de 1.
+  esquiadores» aparece al pasar de 1. Si con la letra grande no cabe al lado del aviso de cuello de
+  botella, va debajo.
+- **«Ingresos ahora»** en cada tarjeta que se puede comprar: cuánto cambian los ingresos por
+  segundo si la compras ahora, con su signo (+12 %, −0,4 %; el menos se lee sin el color). Lo
+  calcula el motor (`Preview.incomeChange`, con la misma `Economy.of` del juego, así que lo que dice
+  es lo que se gana). Sube con la capacidad que falta. Con más afluencia de la que cabe baja, pero
+  solo si hay servicios: el forfait no cambia y lo que baja es el gasto, con la satisfacción. Los
+  multiplicadores (Cristales, logros, nevada, Turbo) no cambian el tanto por ciento.
+  `PreviewCache` lo guarda: se recalcula al comprar o al cambiar ×1/×10/Máx, como mucho una vez
+  por segundo de juego, y en Máx, que depende del dinero, una vez por segundo. Medido en la JVM
+  (`PreviewCacheTest`), calcular el de una tarjeta cuesta unos 5 µs y leerlo de la caché, 0,2 µs:
+  con dos o tres tarjetas a la vista, menos de 20 µs por segundo.
+- **Letra grande.** El HUD, las pestañas, el selector ×1/×10/Máx, el resumen de la pestaña y el
+  aviso de cuello de botella crecen como mucho 1,15× (`CappedFontScale`): no tienen sitio para
+  más, y a 200 % se cortaban. Lo demás crece entero. En 360 dp, «Remontes» no cabe en su pestaña
+  ni a 1,15×, así que las etiquetas encogen lo justo (hasta 8 sp). Desde el 150 %, el botón de cada
+  tarjeta va debajo del texto, y los títulos tienen hasta dos líneas. Los tests de interfaz miran
+  la pantalla al 100, 130 y 200 % en 360×640 y 392×850, con todas las pestañas, y fallan si algún
+  texto se corta.
+- **Las cifras no se parten**: entre la cifra, su sufijo y su unidad va un espacio que no se parte,
+  y en «esq/min» la barra tampoco. Así «98,2 mil M €» o «−0,2 %» nunca quedan en dos líneas.
+- **Mensaje de inicio** (la opción B de las maquetas): una tarjeta sobre la montaña,
+  arriba, con «Tu objetivo es llegar a la Gran Estación.» y «¡A esquiar!». No bloquea: se puede
+  jugar con ella a la vista, y se aparta mientras sale un aviso. Sale en cada partida nueva y al
+  reiniciar; al cerrar la temporada, no. Las partidas guardadas de antes no lo ven (el campo
+  `introSeen` vale «visto» si falta).
+- **Mensaje de la Cumbre** (la opción A): un diálogo la primera vez que se puede cerrar la temporada,
+  con dónde se cierra, el +2 % de ingresos por Cristal, cuántos darían ahora (de `Balance`, como el
+  botón de cerrar) y que con 90 se estrena la Gran Estación. Espera a que acabe el aviso de la zona
+  abierta. Sale una vez por partida, y nunca si ya se cerró alguna temporada.
 - La vibración usa el *haptic feedback* de la vista, así que no hace falta el permiso `VIBRATE`.
 
 **Temporadas y Cristales** (detalles en [docs/balance.md §6](docs/balance.md#6-decisiones-y-desviaciones-del-enunciado))
@@ -475,7 +525,7 @@ cambian algo visible.
 - Solo se puede cerrar la temporada con la última zona abierta. La hoja Progreso (botón del Cristal
   en el HUD) enseña cuántos Cristales darías y un punto naranja avisa cuando hay algo nuevo: se
   puede cerrar la temporada, comprar una ventaja o hay logros sin ver.
-- Cristales = `⌊7 × (ganado / 1 B €)^(1/8)⌋`. Con una raíz tan suave, el mejor momento para cerrar
+- Cristales = `⌊7 × (ganado / 1 mil M €)^(1/8)⌋`. Con una raíz tan suave, el mejor momento para cerrar
   la primera temporada cae entre las 2 y las 3 h.
 - La tienda tiene 8 ventajas (415 Cristales). No hay «empezar con todo desvelado», porque lo
   desvelado ya se conserva entre temporadas.
@@ -541,10 +591,10 @@ cambian algo visible.
   menudo.
 - El bot toca todas las nubes. Con ellas tardaba un 15–17 % menos y se salía de los rangos, así que
   se encarecieron las zonas: la Zona media pasa de 60 K a 100 K € y su contenido cuesta ×120 en vez de
-  ×80; la Cumbre, de 12 B a 20 B €. En la Gran Estación, el contenido de los Lagos cuesta ×110, el del
-  Glaciar ×1.200 y los Picos 5 Qa €. Sin tocar ninguna nube, la partida va un 20 % más lenta y sigue
+  ×80; la Cumbre, de 12 mil M a 20 mil M €. En la Gran Estación, el contenido de los Lagos cuesta ×110, el del
+  Glaciar ×1.200 y los Picos 5 mil B €. Sin tocar ninguna nube, la partida va un 20 % más lenta y sigue
   dentro de los rangos salvo el primer cierre (3 h 6 min). Más tarde, al encarecer la afluencia, la
-  Cumbre bajó a 15 B € y después a 8 B €, y el Glaciar a 220 B € (ver
+  Cumbre bajó a 15 mil M € y después a 8 mil M €, y el Glaciar a 220 mil M € (ver
   [Afluencia más cara](#afluencia-más-cara)).
 - En el HUD, si la fila de cifras no cabe (pantalla estrecha, letra grande o nevada), se recorta con
   «…» la de esquiadores, que también sale en la barra de debajo. Así el HUD nunca cambia de altura.
@@ -975,9 +1025,9 @@ barato que Máx compraba docenas.
 - Cada unidad de un generador cuesta un 25 % más que la anterior (antes, un 15 %), así que el
   mismo dinero compra menos de golpe.
 - Desde la Web, cada tipo pasó a costar más cuanto más tarde aparece (la Web, de 1,2 K € a 2,4 K €;
-  los Vuelos internacionales, de 45 B € a 22,5 T €), y sus mejoras ×2 subieron más o menos igual.
-- Para que el ritmo no se alargara, la Cumbre bajó de 20 B € a 15 B € y el Glaciar de 300 B € a
-  220 B €.
+  los Vuelos internacionales, de 45 mil M € a 22,5 B €), y sus mejoras ×2 subieron más o menos igual.
+- Para que el ritmo no se alargara, la Cumbre bajó de 20 mil M € a 15 mil M € y el Glaciar de 300 mil M € a
+  220 mil M €.
 - Los textos dicen «esquiadores» en vez de «producción», que podía leerse como dinero: la mejora
   de un generador dice «Web de reservas: esquiadores ×2».
 
@@ -992,16 +1042,16 @@ en varios idiomas, por menos de 1 s) cuando cada una sube la demanda un 40–70 
 
 - Los generadores cuestan unas 6 veces más: el Taquillero 20 € (antes 15), el Cartel 220 € (110),
   la Web 15 K € (2,4 K), el Autobús 600 K € (100 K), la Agencia 22 M € (3,6 M), el Hotel 500 M €
-  (85 M), el Tren 8 B € (1,25 B), el Aeropuerto 240 B € (40 B), el AVE 10 T € (1,75 T) y los Vuelos
-  internacionales 140 T € (22,5 T). Ahora, +10 % de demanda y +10 % de capacidad cuestan parecido
+  (85 M), el Tren 8 mil M € (1,25 mil M), el Aeropuerto 240 mil M € (40 mil M), el AVE 10 B € (1,75 B) y los Vuelos
+  internacionales 140 B € (22,5 B). Ahora, +10 % de demanda y +10 % de capacidad cuestan parecido
   (antes, la capacidad salía 6 veces más cara).
 - Cada mejora ×2 cuesta 150 veces el precio base de su generador, más o menos la mitad de lo que
   costarían otras 10 unidades: los Uniformes 3 K € (antes 400), los Carteles luminosos 33 K € (3,5 K),
   la Web en varios idiomas 2,25 M € (90 K), los Autobuses eléctricos 90 M € (4,5 M), y así hasta el
-  Aeropuerto propio, 21 Qa € (200 T). En la primera temporada, cada una sale por entre 85 s y 5 min
+  Aeropuerto propio, 21 mil B € (200 B). En la primera temporada, cada una sale por entre 85 s y 5 min
   de ingresos. La regla está en el código (`GENERATOR_UPGRADE_COST`), así que los precios no se
   desajustan al tocar un generador.
-- Para que el ritmo no se alargue, la Cumbre baja de 15 B € a 8 B €. El Glaciar y los Picos se
+- Para que el ritmo no se alargue, la Cumbre baja de 15 mil M € a 8 mil M €. El Glaciar y los Picos se
   quedan como estaban.
 - Con el nuevo ritmo, «Quince mejoras» llega a la 1 h 6 min y vuelve a su sitio en la lista de
   logros, detrás de «1 M € por segundo». «Primera mejora» pasa delante de «Primer servicio» y
@@ -1042,7 +1092,7 @@ la app.
 
 - **«Dinero infinito (pruebas)»** es un interruptor más de Ajustes. Solo sale en la versión de
   pruebas (el APK debug); la de la tienda no lo tiene.
-- Encendido, la cartera se llena hasta 1 trillón de € (1,0 Qi €), más que la compra más cara del
+- Encendido, la cartera se llena hasta 1 trillón de € (1,0 T €), más que la compra más cara del
   juego, y lo que se gasta vuelve al momento. Ojo con Máx: compra todo lo que permite ese dinero
   (unos 160 Taquilleros de golpe).
 - Lo que se desvela al ganar dinero (tarjetas, pestañas, la zona siguiente y las mejoras que piden

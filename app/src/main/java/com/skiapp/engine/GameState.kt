@@ -45,6 +45,14 @@ data class GameState(
     val progress: Progress = Progress(),
     /** Hora del reloj (ms) en la que se vio la partida por última vez, para el progreso offline. */
     val lastSeenEpochMs: Long = 0L,
+    // ------------------------------------------------------------------ Mensajes, uno por partida
+    /**
+     * Ya se ha cerrado el mensaje de inicio. Una partida nueva empieza sin verlo
+     * ([GameEngine.newGame]); las guardadas antes de que existiera, sin el campo, no lo enseñan.
+     */
+    val introSeen: Boolean = true,
+    /** Ya se ha cerrado el mensaje de la Cumbre ([GameEngine.showsSummitTip]). Igual que [introSeen]. */
+    val summitTipSeen: Boolean = true,
     // ------------------------------------------------------------------ Ajustes
     val vibration: Boolean = true,
     /** Avisar cuando, con la app cerrada, se llene el tope offline. */

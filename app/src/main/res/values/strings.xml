@@ -122,32 +122,32 @@
     <string name="upgrades_none">Sigue creciendo para desbloquear mejoras.</string>
 
     <!-- HUD -->
-    <string name="hud_income">+%1$s €/s</string>
-    <string name="hud_skiers">%1$s esq/min</string>
-    <string name="hud_demand_capacity">Demanda %1$s / capacidad %2$s esq/min</string>
+    <string name="hud_income">+%1$s\u00A0€/s</string>
+    <string name="hud_skiers">%1$s\u00A0esq/\u2060min</string>
+    <string name="hud_demand_capacity">Demanda %1$s / capacidad %2$s\u00A0esq/\u2060min</string>
     <string name="hud_reputation_cd">Reputación: %1$s de 5 estrellas</string>
     <string name="hud_money_cd">Dinero: %1$s</string>
-    <string name="hud_income_cd">Ingresos: +%1$s €/s</string>
-    <string name="hud_skiers_cd">Esquiadores: %1$s esq/min</string>
+    <string name="hud_income_cd">Ingresos: +%1$s\u00A0€/s</string>
+    <string name="hud_skiers_cd">Esquiadores: %1$s\u00A0esq/\u2060min</string>
 
     <!-- Pop-ups del HUD: qué es cada cifra, su valor exacto y de dónde sale -->
     <string name="info_more">Ver de dónde sale</string>
     <string name="info_money_title">Dinero</string>
-    <string name="info_money_value">%1$s €</string>
+    <string name="info_money_value">%1$s\u00A0€</string>
     <string name="info_money_body">Lo pagan los esquiadores que atiendes: el forfait y lo que gastan en los servicios, según lo contentos que están.</string>
     <string name="info_served">Esquiadores atendidos</string>
     <string name="info_ticket">Forfait</string>
     <string name="info_services">Servicios × satisfacción</string>
-    <string name="info_services_value">%1$s € × %2$s</string>
+    <string name="info_services_value">%1$s\u00A0€ × %2$s</string>
     <string name="info_permanent">Cristales y logros</string>
     <string name="info_snow">Nevada</string>
     <string name="info_turbo">Turbo</string>
     <string name="info_income">Ingresos</string>
-    <string name="info_income_value">%1$s €/s</string>
+    <string name="info_income_value">%1$s\u00A0€/s</string>
     <string name="info_income_formula">Ingresos = esquiadores/min ÷ 60 × (forfait + servicios × satisfacción) × multiplicadores.</string>
     <string name="info_tap">Cada toque en la Taquilla</string>
     <string name="info_skiers_title">Esquiadores</string>
-    <string name="info_skiers_value">%1$s esq/min</string>
+    <string name="info_skiers_value">%1$s\u00A0esq/\u2060min</string>
     <string name="info_skiers_body">Los que esquían cada minuto: los que quieren venir, si caben en tus remontes y pistas. Solo pagan estos.</string>
     <string name="info_inflow">Afluencia</string>
     <string name="info_rep_mult">× Reputación (%1$s ★)</string>
@@ -196,10 +196,10 @@
     <string name="panel_collapse">Ocultar el panel de compras</string>
     <string name="card_count">×%1$d</string>
     <string name="card_level">Nv. %1$d</string>
-    <string name="effect_skiers">+%1$s esq/min</string>
-    <string name="effect_spend">+%1$s € por esquiador</string>
-    <string name="effect_capacity">%1$s → %2$s esq/min</string>
-    <string name="effect_capacity_new">Capacidad %1$s esq/min</string>
+    <string name="effect_skiers">+%1$s\u00A0esq/\u2060min</string>
+    <string name="effect_spend">+%1$s\u00A0€ por esquiador</string>
+    <string name="effect_capacity">%1$s → %2$s\u00A0esq/\u2060min</string>
+    <string name="effect_capacity_new">Capacidad %1$s\u00A0esq/\u2060min</string>
     <!-- La estrella en el icono de la mejor opción para la capacidad (lo que lee TalkBack) -->
     <string name="card_best">Mejor opción: la que más capacidad da por su precio</string>
     <string name="effect_upgrade_to">→ %1$s</string>
@@ -213,11 +213,12 @@
     <string name="includes_slope">Incluye la pista %1$s</string>
     <string name="lift_title">%1$s · %2$s</string>
     <string name="milestone_next">×2 al llegar a %1$d</string>
+    <string name="income_now">Ingresos ahora: %1$s</string>
     <string name="variety_new">Color nuevo: afluencia +%1$s</string>
     <string name="note_join">%1$s · %2$s</string>
-    <string name="summary_flow">Demanda %1$s esq/min</string>
-    <string name="summary_capacity">Capacidad %1$s esq/min</string>
-    <string name="summary_services">Gasto %1$s €/esquiador</string>
+    <string name="summary_flow">Demanda %1$s\u00A0esq/\u2060min</string>
+    <string name="summary_capacity">Capacidad %1$s\u00A0esq/\u2060min</string>
+    <string name="summary_services">Gasto %1$s\u00A0€/esquiador</string>
     <string name="hint_start">Toca la taquilla naranja de la montaña para vender forfaits. Con %1$s contratarás a tu primer taquillero.</string>
     <string name="hint_grow">Cada taquillero trae esquiadores sin que toques nada. Sigue creciendo: aparecerán nuevas formas de atraer gente.</string>
     <string name="tab_new">Nuevo</string>
@@ -247,8 +248,8 @@
     </plurals>
     <string name="lift_status_ok">Fluido</string>
     <string name="lift_status_busy">Saturado: hay cola</string>
-    <string name="skiers_per_min">%1$s esq/min</string>
-    <string name="per_skier">%1$s € por esquiador</string>
+    <string name="skiers_per_min">%1$s\u00A0esq/\u2060min</string>
+    <string name="per_skier">%1$s\u00A0€ por esquiador</string>
     <string name="action_unlock_zone">Abrir zona</string>
     <string name="close">Cerrar</string>
 
@@ -400,10 +401,10 @@
     <string name="ach_zona_media_desc">Abre la Zona media.</string>
     <string name="ach_esq_1k">1.000 esquiadores</string>
     <string name="ach_esq_1k_desc">Atiende a 1.000 esquiadores por minuto.</string>
-    <string name="ach_euros_1k">1.000 € por segundo</string>
-    <string name="ach_euros_1k_desc">Gana 1.000 € por segundo.</string>
-    <string name="ach_euros_1m">1 M € por segundo</string>
-    <string name="ach_euros_1m_desc">Gana 1 M € por segundo.</string>
+    <string name="ach_euros_1k">1.000\u00A0€ por segundo</string>
+    <string name="ach_euros_1k_desc">Gana 1.000\u00A0€ por segundo.</string>
+    <string name="ach_euros_1m">1\u00A0M\u00A0€ por segundo</string>
+    <string name="ach_euros_1m_desc">Gana 1\u00A0M\u00A0€ por segundo.</string>
     <string name="ach_esq_100k">100.000 esquiadores</string>
     <string name="ach_esq_100k_desc">Atiende a 100.000 esquiadores por minuto.</string>
     <string name="ach_telecabina">Primera telecabina</string>
@@ -416,8 +417,8 @@
     <string name="ach_colores_desc">Ten pistas verdes, azules, rojas y negras abiertas.</string>
     <string name="ach_servicios">Todos los servicios</string>
     <string name="ach_servicios_desc">Ten al menos uno de cada servicio de la estación.</string>
-    <string name="ach_euros_1b">1 B € por segundo</string>
-    <string name="ach_euros_1b_desc">Gana 1 B € (mil millones) por segundo.</string>
+    <string name="ach_euros_1b">1\u00A0mil\u00A0M\u00A0€ por segundo</string>
+    <string name="ach_euros_1b_desc">Gana 1\u00A0mil\u00A0M\u00A0€ (mil millones) por segundo.</string>
     <string name="ach_temporada">Primera temporada</string>
     <string name="ach_temporada_desc">Cierra tu primera temporada.</string>
     <string name="ach_ventaja">Primera ventaja</string>
@@ -436,8 +437,8 @@
     <string name="ach_picos_desc">Abre los Picos de la Gran Estación.</string>
     <string name="ach_helisqui">Helisquí</string>
     <string name="ach_helisqui_desc">Pon en marcha el Helisquí.</string>
-    <string name="ach_euros_1t">1 T € por segundo</string>
-    <string name="ach_euros_1t_desc">Gana 1 T € (un billón) por segundo.</string>
+    <string name="ach_euros_1t">1\u00A0B\u00A0€ por segundo</string>
+    <string name="ach_euros_1t_desc">Gana 1\u00A0B\u00A0€ (un billón) por segundo.</string>
     <string name="ach_cristales_300">300 Cristales</string>
     <string name="ach_cristales_300_desc">Gana 300 Cristales en total.</string>
     <string name="ach_temporadas_10">Diez temporadas</string>
@@ -526,6 +527,16 @@
     <string name="notice_season">Temporada %1$d · bonus de ingresos +%2$s</string>
     <string name="notice_station">%1$s · bonus de ingresos +%2$s</string>
     <string name="notice_save_unreadable">No se ha podido leer tu partida. Hemos guardado una copia y empezamos una nueva.</string>
+
+    <!-- Mensajes de ayuda, uno por partida -->
+    <string name="intro_goal">Tu objetivo es llegar a la Gran Estación.</string>
+    <string name="intro_ok">¡A esquiar!</string>
+    <string name="summit_tip_title">Ya puedes cerrar la temporada</string>
+    <string name="summit_tip_close">Se cierra en Progreso: empiezas de cero, pero ganas Cristales.</string>
+    <string name="summit_tip_bonus">Cada Cristal ganado da +%1$s de ingresos para siempre, y se gastan en ventajas.</string>
+    <string name="summit_tip_more">Cuanto más ganes en la temporada, más Cristales. Ahora te darían %1$d.</string>
+    <string name="summit_tip_goal">Con %1$d Cristales en total estrenas la Gran Estación.</string>
+    <string name="summit_tip_ok">Entendido</string>
 
     <!-- Montaña -->
     <plurals name="legend_dot">

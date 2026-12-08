@@ -63,7 +63,7 @@ data class OfflineReport(
  */
 object GameEngine {
 
-    fun newGame(nowMs: Long = 0L): GameState = GameState(lastSeenEpochMs = nowMs)
+    fun newGame(nowMs: Long = 0L): GameState = GameState(lastSeenEpochMs = nowMs, introSeen = false, summitTipSeen = false)
 
     /** Borra la partida entera (Cristales y ventajas incluidos) conservando los ajustes. */
     fun reset(s: GameState, nowMs: Long): GameState = newGame(nowMs).withSettingsOf(s)
@@ -387,6 +387,18 @@ object GameEngine {
 
     /** «Cerrar temporada» aparece al abrir la última zona de la estación. */
     fun canCloseSeason(s: GameState): Boolean = s.zone >= s.station.lastZone
+
+    /**
+     * El mensaje de inicio («tu objetivo es llegar a la Gran Estación») sale en cada partida nueva,
+     * también tras reiniciar, hasta que se cierra. Nunca en una partida ya empezada.
+     */
+    fun showsIntro(s: GameState): Boolean = !s.introSeen
+
+    /**
+     * El mensaje de la Cumbre sale la primera vez que se puede cerrar la temporada, una sola vez por
+     * partida, y no si ya se ha cerrado alguna.
+     */
+    fun showsSummitTip(s: GameState): Boolean = !s.summitTipSeen && s.progress.seasons == 0 && canCloseSeason(s)
 
     /** La estación que se podría estrenar al cerrar esta temporada (null si aún no o si no hay más). */
     fun nextStation(s: GameState): StationDef? {

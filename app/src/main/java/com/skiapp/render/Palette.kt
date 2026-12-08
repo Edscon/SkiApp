@@ -26,6 +26,8 @@ object Palette {
     val GreenText = Color(0xFF1E7A44)
     val Blue = Color(0xFF2F6FDB)
     val Red = Color(0xFFD64545)
+    /** Rojo para texto sobre blanco (contraste 6,5:1, AA): las bajadas de «Ingresos ahora». */
+    val RedText = Color(0xFFB3261E)
     val Black = Color(0xFF1F1F1F)
     /** Botones y dinero. */
     val Accent = Color(0xFFFF8A00)

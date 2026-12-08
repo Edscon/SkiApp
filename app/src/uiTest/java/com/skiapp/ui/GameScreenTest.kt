@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -54,6 +55,7 @@ import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
 import com.skiapp.engine.Preview
 import com.skiapp.engine.Progress
+import com.skiapp.engine.Purchase
 import com.skiapp.engine.Unlocks
 import com.skiapp.engine.Weather
 import com.skiapp.render.Selection
@@ -86,10 +88,13 @@ class GameScreenTest {
         /** Lo que cuesta abrir la Zona media. */
         val ZONE_2 = Stations.first.zone(2).unlockCost
 
-        /** Como tras un tick: lo que toca desvelar y los logros ya cumplidos. */
+        /**
+         * Como tras un tick: lo que toca desvelar y los logros ya cumplidos. Es una partida ya
+         * empezada: los mensajes de inicio y de la Cumbre ya se han visto.
+         */
         fun revealedFresh(s: GameState): GameState {
             val eco = Economy.of(s)
-            return Achievements.update(Unlocks.update(s, eco), eco)
+            return Achievements.update(Unlocks.update(s, eco), eco).copy(introSeen = true, summitTipSeen = true)
         }
     }
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -136,6 +141,12 @@ class GameScreenTest {
             state = state.copy(progress = state.progress.copy(achievementsSeen = state.progress.achievements.size))
         }
         override fun dismissNotice() = Unit
+        override fun dismissIntro() {
+            state = state.copy(introSeen = true)
+        }
+        override fun dismissSummitTip() {
+            state = state.copy(summitTipSeen = true)
+        }
         override fun setInfiniteMoney(enabled: Boolean) {
             state = GameEngine.setInfiniteMoney(state, enabled)
         }
@@ -295,7 +306,7 @@ class GameScreenTest {
         val mountain = compose.onNodeWithContentDescription(context.getString(R.string.a11y_mountain))
         repeat(4) { mountain.performCustomAccessibilityActionWithLabel(context.getString(R.string.a11y_sell)) }
         assertEquals(20.0, game.state.money, 1e-9)
-        compose.onNodeWithContentDescription(context.getString(R.string.hud_money_cd, "20 €")).assertExists()
+        compose.onNodeWithContentDescription(context.getString(R.string.hud_money_cd, Fmt.money(20.0))).assertExists()
 
         compose.onNodeWithText(context.getString(R.string.action_buy)).performClick()
         assertEquals(1, game.state.generatorCount("taquillero"))
@@ -523,7 +534,7 @@ class GameScreenTest {
     }
 
     @Test
-    fun capturaInicio() = shot("pantalla_01_inicio", FakeGame(GameEngine.newGame()))
+    fun capturaInicio() = shot("pantalla_01_inicio", FakeGame(GameEngine.newGame().copy(introSeen = true)))
 
     @OptIn(ExperimentalRoborazziApi::class)
     @Test
@@ -610,7 +621,7 @@ class GameScreenTest {
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun capturaTrasVender() {
-        val game = FakeGame(GameEngine.newGame())
+        val game = FakeGame(GameEngine.newGame().copy(introSeen = true))
         compose.mainClock.autoAdvance = false
         show(game)
         repeat(30) { compose.mainClock.advanceTimeByFrame() }
@@ -1119,5 +1130,167 @@ class GameScreenTest {
         compose.waitForIdle()
         small += smallTargets("cierre")
         assertEquals(emptyList<String>(), small)
+    }
+
+    // ------------------------------------------------------------------ Claridad: mensajes y letra
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `una partida nueva empieza con el mensaje de inicio, que deja jugar y se cierra`() {
+        val game = FakeGame(GameEngine.newGame())
+        show(game)
+        compose.onNodeWithText(context.getString(R.string.intro_goal)).assertIsDisplayed()
+        assertEquals(emptyList<String>(), smallTargets("inicio"))
+        // Con el mensaje abierto, la taquilla vende.
+        compose.onNodeWithContentDescription(context.getString(R.string.a11y_mountain))
+            .performCustomAccessibilityActionWithLabel(context.getString(R.string.a11y_sell))
+        assertTrue(game.state.money > 0.0)
+        compose.onNodeWithText(context.getString(R.string.intro_ok)).performClick()
+        assertTrue(game.state.introSeen)
+        compose.waitForIdle()
+        compose.onNodeWithText(context.getString(R.string.intro_goal)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `el mensaje de inicio se aparta mientras sale un aviso`() {
+        show(FakeGame(GameEngine.newGame()), notice = Notice.SaveUnreadable)
+        compose.onNodeWithText(context.getString(R.string.notice_save_unreadable)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.intro_goal)).assertDoesNotExist()
+    }
+
+    @Test
+    fun capturaMensajeInicio() = shot("pantalla_31_mensaje_inicio", FakeGame(GameEngine.newGame()))
+
+    /** La Cumbre recién abierta en la primera temporada: su mensaje aún no se ha visto. */
+    private fun firstSummit() = summit().let {
+        it.copy(progress = it.progress.copy(seasons = 0, crystals = 0, crystalsEarned = 0, perks = emptySet()), summitTipSeen = false)
+    }
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test
+    fun `la primera vez que se abre la Cumbre se explica cerrar la temporada`() {
+        val game = FakeGame(firstSummit())
+        compose.mainClock.autoAdvance = false
+        show(game)
+        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        val crystals = GameEngine.seasonCrystals(game.state)
+        for (text in listOf(
+            context.getString(R.string.summit_tip_title),
+            context.getString(R.string.summit_tip_close),
+            context.getString(R.string.summit_tip_bonus, Fmt.percent(Balance.CRYSTAL_BONUS)),
+            context.getString(R.string.summit_tip_more, crystals),
+            context.getString(R.string.summit_tip_goal, Balance.GREAT_STATION_CRYSTALS),
+        )) {
+            compose.onNodeWithText(text).assertIsDisplayed()
+        }
+        captureScreenRoboImage(File(dir, "pantalla_32_mensaje_cumbre.png").path)
+        compose.onNodeWithText(context.getString(R.string.summit_tip_ok)).performClick()
+        repeat(20) { compose.mainClock.advanceTimeByFrame() }
+        assertTrue(game.state.summitTipSeen)
+        compose.onNodeWithText(context.getString(R.string.summit_tip_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `el mensaje de la Cumbre espera a que pase el aviso de la zona`() {
+        show(FakeGame(firstSummit()), notice = Notice.ZoneOpened(3, 5_400.0, record = false))
+        compose.onNodeWithText(context.getString(R.string.summit_tip_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `las tarjetas dicen cuanto cambian los ingresos al comprar`() {
+        val game = FakeGame(slopesShort())
+        show(game)
+        val s = game.state
+        val eco = Economy.of(s)
+        // Faltan pistas: más afluencia baja los ingresos y otra pista los sube.
+        val flow = Preview.incomeChange(s, eco, Purchase.Generator("taquillero", BuyMode.ONE))!!
+        assertTrue("$flow", flow < 0.0)
+        val taquillero = context.getString(ContentNames.generator("taquillero"))
+        compose.onNode(hasText(taquillero) and hasText(context.getString(R.string.income_now, Fmt.change(flow)))).assertExists()
+        tabNode(ShopTab.SLOPES).performClick()
+        compose.waitForIdle()
+        val slope = Preview.incomeChange(s, eco, Purchase.Slope("ardilla", BuyMode.ONE))!!
+        assertTrue("$slope", slope > 0.0)
+        val ardilla = context.getString(ContentNames.slope("ardilla"))
+        compose.onNode(hasText(ardilla) and hasText(context.getString(R.string.income_now, Fmt.change(slope)))).assertExists()
+    }
+
+    // Letra grande: el HUD, las pestañas, el selector y el aviso de cuello de botella llegan como
+    // mucho a 1,15×; el resto crece con la letra del sistema, sin cortarse.
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun `letra al 100 % en 360x640, sin textos cortados`() = bigFont("letra_100_360x640")
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun `letra al 130 % en 360x640, sin textos cortados`() = bigFont("letra_130_360x640")
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 2f)
+    fun `letra al 200 % en 360x640, sin textos cortados`() = bigFont("letra_200_360x640")
+
+    @Test
+    fun `letra al 100 % en 392x850, sin textos cortados`() = bigFont("letra_100_392x850")
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun `letra al 130 % en 392x850, sin textos cortados`() = bigFont("letra_130_392x850")
+
+    @Test
+    @Config(fontScale = 2f)
+    fun `letra al 200 % en 392x850, sin textos cortados`() = bigFont("letra_200_392x850")
+
+    /**
+     * Los textos que se ven y no caben enteros. No sirve `hasVisualOverflow`: con esta versión de
+     * Compose compara la caja con el ancho máximo que se le ofrece y da «cortado» casi siempre. Se
+     * mira lo que se ve: que no falte altura, que ninguna línea lleve «…», que se llegue al final
+     * del texto y que ninguna línea sea más ancha que su caja.
+     */
+    private fun overflowing(where: String): List<String> =
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .mapNotNull { node ->
+                val layout = ArrayList<TextLayoutResult>()
+                node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+                val l = layout.firstOrNull()
+                if (l != null && l.isCut()) "$where: «${l.layoutInput.text}»" else null
+            }
+
+    private fun TextLayoutResult.isCut(): Boolean {
+        if (didOverflowHeight) return true
+        val lines = 0 until lineCount
+        if (lines.any { isLineEllipsized(it) }) return true
+        if (getLineEnd(lineCount - 1, visibleEnd = true) < layoutInput.text.text.trimEnd().length) return true
+        return lines.any { getLineRight(it) - getLineLeft(it) > size.width + 1f }
+    }
+
+    /**
+     * La Cumbre con las cifras más largas de la partida (el HUD con «999 mil B €») y el cuello de
+     * botella a la vista. Guarda una captura y mira todas las pestañas, también con ×10 y Máx:
+     * ningún texto se corta.
+     */
+    private fun bigFont(name: String) {
+        val game = FakeGame(summit().copy(money = 999.4e15))
+        compose.mainClock.autoAdvance = false
+        show(game)
+        repeat(40) { compose.mainClock.advanceTimeByFrame() }
+        compose.onRoot().captureRoboImage(File(dir, "$name.png").path)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText(Fmt.money(game.state.money)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.bottleneck_slopes)).assertIsDisplayed()
+        val cut = ArrayList<String>()
+        for (tab in ShopTab.entries) {
+            tabNode(tab).performClick()
+            compose.waitForIdle()
+            cut += overflowing(tab.name)
+        }
+        tabNode(ShopTab.FLOW).performClick()
+        for (mode in listOf(R.string.buy_x10, R.string.buy_max)) {
+            compose.onNodeWithText(context.getString(mode)).performClick()
+            compose.waitForIdle()
+            cut += overflowing("${ShopTab.FLOW} ${context.getString(mode)}")
+        }
+        assertEquals(emptyList<String>(), cut)
     }
 }

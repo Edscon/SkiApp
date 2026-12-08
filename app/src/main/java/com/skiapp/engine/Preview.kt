@@ -16,6 +16,19 @@ enum class CapacityKind { LIFT, SLOPE, UPGRADE }
  */
 data class CapacityOffer(val kind: CapacityKind, val id: String, val cost: Double, val gain: Double)
 
+/** Lo que hay detrás de cada tarjeta del panel de compras, con su modo ×1 / ×10 / Máx si lo tiene. */
+sealed interface Purchase {
+    val mode: BuyMode get() = BuyMode.ONE
+
+    data class Generator(val id: String, override val mode: BuyMode) : Purchase
+    data class Service(val id: String, override val mode: BuyMode) : Purchase
+    data class Lift(val id: String) : Purchase
+    data class Slope(val id: String, override val mode: BuyMode) : Purchase
+    data class Upgrade(val id: String) : Purchase
+    /** Abrir la zona siguiente. */
+    data object Zone : Purchase
+}
+
 /**
  * Lo que cambiaría una compra, para enseñarlo en las tarjetas antes de comprar.
  * Usa las mismas fórmulas que la economía: lo que promete la tarjeta es lo que se obtiene.
@@ -114,6 +127,43 @@ object Preview {
 
     /** Por debajo de esto, la compra no sube la capacidad (ruido de redondeo). */
     const val MIN_GAIN = 1e-9
+
+    /**
+     * Cuánto cambian los ingresos al hacer la compra [p] tal y como la ofrece su tarjeta (0,12 =
+     * +12 %), con la reputación de ahora. Más afluencia de la que cabe los baja (los esquiadores
+     * descontentos gastan menos en servicios) y la capacidad que falta los sube. Null si ahora no se
+     * puede comprar (bloqueada, ya comprada…) o si aún no hay ingresos con los que comparar.
+     */
+    fun incomeChange(s: GameState, eco: Economy, p: Purchase): Double? {
+        val now = eco.incomePerSecond
+        if (now <= 0.0) return null
+        val after = afterPurchase(s, p) ?: return null
+        return Economy.of(after).incomePerSecond / now - 1.0
+    }
+
+    /**
+     * La partida justo después de la compra [p], se pueda pagar ya o no: lo que promete su tarjeta.
+     * En Máx, con la cantidad del presupuesto de ahora. Null si no se puede comprar.
+     */
+    fun afterPurchase(s: GameState, p: Purchase): GameState? = when (p) {
+        is Purchase.Generator -> if (!s.station.hasGenerator(p.id)) {
+            null
+        } else {
+            val q = GameEngine.quoteGenerator(s, p.id, p.mode)
+            s.copy(generators = s.generators + (p.id to s.generatorCount(p.id) + q.quantity))
+        }
+        is Purchase.Service -> if (!GameEngine.serviceAvailable(s, p.id)) {
+            null
+        } else {
+            val q = GameEngine.quoteService(s, p.id, p.mode)
+            s.copy(services = s.services + (p.id to s.serviceCount(p.id) + q.quantity))
+        }
+        // Con el dinero justo, la compra es la de verdad: un remonte nuevo abre también su pista.
+        is Purchase.Lift -> GameEngine.buyLift(s.copy(money = GameEngine.quoteLift(s, p.id).cost), p.id)
+        is Purchase.Slope -> GameEngine.buySlope(s.copy(money = GameEngine.quoteSlope(s, p.id, p.mode).cost), p.id, p.mode)
+        is Purchase.Upgrade -> s.station.upgrade(p.id)?.let { GameEngine.buyUpgrade(s.copy(money = GameEngine.upgradeCost(s, it)), p.id) }
+        Purchase.Zone -> GameEngine.nextZone(s)?.let { GameEngine.unlockZone(s.copy(money = it.unlockCost)) }
+    }
 
     private fun raisesCapacity(u: UpgradeDef) = u.effect is Effect.LiftCapacityMult || u.effect is Effect.SlopeCapacityMult
 

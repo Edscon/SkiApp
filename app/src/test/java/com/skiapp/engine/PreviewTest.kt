@@ -158,4 +158,74 @@ class PreviewTest {
         assertEquals(25, Preview.nextMilestone(10))
         assertNull(Preview.nextMilestone(100))
     }
+
+    // ------------------------------------------------------------------ «Ingresos ahora»
+
+    @Test
+    fun `mas afluencia de la que cabe baja los ingresos`() {
+        val s = slopesShort.copy(services = mapOf("cafeteria" to 12, "alquiler" to 3))
+        val eco = Economy.of(s)
+        assertTrue("faltan pistas", eco.demand > eco.capacity)
+        // Los que no caben no pagan, y los que esperan gastan menos en servicios: los ingresos bajan.
+        val change = Preview.incomeChange(s, eco, Purchase.Generator("taquillero", BuyMode.ONE))!!
+        assertTrue("$change", change < 0.0)
+        assertTrue(Preview.incomeChange(s, eco, Purchase.Generator("taquillero", BuyMode.TEN))!! < change)
+    }
+
+    @Test
+    fun `sin servicios, la afluencia que no cabe no cambia nada`() {
+        // Solo pagan el forfait los que caben, y eso no depende de cuántos esperan.
+        val s = slopesShort
+        assertEquals(0.0, Preview.incomeChange(s, Economy.of(s), Purchase.Generator("taquillero", BuyMode.ONE))!!, 1e-12)
+    }
+
+    @Test
+    fun `la capacidad que falta sube los ingresos`() {
+        val s = slopesShort
+        val eco = Economy.of(s)
+        assertTrue(Preview.incomeChange(s, eco, Purchase.Slope("ardilla", BuyMode.ONE))!! > 0.0)
+        // Subir un remonte cuando lo que falta son pistas no cambia nada.
+        assertEquals(0.0, Preview.incomeChange(s, eco, Purchase.Lift("prado"))!!, 1e-12)
+    }
+
+    @Test
+    fun `con sitio de sobra, mas afluencia sube los ingresos`() {
+        val s = start.copy(generators = mapOf("taquillero" to 2), lifts = mapOf("debutantes" to 3), slopes = mapOf("conejo" to 3))
+        val eco = Economy.of(s)
+        assertTrue(eco.demand < eco.capacity)
+        val one = Preview.incomeChange(s, eco, Purchase.Generator("taquillero", BuyMode.ONE))!!
+        assertEquals(0.5, one, 1e-9)
+        assertTrue(Preview.incomeChange(s, eco, Purchase.Generator("taquillero", BuyMode.TEN))!! > one)
+    }
+
+    @Test
+    fun `lo que dice Ingresos ahora es lo que se gana al comprarlo`() {
+        val s = slopesShort.copy(money = 1e11)
+        val eco = Economy.of(s)
+        val cases = listOf(
+            Purchase.Generator("cartel", BuyMode.TEN) to GameEngine.buyGenerator(s, "cartel", BuyMode.TEN),
+            Purchase.Service("cafeteria", BuyMode.ONE) to GameEngine.buyService(s, "cafeteria", BuyMode.ONE),
+            Purchase.Slope("mirador", BuyMode.MAX) to GameEngine.buySlope(s, "mirador", BuyMode.MAX),
+            Purchase.Lift("bosque") to GameEngine.buyLift(s, "bosque"),
+            Purchase.Zone to GameEngine.unlockZone(s),
+        )
+        for ((p, bought) in cases) {
+            val real = Economy.of(bought!!).incomePerSecond / eco.incomePerSecond - 1.0
+            assertEquals("$p", real, Preview.incomeChange(s, eco, p)!!, 1e-9)
+        }
+        // Abrir la zona siguiente sube los precios: los ingresos también.
+        assertTrue(Preview.incomeChange(s, eco, Purchase.Zone)!! > 0.0)
+    }
+
+    @Test
+    fun `sin ingresos o sin poder comprarlo no hay Ingresos ahora`() {
+        // Al empezar no hay ingresos con los que comparar.
+        assertNull(Preview.incomeChange(start, Economy.of(start), Purchase.Generator("taquillero", BuyMode.ONE)))
+        val s = slopesShort
+        val eco = Economy.of(s)
+        // Un remonte de una zona cerrada, una mejora que no se ofrece y un servicio de otra zona.
+        assertNull(Preview.incomeChange(s, eco, Purchase.Lift("cumbre")))
+        assertNull(Preview.incomeChange(s, eco, Purchase.Upgrade("no-existe")))
+        assertNull(Preview.incomeChange(s, eco, Purchase.Service("restaurante", BuyMode.ONE)))
+    }
 }

@@ -62,6 +62,8 @@ class GameRouteTest {
         store.release.complete(Unit)
         compose.waitForIdle()
         mountain().assertIsDisplayed()
+        // Es una partida nueva: sale el mensaje de inicio.
+        compose.onNodeWithText(context.getString(R.string.intro_goal)).assertIsDisplayed()
 
         // Abrir la Zona media avisa, y el aviso llega a la pantalla.
         compose.runOnIdle { assertTrue(vm.unlockZone()) }

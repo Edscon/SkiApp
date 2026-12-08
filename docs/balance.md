@@ -8,6 +8,9 @@ grafo), y `SkierSim.kt` solo tiene constantes visuales de los puntos: ninguno ca
 
 Este documento recoge las fórmulas, las tablas, el ritmo medido por el test y cómo ajustarlo.
 
+Las cifras van en la escala larga, como en el juego: K (mil), M (millón), mil M (mil millones,
+10⁹), B (billón, 10¹²), mil B (10¹⁵), T (trillón, 10¹⁸)…
+
 ---
 
 ## 1. Fórmulas
@@ -82,7 +85,7 @@ vuelve a empezar y se cobran:
 
 ```
 Cristales = ⌊ 7 × (ganado en la temporada / base)^(1/8) × mult_prensa × mult_anuncio ⌋
-            (base = 1 B € en la primera estación y 1 T € en la Gran Estación;
+            (base = 1 mil M € en la primera estación y 1 B € en la Gran Estación;
              mult_prensa = ×1,1 con la ventaja Prensa especializada;
              mult_anuncio = ×1,25 si se cierra viendo un anuncio)
 ```
@@ -91,11 +94,11 @@ En la primera estación:
 
 | Ganado en la temporada | Cristales |
 |---:|---:|
-| 1 B € | 7 |
-| 1 T € | 16 |
-| 10 T € | 22 |
-| 100 T € | 29 |
-| 1 Qa € | 39 |
+| 1 mil M € | 7 |
+| 1 B € | 16 |
+| 10 B € | 22 |
+| 100 B € | 29 |
+| 1 mil B € | 39 |
 
 Es una raíz muy suave: ganar diez veces más solo da un 33 % más de Cristales. Alargar la temporada
 compensa cada vez menos, y lo que más rinde es cerrarla cuando los Cristales por hora dejan de subir.
@@ -117,8 +120,8 @@ con una base mil veces mayor sus temporadas dan unos 45–50 Cristales.
 | Autobús desde la ciudad | 600 K € | 250 |
 | Agencia de viajes | 22 M € | 1.300 |
 | Hotel a pie de pista | 500 M € | 7.000 |
-| Tren de la nieve | 8 B € | 38.000 |
-| Aeropuerto regional | 240 B € | 210.000 |
+| Tren de la nieve | 8 mil M € | 38.000 |
+| Aeropuerto regional | 240 mil M € | 210.000 |
 
 Cada unidad cuesta un 25 % más que la anterior (`GENERATOR_GROWTH`). Cada tipo cuesta mucho más que
 el anterior porque sale cuando los ingresos ya son mucho mayores. Los precios están hechos para que
@@ -137,7 +140,7 @@ El gasto es por esquiador atendido y por unidad, antes del multiplicador de prec
 | Escuela de esquí | Zona media | 28 K € | 4,5 € |
 | Tienda | Zona media | 380 K € | 13 € |
 | Restaurante panorámico | Cumbre | 300 M € | 40 € |
-| Après-ski | Cumbre | 4 B € | 120 € |
+| Après-ski | Cumbre | 4 mil M € | 120 € |
 
 ### Tipos de remonte
 
@@ -166,7 +169,7 @@ El gasto es por esquiador atendido y por unidad, antes del multiplicador de prec
 |---|---:|---:|---:|---:|
 | Debutantes | — | ×1 | ×1 | ×1 |
 | Zona media | 100 K € | ×2,5 | ×5 | ×120 |
-| Cumbre | 8 B € | ×7,5 | ×60 | ×900 |
+| Cumbre | 8 mil M € | ×7,5 | ×60 | ×900 |
 
 ### Ranuras del mapa (`MountainMap.kt`)
 
@@ -208,12 +211,12 @@ Cumbre.
 | Escaparate en la plaza | 40 M € | Tienda ×2 | 10 × Tienda |
 | Autobuses eléctricos | 90 M € | Autobús desde la ciudad ×2 | 10 × Autobús desde la ciudad |
 | Marca de lujo | 150 M € | Forfait ×2 | Cumbre |
-| Paquetes con hotel | 3,3 B € | Agencia de viajes ×2 | 10 × Agencia de viajes |
-| Terraza al sol | 10 B € | Restaurante panorámico ×2 | 10 × Restaurante panorámico |
-| Spa del hotel | 75 B € | Hotel a pie de pista ×2 | 10 × Hotel a pie de pista |
-| DJ en la terraza | 150 B € | Après-ski ×2 | 10 × Après-ski |
-| Tren directo | 1,2 T € | Tren de la nieve ×2 | 10 × Tren de la nieve |
-| Vuelos chárter | 36 T € | Aeropuerto regional ×2 | 10 × Aeropuerto regional |
+| Paquetes con hotel | 3,3 mil M € | Agencia de viajes ×2 | 10 × Agencia de viajes |
+| Terraza al sol | 10 mil M € | Restaurante panorámico ×2 | 10 × Restaurante panorámico |
+| Spa del hotel | 75 mil M € | Hotel a pie de pista ×2 | 10 × Hotel a pie de pista |
+| DJ en la terraza | 150 mil M € | Après-ski ×2 | 10 × Après-ski |
+| Tren directo | 1,2 B € | Tren de la nieve ×2 | 10 × Tren de la nieve |
+| Vuelos chárter | 36 B € | Aeropuerto regional ×2 | 10 × Aeropuerto regional |
 
 La mejora ×2 de un generador cuesta 150 veces su precio base (`GENERATOR_UPGRADE_COST`), más o menos
 la mitad de lo que costarían otras 10 unidades. Sale al tener 10, y dobla de golpe los esquiadores
@@ -246,8 +249,8 @@ Se estrena al cerrar una temporada con **90 Cristales ganados** en total
 |---|---:|---:|---:|---:|
 | Valle | — | ×1 | ×1 | ×1 |
 | Lagos | 1 M € | ×2,5 | ×5 | ×110 |
-| Glaciar | 220 B € | ×7,5 | ×60 | ×1.200 |
-| Picos | 5 Qa € | ×25 | ×800 | ×15.000 |
+| Glaciar | 220 mil M € | ×7,5 | ×60 | ×1.200 |
+| Picos | 5 mil B € | ×25 | ×800 | ×15.000 |
 
 **Teleférico.** Un tipo de remonte más, después de la Telecabina: 40 plazas, 1.600 esq/min y
 1,1 M € en la zona 1. Desde ahí, «Teleférico +k».
@@ -279,10 +282,10 @@ cuenta como quinto color para la variedad.
 
 | Qué | Zona | Coste base | Efecto por unidad |
 |---|---|---:|---:|
-| Tren de alta velocidad (generador) | — | 10 T € | 1,2 M esq/min |
-| Vuelos internacionales (generador) | — | 140 T € | 6,5 M esq/min |
-| Balneario (servicio) | Glaciar | 50 B € | 360 € |
-| Helisquí (servicio) | Picos | 700 B € | 1.100 € |
+| Tren de alta velocidad (generador) | — | 10 B € | 1,2 M esq/min |
+| Vuelos internacionales (generador) | — | 140 B € | 6,5 M esq/min |
+| Balneario (servicio) | Glaciar | 50 mil M € | 360 € |
+| Helisquí (servicio) | Picos | 700 mil M € | 1.100 € |
 
 **Mejoras nuevas (15)**, además de las 27 de siempre:
 
@@ -291,18 +294,18 @@ cuenta como quinto color para la variedad.
 | Escuela de freestyle | 10 M € | Afluencia ×1,25 | Lagos |
 | Forfait de los Lagos | 50 M € | Forfait ×1,5 | Lagos |
 | Pistas más anchas | 200 M € | Capacidad de pistas ×1,25 | Lagos y 9 pistas abiertas |
-| App con mapa en vivo | 1 B € | Toque +5 % de los ingresos/s | 5.000 toques |
-| Cabinas XL | 20 B € | Capacidad de remontes ×1,25 | Glaciar |
-| Pisapistas con GPS | 50 B € | Capacidad de pistas ×1,25 | Glaciar |
-| Forfait del Glaciar | 500 B € | Forfait ×2 | Glaciar |
-| Colas VIP | 1 T € | Tolerancia a la cola ×1,2 | Glaciar |
-| Termas romanas | 5 T € | Balneario ×2 | 10 × Balneario |
-| Segundo helicóptero | 70 T € | Helisquí ×2 | 10 × Helisquí |
-| Campeonato del mundo | 100 T € | Afluencia ×1,5 | 100 T € ganados |
-| Tren exprés | 1,5 Qa € | Tren de alta velocidad ×2 | 10 × Tren de alta velocidad |
-| Aeropuerto propio | 21 Qa € | Vuelos internacionales ×2 | 10 × Vuelos internacionales |
-| Innivación total | 30 Qa € | Satisfacción mínima 75 % | Picos |
-| Forfait de los Picos | 50 Qa € | Forfait ×2 | Picos |
+| App con mapa en vivo | 1 mil M € | Toque +5 % de los ingresos/s | 5.000 toques |
+| Cabinas XL | 20 mil M € | Capacidad de remontes ×1,25 | Glaciar |
+| Pisapistas con GPS | 50 mil M € | Capacidad de pistas ×1,25 | Glaciar |
+| Forfait del Glaciar | 500 mil M € | Forfait ×2 | Glaciar |
+| Colas VIP | 1 B € | Tolerancia a la cola ×1,2 | Glaciar |
+| Termas romanas | 5 B € | Balneario ×2 | 10 × Balneario |
+| Segundo helicóptero | 70 B € | Helisquí ×2 | 10 × Helisquí |
+| Campeonato del mundo | 100 B € | Afluencia ×1,5 | 100 B € ganados |
+| Tren exprés | 1,5 mil B € | Tren de alta velocidad ×2 | 10 × Tren de alta velocidad |
+| Aeropuerto propio | 21 mil B € | Vuelos internacionales ×2 | 10 × Vuelos internacionales |
+| Innivación total | 30 mil B € | Satisfacción mínima 75 % | Picos |
+| Forfait de los Picos | 50 mil B € | Forfait ×2 | Picos |
 
 ### Logros
 
@@ -328,14 +331,14 @@ es también el de la lista en Progreso.
 | La Cumbre | abrir la Cumbre | 1 h 38 min |
 | Los cuatro colores | pistas verde, azul, roja y negra abiertas a la vez | 1 h 38 min |
 | Todos los servicios | al menos 1 de cada servicio de la estación | 1 h 44 min |
-| 1 B € por segundo | ingresos de 1 B €/s | 1 h 54 min |
+| 1 mil M € por segundo | ingresos de 1 mil M €/s | 1 h 54 min |
 | Primera temporada | cerrar 1 temporada | 2 h 50 min |
 | Primera ventaja | comprar 1 ventaja | 2 h 50 min |
 | La Gran Estación | estrenarla | 6 h 39 min |
 | Primer teleférico | un remonte en Teleférico | 6 h 52 min |
 | Snowpark | abrir un snowpark | 6 h 52 min |
 | El Glaciar | abrir el Glaciar | 7 h 48 min |
-| 1 T € por segundo | ingresos de 1 T €/s | 8 h 11 min |
+| 1 B € por segundo | ingresos de 1 B €/s | 8 h 11 min |
 | Los Picos | abrir los Picos | 8 h 59 min |
 | Helisquí | 1 Helisquí | 8 h 59 min |
 | 100 Cristales | 100 Cristales ganados en total | 9 h 45 min |
@@ -637,7 +640,7 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   quede sin bajada.
 - **Ranuras de la Zona media ×120 de coste.** Frenan la subida de la Zona media para que no se agote
   mucho antes de la Cumbre. Eran ×80 hasta que llegaron las nevadas (ver más abajo).
-- **Servicios y mejoras de la Cumbre caros** (Restaurante 300 M €, Après-ski 4 B €). Están pensados
+- **Servicios y mejoras de la Cumbre caros** (Restaurante 300 M €, Après-ski 4 mil M €). Están pensados
   para los ingresos con los que se llega a la Cumbre (~30–40 M €/s). Con precios más bajos, el
   Restaurante se amortizaba en segundos y la Cumbre se «ganaba» en 4 minutos.
 - **Tocar nunca empeora la satisfacción.** El toque da dinero directamente y su punto solo aparece si
@@ -661,7 +664,7 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
 - **Al mudarse se olvidan las zonas desveladas** (las claves `zone:N`, que en la otra estación son
   otras zonas) y se conservan las pestañas. Así la Gran Estación se descubre de nuevo sin volver a
   esconder la interfaz.
-- **Base de los Cristales: 1 T € en la Gran Estación.** Allí los precios llegan a ×25 y las
+- **Base de los Cristales: 1 B € en la Gran Estación.** Allí los precios llegan a ×25 y las
   ranuras a ×800, así que con la base de la primera estación cada temporada daría unos 125
   Cristales y la tienda se completaría en un par de temporadas.
 - **Teleférico como tipo 6 y «Teleférico +k»**: como en la primera estación con «Telecabina +k»,
@@ -671,16 +674,16 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
 
   | Lagos | Glaciar | Picos | Llega a los Picos | Rato más largo | Por qué no |
   |---:|---:|---:|---:|---:|---|
-  | 250 K € | 40 B € | 2 Qa € | 89 min | — | demasiado deprisa |
-  | 1 M € | 500 B € | 100 Qa € | 335 min | 78 min | demasiado despacio |
-  | 500 K € | 100 B € | 10 Qa € | 150 min | 27,4 min | rato largo |
-  | 500 K € | 100 B € | 5 Qa € | 126 min | 26,3 min | rato largo |
-  | 500 K € | 200 B € | 3 Qa € | 122 min | 19,0 min | justo de tiempo |
-  | 2 M € | 400 B € | 6 Qa € | 160 min | 26,5 min | rato largo |
-  | **1 M €** | **300 B €** | **4 Qa €** | **139 min** | **21,6 min** | **elegido** |
+  | 250 K € | 40 mil M € | 2 mil B € | 89 min | — | demasiado deprisa |
+  | 1 M € | 500 mil M € | 100 mil B € | 335 min | 78 min | demasiado despacio |
+  | 500 K € | 100 mil M € | 10 mil B € | 150 min | 27,4 min | rato largo |
+  | 500 K € | 100 mil M € | 5 mil B € | 126 min | 26,3 min | rato largo |
+  | 500 K € | 200 mil M € | 3 mil B € | 122 min | 19,0 min | justo de tiempo |
+  | 2 M € | 400 mil M € | 6 mil B € | 160 min | 26,5 min | rato largo |
+  | **1 M €** | **300 mil M €** | **4 mil B €** | **139 min** | **21,6 min** | **elegido** |
 
   Medido antes de los logros y las nevadas. Con las nevadas cambió el coste de su contenido y los
-  Picos pasaron a 5 Qa € (ver «Nevadas» abajo). Al encarecer la afluencia, el Glaciar bajó a 220 B €
+  Picos pasaron a 5 mil B € (ver «Nevadas» abajo). Al encarecer la afluencia, el Glaciar bajó a 220 mil M €
   (ver «Afluencia más cara»). Hoy la primera temporada allí llega a los Picos en 140 min.
 - **Cambios del bot para la Gran Estación.** Se muda en cuanto puede. En mapas grandes (más de 80
   parejas remonte + pista) solo prueba parejas entre los 4 remontes y las 6 pistas que más capacidad
@@ -725,14 +728,14 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   | Prueba | Primera estación | Gran Estación | Cumbre | Gran Estación estrenada | Llega a los Picos | Todo completo | Rato más largo | Por qué no |
   |---|---|---|---:|---:|---:|---:|---:|---|
   | Sin cambios | — | — | 80 min | 4 h 58 min | 112 min | 14 h 28 min | 16,9 min | todo demasiado deprisa |
-  | A | Zona media ×110, Cumbre 15 B € | Lagos ×110, Glaciar ×1.200, Picos 5 Qa € | 87 min | 5 h 21 min | 125 min | 15 h 43 min | 19,0 min | Cumbre demasiado pronto |
+  | A | Zona media ×110, Cumbre 15 mil M € | Lagos ×110, Glaciar ×1.200, Picos 5 mil B € | 87 min | 5 h 21 min | 125 min | 15 h 43 min | 19,0 min | Cumbre demasiado pronto |
   | B | Zona media ×130 | Lagos ×130, Glaciar ×1.300 | 84 min | 5 h 12 min | 122 min | 15 h 26 min | 19,0 min | Cumbre demasiado pronto |
   | D | Precios de la Zona media ×2 (no ×2,5) | como A | 93 min | 5 h 44 min | 126 min | 16 h 1 min | 19,0 min | Cumbre muy justa y rompe la escalera ×2,5 / ×7,5 |
-  | E | como C | como A, Picos 6 Qa € | 96,5 min | 5 h 49 min | 128 min | 16 h 26 min | 20,4 min | más rato ahorrando sin ganar nada |
-  | **C** | **Zona media 100 K € y ×120, Cumbre 20 B €** | **como A** | **96,5 min** | **5 h 49 min** | **126 min** | **16 h 6 min** | **19,2 min** | **elegida** |
+  | E | como C | como A, Picos 6 mil B € | 96,5 min | 5 h 49 min | 128 min | 16 h 26 min | 20,4 min | más rato ahorrando sin ganar nada |
+  | **C** | **Zona media 100 K € y ×120, Cumbre 20 mil M €** | **como A** | **96,5 min** | **5 h 49 min** | **126 min** | **16 h 6 min** | **19,2 min** | **elegida** |
 
   C es la que deja más margen en el hito más justo (la Cumbre) sin tocar los precios de las zonas.
-  Al encarecer la afluencia, la Cumbre bajó a 15 B € y después a 8 B € (ver «Afluencia más cara»).
+  Al encarecer la afluencia, la Cumbre bajó a 15 mil M € y después a 8 mil M € (ver «Afluencia más cara»).
 - **Sin tocar ninguna nube** (medido con C y el bot dejándolas pasar todas): la Cumbre a 1 h 56 min,
   el primer cierre a las 3 h 6 min, la Gran Estación a las 7 h, los Picos en 2 h 25 min y todo
   completo a las 19 h 22 min, con un rato más largo de 23,5 min. Es un 20 % más lento y todo sigue
@@ -780,7 +783,7 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
     (34,6 €/s a los 10 min, antes 44).
   - Con la afluencia más cara la demanda crecía más despacio: la Cumbre se iba a la 1 h 46 min, el
     primer cierre a las 2 h 48 min y el rato más largo sin comprar a 23,4 min, cerca del tope de 25.
-    Para compensarlo, la Cumbre bajó de 20 B € a 15 B € y el Glaciar de 300 B € a 220 B €.
+    Para compensarlo, la Cumbre bajó de 20 mil M € a 15 mil M € y el Glaciar de 300 mil M € a 220 mil M €.
 
   Medido con la partida entera del bot, una foto por minuto (como el test de la afluencia, §4):
 
@@ -818,20 +821,20 @@ retrasarla sin parones, mejor frenar la Zona media (`costMult`, `priceMult`).
   Lo que cambió:
   - Los generadores cuestan unas 6 veces más: el Taquillero 20 € (antes 15), el Cartel 220 € (110),
     la Web 15 K € (2,4 K), el Autobús 600 K € (100 K), la Agencia 22 M € (3,6 M), el Hotel 500 M €
-    (85 M), el Tren 8 B € (1,25 B), el Aeropuerto 240 B € (40 B), el AVE 10 T € (1,75 T) y los
-    Vuelos internacionales 140 T € (22,5 T). Con estos precios, +10 % de demanda y +10 % de
+    (85 M), el Tren 8 mil M € (1,25 mil M), el Aeropuerto 240 mil M € (40 mil M), el AVE 10 B € (1,75 B) y los
+    Vuelos internacionales 140 B € (22,5 B). Con estos precios, +10 % de demanda y +10 % de
     capacidad cuestan parecido (de mediana, la capacidad sale 1,6 veces más cara; antes, 6).
   - Cada mejora ×2 cuesta 150 veces el precio base de su generador (`GENERATOR_UPGRADE_COST`), más
     o menos la mitad de lo que costarían otras 10 unidades: los Uniformes 3 K € (antes 400), los
     Carteles luminosos 33 K € (3,5 K), la Web en varios idiomas 2,25 M € (90 K), los Autobuses
-    eléctricos 90 M € (4,5 M), los Paquetes con hotel 3,3 B € (150 M), el Spa del hotel 75 B €
-    (4 B), el Tren directo 1,2 T € (60 B), los Vuelos chárter 36 T € (2,2 T), el Tren exprés
-    1,5 Qa € (15 T) y el Aeropuerto propio 21 Qa € (200 T). En la primera temporada, cada una sale
+    eléctricos 90 M € (4,5 M), los Paquetes con hotel 3,3 mil M € (150 M), el Spa del hotel 75 mil M €
+    (4 mil M), el Tren directo 1,2 B € (60 mil M), los Vuelos chárter 36 B € (2,2 B), el Tren exprés
+    1,5 mil B € (15 B) y el Aeropuerto propio 21 mil B € (200 B). En la primera temporada, cada una sale
     ahora por entre 85 s y 5 min de ingresos. La regla está en el código: los precios salen de
     multiplicar, así que no se desajustan al tocar un generador.
-  - Con la afluencia más cara y la Cumbre a 15 B €, el bot llegaba a ella hacia la 1 h 50 min y
+  - Con la afluencia más cara y la Cumbre a 15 mil M €, el bot llegaba a ella hacia la 1 h 50 min y
     cerraba la primera temporada a las 3 h, justo en el límite. Para compensarlo, la Cumbre baja de
-    15 B € a 8 B €. El Glaciar y los Picos se quedan como estaban: más baratos, la
+    15 mil M € a 8 mil M €. El Glaciar y los Picos se quedan como estaban: más baratos, la
     primera temporada de la Gran Estación llegaba a los Picos en menos de 2 h (se pide 2–4 h).
   - Con el nuevo ritmo, «Primera mejora» llega antes que «Primer servicio», «Primera telesilla»
     antes que «Cinco estrellas» y «Quince mejoras» a la 1 h 6 min, antes que «100.000 esquiadores».

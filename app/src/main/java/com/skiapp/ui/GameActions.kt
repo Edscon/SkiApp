@@ -50,6 +50,10 @@ interface GameActions {
     fun dismissOffline()
     /** Quita el aviso breve que se está enseñando sobre la montaña. */
     fun dismissNotice()
+    /** Cierra el mensaje de inicio: no vuelve a salir en esta partida. */
+    fun dismissIntro()
+    /** Cierra el mensaje de la Cumbre: no vuelve a salir en esta partida. */
+    fun dismissSummitTip()
 }
 
 /** Aviso breve que aparece unos segundos sobre la montaña. */

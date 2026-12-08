@@ -218,6 +218,10 @@ class GameViewModel(
 
     override fun setInfiniteMoney(enabled: Boolean) = setting { GameEngine.setInfiniteMoney(it, enabled) }
 
+    override fun dismissIntro() = setting { it.copy(introSeen = true) }
+
+    override fun dismissSummitTip() = setting { it.copy(summitTipSeen = true) }
+
     /** Cambia un ajuste y lo guarda al momento. */
     private inline fun setting(change: (GameState) -> GameState) {
         val s = change(_state.value)

@@ -3,6 +3,7 @@ package com.skiapp.render
 import android.util.SparseArray
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,6 +53,11 @@ class SceneUi {
     var zoneLabel: String? = null
     /** Texto de la leyenda para una escala de puntos dada. */
     var legend: (Double) -> String = { "" }
+    /**
+     * Lo que la leyenda no debe pisar, en px del lienzo: el chip de cuello de botella (vacío si no
+     * está). Con letra grande en una pantalla estrecha no caben los dos arriba: la leyenda baja.
+     */
+    var avoid: Rect = Rect.Zero
     /** Momento (tiempo de la simulación) del último toque en la Taquilla, para el rebote. */
     var lastTapTime = -10f
 }
@@ -379,7 +385,9 @@ class MountainRenderer(private val density: Float) {
             }
             val lay = legendLayout!!
             val x0 = dp(14f)
-            val y0 = dp(10f)
+            var y0 = dp(10f)
+            val a = ui.avoid
+            if (!a.isEmpty && x0 + lay.size.width + dp(20f) > a.left && y0 - dp(3f) < a.bottom) y0 = a.bottom + dp(7f)
             drawRoundRect(
                 Palette.Snow.copy(alpha = 0.85f), Offset(x0 - dp(6f), y0 - dp(3f)),
                 Size(lay.size.width + dp(22f), lay.size.height + dp(6f)), CornerRadius(dp(8f)),

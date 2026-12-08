@@ -52,7 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
@@ -75,6 +78,7 @@ import com.skiapp.engine.BuyMode
 import com.skiapp.engine.CapacityOffer
 import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
+import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.OfflineReport
 import com.skiapp.engine.Preview
@@ -139,6 +143,8 @@ fun GameScreen(
     // La mejor opción para la capacidad (la de la estrella) y la tarjeta a la que bajar la lista.
     val best = remember(state, eco, mode) { Preview.bestCapacityOffer(state, eco, mode) }
     var focus by remember { mutableStateOf<CapacityOffer?>(null) }
+    // «Ingresos ahora» de las tarjetas: se recalcula al comprar, no en cada tick.
+    val previews = remember { PreviewCache() }
     val sim = remember { SkierSim(state.station) }
     val view = LocalView.current
     val onBought = {
@@ -176,14 +182,19 @@ fun GameScreen(
         // La lista ocupa una altura fija: cambiar de pestaña no mueve la montaña. Un 30 % de la
         // pantalla: se ven dos o tres tarjetas y la montaña se queda con la mitad.
         val contentHeight = (maxHeight * 0.30f).coerceIn(170.dp, 280.dp)
+        // Dónde está el chip de cuello de botella: la leyenda de los puntos no lo pisa.
+        var chipRect by remember { mutableStateOf(Rect.Zero) }
         Column(Modifier.fillMaxSize()) {
-            Hud(state, eco, Modifier.statusBarsPadding(), onInfo = { info = it }) {
-                if (adsOn && (adReady || state.progress.turbo)) {
-                    TurboButton(state.progress.turboSeconds, onClick = { showTurbo = true })
-                }
-                ProgressButton(news = progressHasNews(state), onClick = { showProgress = true })
-                IconButton(onClick = { showSettings = true }) {
-                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings), tint = Palette.Muted)
+            // El HUD no tiene sitio para crecer: su letra llega como mucho a 1,15×.
+            CappedFontScale {
+                Hud(state, eco, Modifier.statusBarsPadding(), onInfo = { info = it }) {
+                    if (adsOn && (adReady || state.progress.turbo)) {
+                        TurboButton(state.progress.turboSeconds, onClick = { showTurbo = true })
+                    }
+                    ProgressButton(news = progressHasNews(state), onClick = { showProgress = true })
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.settings), tint = Palette.Muted)
+                    }
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -198,6 +209,7 @@ fun GameScreen(
                     sim = sim,
                     // La pantalla se recrea al estrenar estación: si empieza con ese aviso, hay llegada.
                     intro = notice is Notice.StationOpened,
+                    legendAvoid = if (eco.bottleneck != Bottleneck.NONE) chipRect else Rect.Zero,
                 )
                 SnowLayer(snowing = state.weather.snowing)
                 CloudLayer(
@@ -212,7 +224,14 @@ fun GameScreen(
                         expanded = true
                         focus = best
                     },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 8.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 8.dp)
+                        .onPlaced { chipRect = it.boundsInParent() },
+                )
+                // El mensaje de inicio, en el sitio de los avisos: se aparta mientras sale uno.
+                IntroCard(
+                    visible = GameEngine.showsIntro(state) && notice == null,
+                    onDone = actions::dismissIntro,
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp, start = 16.dp, end = 16.dp),
                 )
                 NoticeBanner(
                     notice = notice,
@@ -237,6 +256,7 @@ fun GameScreen(
                 best = best,
                 focus = focus,
                 onFocused = { focus = null },
+                previews = previews,
             )
         }
     }
@@ -262,6 +282,10 @@ fun GameScreen(
         )
     }
     info?.let { HudInfoDialog(it, state, eco, onDismiss = { info = null }) }
+    // El mensaje de la Cumbre, cuando ya ha pasado el aviso de la zona abierta.
+    if (GameEngine.showsSummitTip(state) && notice == null && offline == null) {
+        SummitTipDialog(crystals = GameEngine.seasonCrystals(state), onDismiss = actions::dismissSummitTip)
+    }
     if (showSettings) {
         SettingsDialog(
             state = state,
@@ -405,8 +429,8 @@ private const val LONG_NOTICE_MILLIS = 8_000L
 
 /**
  * Aviso «Cuello de botella: Remontes / Pistas» sobre la montaña, con icono y texto (no solo
- * color). Al tocarlo, [onOpen] recibe la pestaña del cuello; la pantalla abre la de la mejor
- * opción para la capacidad, si la hay, y baja la lista hasta ella.
+ * color), con la letra como mucho a 1,15×. Al tocarlo, [onOpen] recibe la pestaña del cuello; la
+ * pantalla abre la de la mejor opción para la capacidad, si la hay, y baja la lista hasta ella.
  */
 @Composable
 private fun BottleneckChip(bottleneck: Bottleneck, onOpen: (ShopTab) -> Unit, modifier: Modifier = Modifier) {
@@ -420,26 +444,28 @@ private fun BottleneckChip(bottleneck: Bottleneck, onOpen: (ShopTab) -> Unit, mo
         exit = fadeOut(tween(200)),
         modifier = modifier,
     ) {
-        AssistChip(
-            onClick = { onOpen(if (lifts) ShopTab.LIFTS else ShopTab.SLOPES) },
-            label = {
-                Text(
-                    stringResource(if (lifts) R.string.bottleneck_lifts else R.string.bottleneck_slopes),
-                    fontWeight = FontWeight.SemiBold,
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    Icons.Filled.Warning,
-                    contentDescription = null,
-                    tint = Palette.Alert,
-                    modifier = Modifier.size(AssistChipDefaults.IconSize),
-                )
-            },
-            shape = CircleShape,
-            colors = AssistChipDefaults.assistChipColors(containerColor = Color.White, labelColor = Palette.Ink),
-            border = BorderStroke(1.dp, Palette.Alert.copy(alpha = 0.55f)),
-            elevation = AssistChipDefaults.assistChipElevation(elevation = 2.dp),
-        )
+        CappedFontScale {
+            AssistChip(
+                onClick = { onOpen(if (lifts) ShopTab.LIFTS else ShopTab.SLOPES) },
+                label = {
+                    Text(
+                        stringResource(if (lifts) R.string.bottleneck_lifts else R.string.bottleneck_slopes),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = Palette.Alert,
+                        modifier = Modifier.size(AssistChipDefaults.IconSize),
+                    )
+                },
+                shape = CircleShape,
+                colors = AssistChipDefaults.assistChipColors(containerColor = Color.White, labelColor = Palette.Ink),
+                border = BorderStroke(1.dp, Palette.Alert.copy(alpha = 0.55f)),
+                elevation = AssistChipDefaults.assistChipElevation(elevation = 2.dp),
+            )
+        }
     }
 }

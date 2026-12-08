@@ -23,6 +23,7 @@ import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -53,7 +54,8 @@ import com.skiapp.render.SkierSim
  * La montaña: Canvas redibujado en cada frame (withFrameNanos). La simulación de puntos avanza
  * en el bucle de frames; Compose solo se recompone cuando cambia el estado del juego.
  * [sim] puede crearse fuera para que otras piezas (la ficha de un remonte) lean su cola.
- * Con [intro], la cámara hace la llegada a una estación recién estrenada.
+ * Con [intro], la cámara hace la llegada a una estación recién estrenada. La leyenda de los puntos
+ * no pisa [legendAvoid] (el chip de cuello de botella, en px de la montaña).
  */
 @Composable
 fun MountainView(
@@ -66,6 +68,7 @@ fun MountainView(
     prewarmSeconds: Float = 150f,
     sim: SkierSim = remember { SkierSim(state.station) },
     intro: Boolean = false,
+    legendAvoid: Rect = Rect.Zero,
 ) {
     val density = LocalDensity.current.density
     val renderer = remember(density) { MountainRenderer(density) }
@@ -92,6 +95,7 @@ fun MountainView(
     ui.eco = eco
     ui.selection = selection
     ui.zoneLabel = zoneLabel
+    ui.avoid = legendAvoid
     ui.legend = remember(resources) {
         { scale: Double ->
             val n = if (scale > Int.MAX_VALUE) Int.MAX_VALUE else scale.toInt()
