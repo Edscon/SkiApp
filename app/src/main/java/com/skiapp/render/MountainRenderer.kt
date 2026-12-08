@@ -34,6 +34,7 @@ import com.skiapp.engine.GameState
 import com.skiapp.engine.Lifts
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.round
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -84,6 +85,9 @@ class Floater {
 class MountainRenderer(private val density: Float) {
     private fun dp(v: Float) = v * density
 
+    /** Un grosor de trazo redondeado a píxeles enteros: en las animaciones, menos trazos distintos que guardar. */
+    private fun px(v: Float) = max(1f, round(v))
+
     private val selectHalo = Palette.Ink.copy(alpha = 0.16f)
     private val badgeBack = Palette.Snow.copy(alpha = 0.8f)
     private val fog = Palette.Sky.copy(alpha = 0.62f)
@@ -94,7 +98,6 @@ class MountainRenderer(private val density: Float) {
     private val path = Path()
     private val mountainPath = Path()
     private val glyph = Path()
-    private val shape = Path()
     private val dashed = PathEffect.dashPathEffect(floatArrayOf(dp(5f), dp(4f)))
     private val dashedFine = PathEffect.dashPathEffect(floatArrayOf(dp(2.5f), dp(3.5f)))
     private val white = ColorFilter.tint(Color.White)
@@ -108,6 +111,33 @@ class MountainRenderer(private val density: Float) {
      */
     private val dotPaint = Paint().apply { color = Palette.Ink }
     private val ringPaint = Paint().apply { color = Palette.Snow }
+    private val buildingShadow = Palette.Ink.copy(alpha = 0.14f)
+    private val legendBack = Palette.Snow.copy(alpha = 0.85f)
+
+    /**
+     * El fondo que no cambia con la partida, guardado hecho para cada encuadre: la cordillera lejana
+     * y los pinos (troncos, copas y nieve), los de la colina del primer plano ([1]) y los demás
+     * ([0]). Solo se rehace si se mueve la cámara (al abrir una zona o al girar la pantalla) o
+     * cambia la estación.
+     */
+    private val farPath = Path()
+    private val pineTrunks = arrayOf(Path(), Path())
+    private val pineCrowns = arrayOf(Path(), Path())
+    private val pineSnow = arrayOf(Path(), Path())
+    private val pineAny = BooleanArray(2)
+    private var sceneryGeo: Geo? = null
+    private val sceneryCam = FloatArray(3)
+
+    /** La leyenda de la escala de puntos en este frame: si sale, dónde (px) y su texto. */
+    private var legendShown = false
+    private val legendRect = FloatArray(4)
+    private var legendX = 0f
+    private var legendY = 0f
+    /** El cartel de la zona siguiente tal y como se dibujó (px), sin la zona de toque. */
+    private val zoneDrawn = FloatArray(4)
+
+    /** Cuándo se compró o mejoró cada remonte y cada pista, para el destello. */
+    private val flashes = Flashes()
 
     private val labelStyle = TextStyle(fontSize = 12.sp, color = Palette.Ink, fontWeight = FontWeight.Medium)
     private val legendStyle = TextStyle(fontSize = 11.sp, color = Palette.Muted)
@@ -184,13 +214,15 @@ class MountainRenderer(private val density: Float) {
         }
 
         // --- Fondo ---
-        drawRect(Palette.Sky)
+        ensureScenery(map, geos, cam)
+        flashes.update(s, geos, time)
+        drawSky()
         shapes(map.behind, cam)
         polygon(mountainPath, map.mountain, cam)
         drawPath(mountainPath, Palette.Snow)
         shapes(map.onMountain, cam)
         // Los pinos de la montaña van bajo el velo; los de la colina del primer plano, encima de ella.
-        pines(map, geos, cam, inFront = false)
+        pines(inFront = false)
         // Velo sobre la parte de montaña que aún no está abierta (en la llegada a una estación
         // se levanta un momento para enseñarla entera).
         val reveal = cam.reveal
@@ -209,11 +241,11 @@ class MountainRenderer(private val density: Float) {
             }
         }
         shapes(map.front, cam)
-        pines(map, geos, cam, inFront = true)
+        pines(inFront = true)
         val wpd = density / cam.scale
         val plazaTop = cam.sy(map.plazaTop)
         drawRect(Palette.Plaza, Offset(0f, plazaTop), Size(size.width, size.height - plazaTop))
-        drawLine(Palette.PlazaEdge, Offset(0f, plazaTop), Offset(size.width, plazaTop), dp(1f))
+        plazaEdge(plazaTop)
         // El paseo: por aquí se anda de la Taquilla a las colas y del final de las pistas a los remontes.
         val walk = plazaTop + dp(Layout.WALK_DP)
         drawLine(Palette.Walkway, Offset(0f, walk), Offset(size.width, walk), dp(WALKWAY_DP))
@@ -257,6 +289,8 @@ class MountainRenderer(private val density: Float) {
                 }
                 continue
             }
+            val flash = flashes.lift(i, time)
+            if (flash >= 0f) liftFlash(b, tp, flash)
             drawLift(i, geo, Lifts.typeDef(st, Lifts.typeIndex(slot, level)), b, tp, by, sim, cam)
             station(b, Palette.Cable, hollow = false)
             station(tp, Palette.Cable, hollow = false)
@@ -307,63 +341,11 @@ class MountainRenderer(private val density: Float) {
         // --- Esquiadores ---
         drawSkiers(sim, cam, time)
 
-        // --- Rótulo de la zona siguiente ---
-        zoneRectValid = false
-        val label = ui.zoneLabel
-        if (label != null && s.zone < st.lastZone) {
-            val pos = map.zoneLabelPos(s.zone + 1)
-            if (label != labelText) {
-                labelText = label
-                labelLayout = text.measure(label, labelStyle)
-            }
-            val lay = labelLayout!!
-            val icon = dp(14f)
-            val padH = dp(10f)
-            val w = lay.size.width + icon + dp(6f) + padH * 2
-            val h = max(lay.size.height.toFloat(), icon) + dp(10f)
-            val cx = cam.sx(pos.x)
-            val cy = cam.sy(pos.y)
-            val left = cx - w / 2f
-            val top = cy - h / 2f
-            if (top + h > 0f && top < size.height) {
-                // Si ya se puede pagar, el cartel invita a tocarlo: candado abierto y borde naranja.
-                val ready = s.money >= st.zone(s.zone + 1).unlockCost
-                val fill = if (ready) Palette.AccentSoft else Palette.Snow.copy(alpha = 0.92f)
-                val edge = if (ready) Palette.Accent else Palette.Dashed
-                drawRoundRect(fill, Offset(left, top), Size(w, h), CornerRadius(h / 2f))
-                drawRoundRect(edge, Offset(left, top), Size(w, h), CornerRadius(h / 2f), style = stroke(dp(if (ready) 2f else 1f)))
-                translate(left + padH, cy - icon / 2f) {
-                    val painter = if (ready) icons.unlock else icons.lock
-                    with(painter) { draw(Size(icon, icon), colorFilter = if (ready) tintReady else tintLocked) }
-                }
-                drawText(lay, topLeft = Offset(left + padH + icon + dp(6f), cy - lay.size.height / 2f))
-                // El cartel mide menos de 48 dp de alto: la zona de toque se amplía, el dibujo no.
-                val padX = max(0f, dp(2 * TOUCH_DP) - w) / 2f
-                val padY = max(0f, dp(2 * TOUCH_DP) - h) / 2f
-                zoneRect[0] = left - padX; zoneRect[1] = top - padY
-                zoneRect[2] = left + w + padX; zoneRect[3] = top + h + padY
-                zoneRectValid = true
-            }
-        }
-
-        // --- Leyenda de la escala de puntos ---
-        if (sim.scale > 1.0) {
-            if (sim.scale != cachedLegendScale) {
-                cachedLegendScale = sim.scale
-                legendLayout = text.measure(ui.legend(sim.scale), legendStyle)
-            }
-            val lay = legendLayout!!
-            val x0 = dp(14f)
-            var y0 = dp(10f)
-            val a = ui.avoid
-            if (!a.isEmpty && x0 + lay.size.width + dp(20f) > a.left && y0 - dp(3f) < a.bottom) y0 = a.bottom + dp(7f)
-            drawRoundRect(
-                Palette.Snow.copy(alpha = 0.85f), Offset(x0 - dp(6f), y0 - dp(3f)),
-                Size(lay.size.width + dp(22f), lay.size.height + dp(6f)), CornerRadius(dp(8f)),
-            )
-            drawCircle(Palette.Ink, dp(DOT_RADIUS_DP), Offset(x0 + dp(2f), y0 + lay.size.height / 2f))
-            drawText(lay, topLeft = Offset(x0 + dp(10f), y0))
-        }
+        // --- Rótulo de la zona siguiente y leyenda de la escala de puntos ---
+        // La leyenda se coloca antes para que el rótulo no la pise; se dibuja encima, como antes.
+        placeLegend(sim, ui, text)
+        drawZoneLabel(s, cam, ui, icons, text)
+        drawLegend()
 
         // --- Destello de la llegada a una estación ---
         val flash = cam.flash
@@ -413,6 +395,11 @@ class MountainRenderer(private val density: Float) {
                 if (sim.slopeSaturated[j]) {
                     val pulse = 0.18f + 0.22f * (0.5f + 0.5f * sin(time * 5f))
                     drawPath(outer, Palette.Alert.copy(alpha = pulse), style = stroke(dp(7f)))
+                }
+                val flash = flashes.slope(j, time)
+                if (flash >= 0f) {
+                    // Recién comprada o mejorada: un halo naranja que se abre y se apaga.
+                    drawPath(outer, Palette.Accent.copy(alpha = 0.7f * (1f - flash)), style = stroke(px(dp(6f + 6f * flash))))
                 }
                 // Tres rellenos y ningún trazo: el borde blanco, la cinta de su color y el interior.
                 drawPath(casingRibbons[j], Palette.Snow)
@@ -472,6 +459,196 @@ class MountainRenderer(private val density: Float) {
                 drawCircle(color, radius, c, alpha = a)
             }
         }
+    }
+
+    /**
+     * El cielo en franjas lisas, de más azul arriba a casi blanco abajo (en las tres cuartas partes
+     * de arriba; luego, liso), y la cordillera lejana muy pálida detrás de las montañas del fondo.
+     */
+    private fun DrawScope.drawSky() {
+        val bandH = size.height * SKY_SPAN / Palette.SKY_BANDS
+        for (k in 0 until Palette.SKY_BANDS) {
+            drawRect(Palette.skyBand(k), Offset(0f, k * bandH), Size(size.width, bandH + 1f))
+        }
+        val low = Palette.SKY_BANDS * bandH
+        drawRect(Palette.SkyLow, Offset(0f, low), Size(size.width, size.height - low))
+        drawPath(farPath, Palette.FarRange)
+    }
+
+    /** Un borde de nieve entre la montaña y la plaza, que queda más baja, con su sombra sobre ella. */
+    private fun DrawScope.plazaEdge(plazaTop: Float) {
+        drawRect(Palette.BankShadow, Offset(0f, plazaTop + dp(2f)), Size(size.width, dp(3f)))
+        drawRect(Palette.BankShade, Offset(0f, plazaTop + dp(5f)), Size(size.width, dp(2f)))
+        drawRect(Palette.Snow, Offset(0f, plazaTop - dp(2f)), Size(size.width, dp(4f)))
+    }
+
+    /**
+     * El destello de un remonte recién comprado o mejorado ([p], de 0 a 1): un halo naranja a lo
+     * largo del cable y un aro que se abre en su punta de arriba, y los dos se apagan.
+     */
+    private fun DrawScope.liftFlash(b: Offset, tp: Offset, p: Float) {
+        drawLine(Palette.Accent.copy(alpha = 0.6f * (1f - p)), b, tp, dp(7f + 5f * p), StrokeCap.Round)
+        drawCircle(
+            Palette.Accent.copy(alpha = 0.8f * (1f - p)), dp(6f + 18f * p), tp,
+            style = stroke(px(dp(2.4f * (1f - p) + 0.6f))),
+        )
+    }
+
+    /**
+     * Coloca la leyenda de la escala de puntos, sin dibujarla: arriba a la izquierda, o debajo del
+     * aviso de cuello de botella si lo pisaría (con letra grande en una pantalla estrecha no caben
+     * los dos arriba).
+     */
+    private fun placeLegend(sim: SkierSim, ui: SceneUi, text: TextMeasurer) {
+        legendShown = sim.scale > 1.0
+        if (!legendShown) return
+        if (sim.scale != cachedLegendScale) {
+            cachedLegendScale = sim.scale
+            legendLayout = text.measure(ui.legend(sim.scale), legendStyle)
+        }
+        val lay = legendLayout!!
+        val x0 = dp(14f)
+        var y0 = dp(10f)
+        val a = ui.avoid
+        if (!a.isEmpty && x0 + lay.size.width + dp(20f) > a.left && y0 - dp(3f) < a.bottom) y0 = a.bottom + dp(7f)
+        legendX = x0
+        legendY = y0
+        legendRect[0] = x0 - dp(6f)
+        legendRect[1] = y0 - dp(3f)
+        legendRect[2] = x0 + lay.size.width + dp(16f)
+        legendRect[3] = y0 + lay.size.height + dp(3f)
+    }
+
+    private fun DrawScope.drawLegend() {
+        if (!legendShown) return
+        val lay = legendLayout!!
+        val x0 = legendX
+        val y0 = legendY
+        drawRoundRect(
+            legendBack, Offset(x0 - dp(6f), y0 - dp(3f)),
+            Size(lay.size.width + dp(22f), lay.size.height + dp(6f)), CornerRadius(dp(8f)),
+        )
+        drawCircle(Palette.Ink, dp(DOT_RADIUS_DP), Offset(x0 + dp(2f), y0 + lay.size.height / 2f))
+        drawText(lay, topLeft = Offset(x0 + dp(10f), y0))
+    }
+
+    /**
+     * El cartel de la zona siguiente, en su sitio de la montaña; pero nunca cortado por arriba ni
+     * debajo del aviso de cuello de botella o de la leyenda: si los pisaría, baja justo debajo
+     * ([below]). Se toca donde se dibuja.
+     */
+    private fun DrawScope.drawZoneLabel(s: GameState, cam: Camera, ui: SceneUi, icons: SceneIcons, text: TextMeasurer) {
+        zoneRectValid = false
+        val st = s.station
+        val label = ui.zoneLabel
+        if (label == null || s.zone >= st.lastZone) return
+        val pos = st.map.zoneLabelPos(s.zone + 1)
+        if (label != labelText) {
+            labelText = label
+            labelLayout = text.measure(label, labelStyle)
+        }
+        val lay = labelLayout!!
+        val icon = dp(14f)
+        val padH = dp(10f)
+        val w = lay.size.width + icon + dp(6f) + padH * 2
+        val h = max(lay.size.height.toFloat(), icon) + dp(10f)
+        val left = cam.sx(pos.x) - w / 2f
+        val gap = dp(LABEL_GAP_DP)
+        var top = max(cam.sy(pos.y) - h / 2f, dp(LABEL_MARGIN_DP))
+        val a = ui.avoid
+        if (!a.isEmpty) top = below(top, left, w, h, a.left, a.top, a.right, a.bottom, gap)
+        if (legendShown) top = below(top, left, w, h, legendRect[0], legendRect[1], legendRect[2], legendRect[3], gap)
+        if (top >= size.height) return
+        val cy = top + h / 2f
+        // Si ya se puede pagar, el cartel invita a tocarlo: candado abierto y borde naranja.
+        val ready = s.money >= st.zone(s.zone + 1).unlockCost
+        val fill = if (ready) Palette.AccentSoft else Palette.Snow.copy(alpha = 0.92f)
+        val edge = if (ready) Palette.Accent else Palette.Dashed
+        drawRoundRect(fill, Offset(left, top), Size(w, h), CornerRadius(h / 2f))
+        drawRoundRect(edge, Offset(left, top), Size(w, h), CornerRadius(h / 2f), style = stroke(dp(if (ready) 2f else 1f)))
+        translate(left + padH, cy - icon / 2f) {
+            val painter = if (ready) icons.unlock else icons.lock
+            with(painter) { draw(Size(icon, icon), colorFilter = if (ready) tintReady else tintLocked) }
+        }
+        drawText(lay, topLeft = Offset(left + padH + icon + dp(6f), cy - lay.size.height / 2f))
+        zoneDrawn[0] = left; zoneDrawn[1] = top
+        zoneDrawn[2] = left + w; zoneDrawn[3] = top + h
+        // El cartel mide menos de 48 dp de alto: la zona de toque se amplía, el dibujo no.
+        val padX = max(0f, dp(2 * TOUCH_DP) - w) / 2f
+        val padY = max(0f, dp(2 * TOUCH_DP) - h) / 2f
+        zoneRect[0] = left - padX; zoneRect[1] = top - padY
+        zoneRect[2] = left + w + padX; zoneRect[3] = top + h + padY
+        zoneRectValid = true
+    }
+
+    /** El cartel de la zona siguiente tal y como se dibujó en el último frame (px), o null. Para los tests. */
+    fun zoneLabelBounds(): Rect? =
+        if (zoneRectValid) Rect(zoneDrawn[0], zoneDrawn[1], zoneDrawn[2], zoneDrawn[3]) else null
+
+    /** La leyenda de la escala de puntos en el último frame (px), o null si no salió. Para los tests. */
+    fun legendBounds(): Rect? =
+        if (legendShown) Rect(legendRect[0], legendRect[1], legendRect[2], legendRect[3]) else null
+
+    /**
+     * Rehace el fondo guardado si se ha movido la cámara o ha cambiado la estación: la cordillera
+     * lejana y, de cada pino, su tronco, sus dos pisos de copa y su nieve (la punta y un poco bajo
+     * el piso de arriba, dentro de la copa).
+     */
+    private fun ensureScenery(map: MountainMap, geos: Geo, cam: Camera) {
+        val x0 = cam.sx(0f)
+        val y0 = cam.sy(0f)
+        if (geos === sceneryGeo && x0 == sceneryCam[0] && y0 == sceneryCam[1] && cam.scale == sceneryCam[2]) return
+        sceneryGeo = geos
+        sceneryCam[0] = x0
+        sceneryCam[1] = y0
+        sceneryCam[2] = cam.scale
+        farPath.reset()
+        for (k in 0 until FAR_RANGE.size / 2) {
+            val x = cam.sx(FAR_RANGE[2 * k])
+            val y = cam.sy(FAR_RANGE[2 * k + 1])
+            if (k == 0) farPath.moveTo(x, y) else farPath.lineTo(x, y)
+        }
+        farPath.close()
+        for (f in 0..1) {
+            pineTrunks[f].reset()
+            pineCrowns[f].reset()
+            pineSnow[f].reset()
+            pineAny[f] = false
+        }
+        val pines = map.pines
+        for (k in pines.indices) {
+            val f = if (geos.pineInFront[k]) 1 else 0
+            pineAny[f] = true
+            val x = cam.sx(pines[k].x)
+            val y = cam.sy(pines[k].y)
+            val sc = Layout.pineScale(k)
+            val hw = dp(Layout.PINE_W_DP / 2f) * sc
+            val h = dp(Layout.PINE_H_DP) * sc
+            val trunk = h * Layout.PINE_TRUNK
+            val tw = dp(0.7f) * sc
+            val trunkTop = y - trunk - dp(0.5f)
+            pineTrunks[f].apply {
+                moveTo(x - tw, trunkTop)
+                lineTo(x + tw, trunkTop)
+                lineTo(x + tw, y)
+                lineTo(x - tw, y)
+                close()
+            }
+            triangle(pineCrowns[f], x, y - h * Layout.PINE_LOW_TOP, hw, y - trunk)
+            triangle(pineCrowns[f], x, y - h, hw * Layout.PINE_UP_W, y - h * Layout.PINE_UP_BASE)
+            for (c in 0..1) {
+                val top = y - h * Layout.pineSnowTop(c)
+                triangle(pineSnow[f], x, top, hw * Layout.pineSnowHalf(c), top + h * Layout.pineSnowHeight(c))
+            }
+        }
+    }
+
+    /** Un triángulo con la punta en ([x], [top]) y la base horizontal en [baseY], de medio ancho [half]. */
+    private fun triangle(p: Path, x: Float, top: Float, half: Float, baseY: Float) {
+        p.moveTo(x - half, baseY)
+        p.lineTo(x + half, baseY)
+        p.lineTo(x, top)
+        p.close()
     }
 
     /**
@@ -661,7 +838,7 @@ class MountainRenderer(private val density: Float) {
     private fun fillColor(f: Fill): Color = when (f) {
         Fill.BACK -> Palette.BackMountain
         Fill.SNOW -> Palette.Snow
-        Fill.SHADOW -> Palette.Shadow
+        Fill.SHADOW -> Palette.MountainShadow
         Fill.ICE -> Palette.Ice
         Fill.LAKE -> Palette.Lake
     }
@@ -697,6 +874,8 @@ class MountainRenderer(private val density: Float) {
     private fun DrawScope.building(c: Offset, w: Float, h: Float, color: Color, icon: Painter?, iconSize: Float, selected: Boolean) {
         val l = c.x - w / 2f
         val t = c.y - h / 2f
+        // Una sombra corta abajo y algo a la derecha, como si el sol estuviera arriba a la izquierda.
+        drawRoundRect(buildingShadow, Offset(l + dp(0.8f), t + dp(1.8f)), Size(w, h), CornerRadius(dp(BUILDING_CORNER_DP)))
         if (selected) {
             drawRoundRect(selectHalo, Offset(l - dp(4f), t - dp(4f)), Size(w + dp(8f), h + dp(8f)), CornerRadius(dp(7f)))
         }
@@ -709,35 +888,16 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Pinos del mapa ([inFront]: los de la colina del primer plano o los demás): dos pisos de copa
-     * y un tronco corto, con el pie en su punto. Todas las copas van en un solo trazado.
+     * Pinos del mapa ([inFront]: los de la colina del primer plano o los demás): un tronco corto,
+     * dos pisos de copa y nieve en la punta y bajo el piso de arriba, con el pie en su punto. Van
+     * en tres trazados guardados ([ensureScenery]): los troncos, las copas y la nieve.
      */
-    private fun DrawScope.pines(map: MountainMap, geos: Geo, cam: Camera, inFront: Boolean) {
-        val pines = map.pines
-        if (pines.isEmpty()) return
-        shape.reset()
-        var any = false
-        for (k in pines.indices) {
-            if (geos.pineInFront[k] != inFront) continue
-            any = true
-            val p = pines[k]
-            val x = cam.sx(p.x)
-            val y = cam.sy(p.y)
-            val sc = Layout.pineScale(k)
-            val hw = dp(Layout.PINE_W_DP / 2f) * sc
-            val h = dp(Layout.PINE_H_DP) * sc
-            val trunk = h * PINE_TRUNK
-            drawRect(Palette.Trunk, Offset(x - dp(0.7f) * sc, y - trunk - dp(0.5f)), Size(dp(1.4f) * sc, trunk + dp(0.5f)))
-            shape.moveTo(x - hw, y - trunk)
-            shape.lineTo(x + hw, y - trunk)
-            shape.lineTo(x, y - h * PINE_LOW_TOP)
-            shape.close()
-            shape.moveTo(x - hw * PINE_UP_W, y - h * PINE_UP_BASE)
-            shape.lineTo(x + hw * PINE_UP_W, y - h * PINE_UP_BASE)
-            shape.lineTo(x, y - h)
-            shape.close()
-        }
-        if (any) drawPath(shape, Palette.Pine)
+    private fun DrawScope.pines(inFront: Boolean) {
+        val f = if (inFront) 1 else 0
+        if (!pineAny[f]) return
+        drawPath(pineTrunks[f], Palette.Trunk)
+        drawPath(pineCrowns[f], Palette.Pine)
+        drawPath(pineSnow[f], Palette.Snow)
     }
 
     /**
@@ -956,6 +1116,27 @@ class MountainRenderer(private val density: Float) {
         const val DOT_RADIUS_DP = 2.25f
         /** Aro blanco alrededor de cada punto (dp): se ven sobre cualquier fondo. */
         const val DOT_RING_DP = 0.8f
+        /** Parte de arriba del lienzo con las franjas del cielo; abajo, el tono más claro. */
+        private const val SKY_SPAN = 0.75f
+        /** El cartel de la zona: margen con el borde de arriba y hueco con el aviso y la leyenda (dp). */
+        const val LABEL_MARGIN_DP = 6f
+        const val LABEL_GAP_DP = 6f
+
+        /**
+         * La cordillera lejana, en coordenadas del mapa (x, y): las mismas en las dos estaciones,
+         * más ancha que el mapa por los lados y hasta debajo de la plaza.
+         */
+        private val FAR_RANGE = floatArrayOf(
+            -0.4f, 1.3f, -0.4f, 0.42f, -0.15f, 0.30f, 0.05f, 0.38f, 0.2f, 0.25f, 0.36f, 0.34f, 0.5f, 0.2f,
+            0.64f, 0.31f, 0.78f, 0.19f, 0.92f, 0.30f, 1.1f, 0.22f, 1.4f, 0.36f, 1.4f, 1.3f,
+        )
+
+        /**
+         * El borde de arriba del cartel ([left], [top], [w]×[h]) tras apartarlo del rectángulo
+         * ([l], [t], [r], [b]): si lo pisaría, con [gap] de margen, justo debajo; si no, donde estaba.
+         */
+        fun below(top: Float, left: Float, w: Float, h: Float, l: Float, t: Float, r: Float, b: Float, gap: Float): Float =
+            if (left + w > l && left < r && top < b + gap && top + h > t - gap) b + gap else top
         /** Grosor del paseo de la plaza (dp). */
         const val WALKWAY_DP = 7f
         /** El pie del remonte en la plaza también se toca: hasta este alto sobre la plaza (dp). */
@@ -980,10 +1161,6 @@ class MountainRenderer(private val density: Float) {
          * Pinos, en partes de su alto: el tronco; el piso de abajo, de la base del tronco a su punta;
          * el de arriba, de su base (con su ancho, en partes del de abajo) a la punta del pino.
          */
-        private const val PINE_TRUNK = 0.15f
-        private const val PINE_LOW_TOP = 0.68f
-        private const val PINE_UP_BASE = 0.45f
-        private const val PINE_UP_W = 0.75f
         /**
          * Insignias «+k»: margen del texto; desde el centro de la punta, dónde empieza a un lado
          * (más [BADGE_GAP_DP]) y cuánto sube su borde de arriba (dp). El de abajo queda por encima

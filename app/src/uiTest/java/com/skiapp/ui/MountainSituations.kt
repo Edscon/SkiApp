@@ -77,9 +77,12 @@ object MountainSituations {
 
     val granGlaciar = Situation("10_gran_glaciar", GreatFixtures.glaciar)
 
-    /** El remonte del Valle pasa de telesilla a telecabina con gente subiendo. */
+    /**
+     * El remonte del Valle pasa de telesilla a telecabina con gente subiendo, a los 0,4 s de la
+     * mejora: con su destello a medias (dura 0,8 s).
+     */
     val mejoraAMitad = GreatFixtures.valle.let { v ->
-        Situation("11_mejora_telecabina", v, then = v.copy(lifts = v.lifts + ("valle" to 6)), framesAfter = 60)
+        Situation("11_mejora_telecabina", v, then = v.copy(lifts = v.lifts + ("valle" to 6)), framesAfter = 24)
     }
 
     /** La entrada del teleférico del Valle con su cola, en los Picos (las capturas la recortan). */

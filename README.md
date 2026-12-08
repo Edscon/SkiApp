@@ -197,10 +197,12 @@ Son 196 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `data/BackupRulesTest` | La copia de seguridad de Android (en la nube y al pasar a otro móvil, y en Android 8–11) solo lleva el archivo de la partida, y el manifiesto usa esas reglas |
 | `ads/AdRequestsTest` | Cada petición de anuncio pide anuncios aptos para todos (G) y no va marcada como dirigida a niños ni a menores de la edad de consentimiento |
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
-| `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda. Y lo que cuesta el `prewarm`, medido (ver [Rendimiento](#rendimiento)) |
-| `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope |
-| `render/LiftLookTest` | **Remontes:** en las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
+| `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda; las eses no sacan a nadie de la cinta en ninguna dificultad y son más cortas cuanto más difícil es la pista. Y lo que cuesta el `prewarm`, medido (ver [Rendimiento](#rendimiento)) |
+| `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope. Los puntos se leen sobre el interior de cada pista (al menos 3:1) y su borde se distingue de él |
+| `render/LiftLookTest` | **Remontes:** la cinta se ve sobre la nieve y la plaza, las sillas sobre la nieve y los pasajeros sobre la silla. En las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
+| `render/SceneryLookTest` | **Fondo:** la nieve se separa del cielo de arriba (al menos 1,35:1), las franjas del cielo van de la más azul a la más clara, lo lejano es más pálido, la nieve de los pinos queda dentro de la copa, y el borde de nieve y el paseo se ven en la plaza |
+| `render/FlashesTest` | **Destello al comprar:** comprar o mejorar un remonte o una pista destella 0,8 s y se apaga; lo que ya había al abrir, bajar de nivel o cambiar de estación no destellan |
 | `ui/PreviewCacheTest` | «Ingresos ahora» y la estrella no se calculan en cada tick: sin comprar, nada en 600 ticks. «Ingresos ahora», al comprar o cambiar de modo, como mucho una vez por segundo; la estrella, en cuanto cambia lo comprado; en Máx, los dos siguen al dinero una vez por segundo. Y lo que cuesta, medido (ver [Rendimiento](#rendimiento)) |
 | `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, una partida ilegible empieza una nueva y avisa, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes). La tienda con dinero real, con la tienda de pruebas: el ×2 vuelve al abrir, lo pendiente se da al pagarse, sin guardar no se consume nada, «Restaurar compras» (también sin conexión), reiniciar conserva las compras y la oferta sale como mucho una vez al día, nunca sin precio ni justo después de una compra |
 
@@ -225,7 +227,7 @@ cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 ./gradlew test -PuiTests
 ```
 
-Añade 116 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 117 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las
 fichas, el aviso offline, el de la partida ilegible, los ajustes (también con la letra al 130 % y al
@@ -252,7 +254,9 @@ ventajas, el aviso de la oferta (con «Ver» y ✕ de 48 dp, que se va solo a lo
 una vez al día y nunca encima de una hoja; «Ver» abre Progreso ya en «Comprar») y el aviso de
 reiniciar con compras.
 `BuildingPlacementTest` comprueba que el renderer dibuja los edificios donde los vigilan `DotRules`
-y `BaseLookTest` (con las mismas funciones de `Layout`). `ManifestTest` comprueba que Android ve la
+y `BaseLookTest` (con las mismas funciones de `Layout`). `ZoneLabelTest`, que el cartel de la zona
+siguiente no sale cortado ni pisa el aviso de cuello de botella ni la leyenda de los puntos, en el
+lienzo de la montaña de un móvil pequeño y de uno grande. `ManifestTest` comprueba que Android ve la
 app como juego (`CATEGORY_GAME`). `RenderCostTest` mide lo que cuesta un frame de la montaña (ver
 [Rendimiento](#rendimiento)). `PhoneShotsTest` saca las 12 situaciones de la montaña en la pantalla
 entera, al tamaño de un móvil. Con `-Pscreen=w360dp-h640dp` (`ScreenSizeRule`), esas capturas y las
@@ -1268,6 +1272,14 @@ ninguna dificultad y son más cortas cuanto más difícil es la pista. Los punto
 con dos pinturas ya preparadas, así que el aro cuesta poco: con todo lo anterior, 310 → 262 µs
 grabado y 6,3 → 5,8 ms pintado. Antes y después:
 [docs/img/visual2/fases/3_esquiadores.png](docs/img/visual2/fases/3_esquiadores.png).
+
+**Fase 4, montaña (B), plaza (B) y vida (A).** El cielo va de azul arriba a casi blanco abajo, en
+franjas, con una cordillera lejana muy pálida. La montaña se separa del cielo (1,40:1, antes
+1,13:1) y los pinos llevan nieve. La plaza tiene un borde de nieve y los edificios, una sombra
+corta. El cartel de la zona siguiente ya no sale cortado ni tapado por el aviso de cuello de
+botella. Al comprar o mejorar un remonte o una pista, destella en naranja 0,8 s. Tests nuevos:
+`SceneryLookTest`, `ZoneLabelTest` y `FlashesTest`. Grabar sigue más barato que antes (300 → 256 µs); pintar, un 5 % más caro (5,9 → 6,2 ms), por el cielo y la cordillera. Antes y después:
+[docs/img/visual2/fases/4_montana_plaza_vida.png](docs/img/visual2/fases/4_montana_plaza_vida.png).
 
 ## Limitaciones conocidas
 

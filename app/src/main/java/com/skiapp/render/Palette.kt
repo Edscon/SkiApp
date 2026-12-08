@@ -9,11 +9,20 @@ object Palette {
     val Sky = Color(0xFFEAF2FB)
     val Snow = Color(0xFFFFFFFF)
     val Shadow = Color(0xFFD9E3EE)
-    val BackMountain = Color(0xFFDCE6F1)
+    /** El cielo de la montaña, en [SKY_BANDS] franjas lisas: más azul arriba y casi blanco abajo. */
+    val SkyTop = Color(0xFFC7DCF3)
+    val SkyLow = Color(0xFFEFF5FC)
+    /** La cordillera lejana, muy pálida, detrás de las montañas del fondo. */
+    val FarRange = Color(0xFFDCE6F2)
+    /** Las montañas del fondo y la ladera en sombra, algo marcadas para que la nieve se separe. */
+    val BackMountain = Color(0xFFC5D3E3)
+    val MountainShadow = Color(0xFFCBD8E7)
     val Plaza = Color(0xFFF2F5F9)
-    val PlazaEdge = Color(0xFFE1E7EF)
-    /** El paseo de la plaza, por donde se anda. */
-    val Walkway = Color(0xFFE3E9F0)
+    /** La sombra del borde de nieve entre la montaña y la plaza, en dos tonos. */
+    val BankShadow = Color(0xFFC9D5E3)
+    val BankShade = Color(0xFFDDE5EE)
+    /** El paseo de la plaza, por donde se anda, y los caminos que bajan a él. */
+    val Walkway = Color(0xFFD9E2EC)
     /** Ventanas de las cabinas. */
     val Window = Color(0xFFDCE8F5)
     /** Puntos y texto. */
@@ -54,7 +63,7 @@ object Palette {
     /** La franja de abajo de las cabinas del teleférico, que son blancas. */
     val Tram = Color(0xFFD64545)
     /** Glaciar y lago helado (solo decorativos). */
-    val Ice = Color(0xFFE3F0FB)
+    val Ice = Color(0xFFCFE6FA)
     val Lake = Color(0xFFC3DDF3)
     val LakeEdge = Color(0xFFA7C8E6)
 
@@ -73,4 +82,11 @@ object Palette {
     private val slopeInsides = Array(Difficulty.entries.size) { lerp(Snow, difficulty(Difficulty.entries[it]), 0.5f) }
 
     fun slopeInside(d: Difficulty): Color = slopeInsides[d.ordinal]
+
+    /** Franjas del cielo de la montaña: parece un degradado y cuesta casi lo mismo que un color liso. */
+    const val SKY_BANDS = 14
+    private val skyBands = Array(SKY_BANDS) { lerp(SkyTop, SkyLow, it / (SKY_BANDS - 1f)) }
+
+    /** La franja [k] del cielo, de arriba abajo (mezcla en Oklab de [SkyTop] a [SkyLow]). */
+    fun skyBand(k: Int): Color = skyBands[k]
 }

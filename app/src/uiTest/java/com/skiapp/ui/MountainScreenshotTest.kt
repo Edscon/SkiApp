@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.skiapp.engine.Economy
@@ -64,7 +65,12 @@ class MountainScreenshotTest {
         repeat(situation.frames) { compose.mainClock.advanceTimeByFrame() }
         val then = situation.then
         if (then != null) {
+            // Robolectric solo dibuja al capturar. En el móvil se dibuja en cada frame, y el renderer ve
+            // lo que había antes del cambio y lo que hay justo después (el destello de una compra).
+            compose.onRoot().captureToImage()
             current = then
+            compose.mainClock.advanceTimeByFrame()
+            compose.onRoot().captureToImage()
             repeat(situation.framesAfter) { compose.mainClock.advanceTimeByFrame() }
         }
         compose.onRoot().captureRoboImage(File(dir, "$name.png").path)

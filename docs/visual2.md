@@ -1,8 +1,8 @@
 # Mejora visual 2
 
 **Estado:** elegido en la parada (apartado 4): pistas B, remontes A, esquiadores B, montaña B,
-plaza B y vida A. Hechas las fases 1 (pistas), 2 (remontes) y 3 (esquiadores); siguen la 4 y la 5
-(apartado 5).
+plaza B y vida A. Hechas las fases 1 a 4 (pistas, remontes, esquiadores, y montaña, plaza y
+vida); queda la 5, el repaso final (apartado 5).
 
 Objetivo: que la estación se vea más bonita y más viva, en las dos estaciones y en todas las zonas
 (las pistas, los remontes y teleféricos, los esquiadores, la montaña y el pueblo), sin perder la
@@ -295,3 +295,73 @@ color es una llamada más al lienzo: así, el aro costaba un 25 % más al grabar
 (azul marino y sin fundido) se dibujan ahora con dos pinturas ya preparadas, una para el aro y otra
 para el punto. El dibujo es el mismo con la mitad de llamadas. Los de la cola en naranja o rojo y
 los que aparecen o se van siguen con la de siempre.
+
+### Fase 4 · Montaña (B), plaza (B) y vida (A)
+
+![Montaña, plaza y vida: antes y después](img/visual2/fases/4_montana_plaza_vida.png)
+
+En la hoja, «después» lleva también las fases 1 a 3. La captura 11 se hace ahora a los 0,4 s de la
+mejora del remonte (antes, a 1 s), para que se vea el destello a medias.
+
+Qué cambia en la montaña (B):
+
+- El cielo pasa de un azul más fuerte arriba a casi blanco abajo, en 14 franjas lisas, en las tres
+  cuartas partes de arriba del lienzo. Parece un degradado y cuesta casi lo mismo que un color
+  liso. La nieve se separa del cielo: 1,40:1 arriba (antes, 1,13:1 sobre el cielo liso).
+- Detrás de las montañas del fondo, una cordillera lejana muy pálida. Las montañas del fondo, la
+  ladera en sombra y el glaciar, algo más marcados.
+- Los pinos llevan nieve: un triángulo blanco en la punta y otro bajo el piso de arriba, siempre
+  dentro de la copa.
+- Los pinos (troncos, copas y nieve) y la cordillera se guardan hechos y solo se rehacen si se
+  mueve la cámara o cambia la estación. Antes se rehacía cada pino en cada frame, y cada tronco era
+  una llamada más al lienzo.
+- Arriba, el cielo de la montaña es algo más azul que la barra de arriba de la pantalla: se nota
+  dónde empieza la montaña.
+
+Qué cambia en la plaza (B):
+
+- Un borde de nieve blanco entre la montaña y la plaza, que queda más baja, con su sombra. El paseo
+  y los caminos que bajan a él, algo más marcados.
+- Una sombra corta bajo la Taquilla y cada servicio.
+- El cartel de la zona siguiente nunca sale cortado por arriba, y baja si pisaría el aviso de
+  cuello de botella o la leyenda de los puntos. A 360 × 640 salía cortado y medio tapado por el
+  aviso. Se toca donde se dibuja.
+
+Qué cambia en la vida (A):
+
+- Al comprar o mejorar un remonte o una pista, un halo naranja se abre sobre él y se apaga en
+  0,8 s: a lo largo del cable, con un aro que se abre en la punta de arriba, o alrededor de la
+  pista. Lo que ya había al abrir el juego o al cambiar de estación no destella, ni lo que baja de
+  nivel al empezar una temporada. Nada se guarda en la partida.
+
+Tests:
+
+- Nuevo, `SceneryLookTest`: la nieve se separa del cielo (al menos 1,35:1), las franjas van de la
+  más azul a la más clara, lo lejano es más pálido, la nieve de los pinos queda dentro de la copa, y
+  el borde de nieve y el paseo se ven en la plaza.
+- Nuevo, `ZoneLabelTest` (con `-PuiTests`): en las situaciones de las capturas, en el lienzo de la
+  montaña de un móvil pequeño y de uno grande (360 × 278 y 392 × 425 dp), sin aviso y con uno normal
+  o muy ancho, el cartel no sale cortado ni pisa el aviso ni la leyenda. Con el cartel de antes,
+  falla.
+- Nuevo, `FlashesTest`: comprar o mejorar destella 0,8 s y se apaga; lo que ya había, bajar de
+  nivel o cambiar de estación no destellan.
+- `MountainTouchTest`, `BaseLookTest` (con las reglas de los pinos) y `DotRules` siguen pasando.
+- En Robolectric, la montaña solo se dibuja al capturarla. Los tests de capturas la dibujan ahora
+  una vez antes de un cambio de partida y otra justo después, como el móvil, que la dibuja en cada
+  frame: así el renderer ve la compra.
+- 322 tests, ninguno falla.
+
+Rendimiento, la mejor de tres rondas alternas de las tres versiones:
+
+| Medida | Antes (`d548839`) | Fase 3 | Fase 4 |
+|---|---|---|---|
+| `renderer.draw` grabado | 300 µs | 266 µs | 256 µs (−15 %) |
+| `renderer.draw` pintado en la CPU | 5,92 ms | 5,66 ms | 6,25 ms (+5 %) |
+| Bytes creados en cada frame | 289–298 | 206–239 | 204–237 |
+
+Los porcentajes son respecto a antes. Respecto a la fase 3, grabar cuesta un 4 % menos: guardar
+hechos los pinos (antes, cada tronco era una llamada más al lienzo) compensa las franjas del cielo,
+la cordillera y la nieve. Pintar cuesta un 10 % más, y un 5 % más que antes: el cielo, la cordillera
+y la nieve son más píxeles que pintar (en el móvil los pinta la GPU, en otro hilo). El destello solo
+dibuja algo en los 0,8 s que siguen a una compra; esta medida no lo incluye. `draw()` pasa de 5219 a
+3276 bytes de bytecode: el cartel y la leyenda van ahora en sus propias funciones.

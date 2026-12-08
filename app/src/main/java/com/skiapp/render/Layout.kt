@@ -210,6 +210,25 @@ object Layout {
     const val PINE_H_DP = 10f
     /** El pino más grande (tamaño máximo de [pineScale]). */
     const val PINE_MAX_SCALE = 1.15f
+    /**
+     * La forma del pino, en partes de su alto (del pie a la punta): lo alto del tronco, donde acaba
+     * la punta del piso de abajo y donde empieza el de arriba; y el ancho del de arriba, en partes
+     * del de abajo.
+     */
+    const val PINE_TRUNK = 0.15f
+    const val PINE_LOW_TOP = 0.68f
+    const val PINE_UP_BASE = 0.45f
+    const val PINE_UP_W = 0.75f
+
+    /**
+     * La nieve del pino, dos triángulos blancos dentro de la copa: en la punta ([c] = 0, el 40 % de
+     * arriba del piso de arriba) y algo más abajo ([c] = 1, donde acaba la punta del piso de
+     * abajo). Dónde está su punta y lo que mide de alto, en partes del alto del pino; y su medio
+     * ancho, en partes del medio ancho del pino.
+     */
+    fun pineSnowTop(c: Int): Float = if (c == 0) 1f else PINE_LOW_TOP
+    fun pineSnowHeight(c: Int): Float = if (c == 0) (1f - PINE_UP_BASE) * 0.4f else PINE_LOW_TOP * 0.22f
+    fun pineSnowHalf(c: Int): Float = if (c == 0) PINE_UP_W * 0.4f else 0.3f
 
     /** Tamaño del pino [k] del mapa: tres tamaños que se alternan, para que el bosque no parezca un patrón. */
     fun pineScale(k: Int): Float = when (k % 3) {

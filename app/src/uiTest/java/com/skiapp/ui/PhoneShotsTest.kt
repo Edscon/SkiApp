@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -100,7 +101,12 @@ class PhoneShotsTest {
         repeat(situation.frames) { compose.mainClock.advanceTimeByFrame() }
         val then = situation.then
         if (then != null) {
+            // Robolectric solo dibuja al capturar. En el móvil se dibuja en cada frame, y el renderer ve
+            // lo que había antes del cambio y lo que hay justo después (el destello de una compra).
+            compose.onRoot().captureToImage()
             current = revealed(then)
+            compose.mainClock.advanceTimeByFrame()
+            compose.onRoot().captureToImage()
             repeat(situation.framesAfter) { compose.mainClock.advanceTimeByFrame() }
         }
         val phone = File(dir, "movil_${situation.name}.png")
