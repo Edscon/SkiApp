@@ -76,7 +76,7 @@ class MountainTouchTest {
     @Test
     fun losEdificiosSeTocanA24dpDeSuCentro() {
         show(GameEngine.newGame().copy(services = mapOf("cafeteria" to 1)))
-        val c = MountainRenderer(compose.density.density).serviceCenter(cam, state.station.map, "cafeteria")!!
+        val c = MountainRenderer(compose.density.density).serviceCenter(cam, state.station.map, "cafeteria")
         val x = c.x
         val y = c.y
         // Por debajo queda el borde de la pantalla.

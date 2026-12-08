@@ -1,6 +1,7 @@
 package com.skiapp.render
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.skiapp.data.Difficulty
 
 /** Paleta plana del juego. */
@@ -63,4 +64,12 @@ object Palette {
         Difficulty.BLACK -> Black
         Difficulty.PARK -> Park
     }
+
+    /**
+     * El interior de una pista construida: nieve con la mitad de su color (mezcla en Oklab), por
+     * dentro de un borde de su color. Los puntos (tinta) se leen encima con contraste ≥ 3:1.
+     */
+    private val slopeInsides = Array(Difficulty.entries.size) { lerp(Snow, difficulty(Difficulty.entries[it]), 0.5f) }
+
+    fun slopeInside(d: Difficulty): Color = slopeInsides[d.ordinal]
 }

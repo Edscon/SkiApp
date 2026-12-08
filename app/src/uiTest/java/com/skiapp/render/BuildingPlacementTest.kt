@@ -1,7 +1,9 @@
 package com.skiapp.render
 
+import androidx.compose.ui.geometry.isSpecified
 import com.skiapp.data.Stations
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,7 +35,8 @@ class BuildingPlacementTest {
                 assertEquals("Taquilla ($where)", cam.sx(map.ticketOffice.x), ticket.x, TOL)
                 assertEquals("Taquilla ($where)", cam.sy(Layout.rowY(map.plazaTop, wpd)), ticket.y, TOL)
                 for ((id, spot) in map.serviceSpots) {
-                    val c = renderer.serviceCenter(cam, map, id)!!
+                    val c = renderer.serviceCenter(cam, map, id)
+                    assertTrue("$id sin sitio ($where)", c.isSpecified)
                     assertEquals("$id ($where)", cam.sx(spot.x), c.x, TOL)
                     assertEquals("$id ($where)", cam.sy(Layout.serviceY(spot.y, map.plazaTop, wpd)), c.y, TOL)
                 }

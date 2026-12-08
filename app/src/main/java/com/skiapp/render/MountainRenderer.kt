@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -124,6 +125,20 @@ class MountainRenderer(private val density: Float) {
     /** Aspecto de cada remonte en este frame. */
     private var liftVis = IntArray(0)
 
+    /**
+     * Las cintas de las pistas construidas, ya en píxeles: el contorno, el interior (algo más
+     * estrecho, para el borde de color) y el borde blanco (algo más ancho). No se rehacen en cada
+     * frame: solo al cambiar la cámara, la estación o el nivel de la pista ([ensureRibbons]).
+     */
+    private var outerRibbons = emptyArray<Path>()
+    private var innerRibbons = emptyArray<Path>()
+    private var casingRibbons = emptyArray<Path>()
+    /** Medio ancho (dp) con el que se hizo cada cinta; < 0 si está por hacer. */
+    private var ribbonHalf = FloatArray(0)
+    /** Para qué estación y qué cámara (origen y escala) se hicieron. */
+    private var ribbonGeo: Geo? = null
+    private val ribbonCam = FloatArray(3)
+
     private fun stroke(widthPx: Float, dash: Int = 0, round: Boolean = true): Stroke {
         val key = (widthPx * 4f).toInt() * 8 + dash * 2 + if (round) 1 else 0
         return strokes.get(key) ?: Stroke(
@@ -207,42 +222,7 @@ class MountainRenderer(private val density: Float) {
 
         // --- Pistas ---
         val sel = ui.selection
-        for (j in geos.slopes.indices) {
-            val geo = geos.slopes[j]
-            val slot = geo.slot
-            val level = s.slopeLevel(slot.id)
-            val visible = level > 0 || slot.zone <= s.zone + 1 || reveal > 0f
-            if (!visible) continue
-            if (level > 0) {
-                // Una cinta del ancho por el que van los esquiadores, más estrecha en los extremos,
-                // con un borde blanco fino que la separa de lo que cruza.
-                val half = Layout.slopeHalfWidthDp(level)
-                ribbonPath(geo, half, cam, wpd)
-                if (sel is Selection.Slope && sel.id == slot.id) {
-                    drawPath(path, selectHalo, style = stroke(dp(8f)))
-                }
-                if (sim.slopeSaturated[j]) {
-                    val pulse = 0.18f + 0.22f * (0.5f + 0.5f * sin(time * 5f))
-                    drawPath(path, Palette.Alert.copy(alpha = pulse), style = stroke(dp(7f)))
-                }
-                drawPath(path, Palette.Snow, style = stroke(dp(2f * CASING_DP)))
-                drawPath(path, Palette.difficulty(slot.difficulty).copy(alpha = 0.88f))
-                if (slot.difficulty == Difficulty.PARK) kickers(geo, half, cam, wpd)
-                continue
-            }
-            slopePath(geo, cam)
-            when {
-                slot.zone <= s.zone -> {
-                    if (sel is Selection.Slope && sel.id == slot.id) {
-                        drawPath(path, selectHalo, style = stroke(dp(9f)))
-                    }
-                    drawPath(path, Palette.Dashed, style = stroke(dp(2f), dash = 1))
-                }
-                slot.zone == s.zone + 1 -> drawPath(path, Palette.DashedFaint, style = stroke(dp(1.5f), dash = 2))
-                // Solo en la llegada: lo que habrá más arriba, apenas insinuado.
-                else -> drawPath(path, Palette.DashedFaint.copy(alpha = reveal), style = stroke(dp(1.5f), dash = 2))
-            }
-        }
+        drawSlopes(s, geos, cam, wpd, sim, sel, time, reveal)
 
         // --- Remontes ---
         for (i in geos.lifts.indices) {
@@ -296,7 +276,8 @@ class MountainRenderer(private val density: Float) {
         for (k in st.services.indices) {
             val def = st.services[k]
             if (s.serviceCount(def.id) <= 0) continue
-            val c = serviceCenter(cam, map, def.id) ?: continue
+            val c = serviceCenter(cam, map, def.id)
+            if (c.isUnspecified) continue
             val selected = sel is Selection.Service && sel.id == def.id
             building(
                 c, dp(Layout.BUILDING_W_DP), dp(Layout.BUILDING_H_DP), Palette.Building, icons.services[def.id],
@@ -415,6 +396,85 @@ class MountainRenderer(private val density: Float) {
                 topLeft = Offset(f.x - lay.size.width / 2f, f.y - lay.size.height - dp(14f) - rise),
                 alpha = 1f - p * p,
             )
+        }
+    }
+
+    /**
+     * Las pistas. Una construida es una cinta del ancho por el que van los esquiadores, más estrecha
+     * en los extremos: un borde de su color por dentro, el interior de nieve teñida con su color
+     * ([Palette.slopeInside], los puntos se leen encima) y un borde blanco fino por fuera que la
+     * separa de lo que cruza. Las que aún no están, a trazos. Va en su propia función para que
+     * `draw` no pase del tamaño que la JVM compila.
+     */
+    private fun DrawScope.drawSlopes(
+        s: GameState, geos: Geo, cam: Camera, wpd: Float, sim: SkierSim, sel: Selection?, time: Float, reveal: Float,
+    ) {
+        for (j in geos.slopes.indices) {
+            val geo = geos.slopes[j]
+            val slot = geo.slot
+            val level = s.slopeLevel(slot.id)
+            val visible = level > 0 || slot.zone <= s.zone + 1 || reveal > 0f
+            if (!visible) continue
+            if (level > 0) {
+                val half = Layout.slopeHalfWidthDp(level)
+                ensureRibbons(j, geos, geo, half, cam, wpd)
+                val outer = outerRibbons[j]
+                if (sel is Selection.Slope && sel.id == slot.id) {
+                    drawPath(outer, selectHalo, style = stroke(dp(8f)))
+                }
+                if (sim.slopeSaturated[j]) {
+                    val pulse = 0.18f + 0.22f * (0.5f + 0.5f * sin(time * 5f))
+                    drawPath(outer, Palette.Alert.copy(alpha = pulse), style = stroke(dp(7f)))
+                }
+                // Tres rellenos y ningún trazo: el borde blanco, la cinta de su color y el interior.
+                drawPath(casingRibbons[j], Palette.Snow)
+                drawPath(outer, Palette.difficulty(slot.difficulty))
+                drawPath(innerRibbons[j], Palette.slopeInside(slot.difficulty))
+                if (slot.difficulty == Difficulty.PARK) kickers(geo, half, cam, wpd)
+                continue
+            }
+            slopePath(geo, cam)
+            when {
+                slot.zone <= s.zone -> {
+                    if (sel is Selection.Slope && sel.id == slot.id) {
+                        drawPath(path, selectHalo, style = stroke(dp(9f)))
+                    }
+                    drawPath(path, Palette.Dashed, style = stroke(dp(2f), dash = 1))
+                }
+                slot.zone == s.zone + 1 -> drawPath(path, Palette.DashedFaint, style = stroke(dp(1.5f), dash = 2))
+                // Solo en la llegada: lo que habrá más arriba, apenas insinuado.
+                else -> drawPath(path, Palette.DashedFaint.copy(alpha = reveal), style = stroke(dp(1.5f), dash = 2))
+            }
+        }
+    }
+
+    /**
+     * Rehace las tres cintas de la pista [j] si hace falta: si cambia la estación o la cámara (se
+     * mueve o hace zoom: al abrir una zona o al girar la pantalla), todas; si sube el nivel de la
+     * pista (más ancha), solo las suyas. El resto de frames se dibujan las de antes.
+     */
+    private fun ensureRibbons(j: Int, geos: Geo, geo: Geo.SlopeGeo, half: Float, cam: Camera, wpd: Float) {
+        val n = geos.slopes.size
+        if (outerRibbons.size != n) {
+            outerRibbons = Array(n) { Path() }
+            innerRibbons = Array(n) { Path() }
+            casingRibbons = Array(n) { Path() }
+            ribbonHalf = FloatArray(n) { -1f }
+        }
+        val x0 = cam.sx(0f)
+        val y0 = cam.sy(0f)
+        if (geos !== ribbonGeo || x0 != ribbonCam[0] || y0 != ribbonCam[1] || cam.scale != ribbonCam[2]) {
+            ribbonGeo = geos
+            ribbonCam[0] = x0
+            ribbonCam[1] = y0
+            ribbonCam[2] = cam.scale
+            ribbonHalf.fill(-1f)
+        }
+        if (ribbonHalf[j] != half) {
+            ribbonHalf[j] = half
+            ribbonPath(outerRibbons[j], geo, half, cam, wpd)
+            ribbonPath(innerRibbons[j], geo, half, cam, wpd, insetDp = SLOPE_EDGE_DP)
+            ribbonPath(casingRibbons[j], geo, half, cam, wpd, insetDp = -CASING_DP)
         }
     }
 
@@ -682,35 +742,36 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Contorno de una pista construida: los dos bordes de la cinta (el ancho de los esquiadores, que
-     * se estrecha en los extremos) y dos puntas redondas. Un solo contorno, así que se rellena de una
-     * vez y su borde se traza alrededor.
+     * Contorno de una pista construida en [into]: los dos bordes de la cinta (el ancho de los
+     * esquiadores, que se estrecha en los extremos) y dos puntas redondas. Un solo contorno, así que
+     * se rellena de una vez. Con [insetDp] sale más estrecho (> 0, el interior) o más ancho (< 0, el
+     * borde blanco); nunca por debajo de [MIN_HALF_DP] de medio ancho.
      */
-    private fun ribbonPath(geo: Geo.SlopeGeo, halfDp: Float, cam: Camera, wpd: Float) {
+    private fun ribbonPath(into: Path, geo: Geo.SlopeGeo, halfDp: Float, cam: Camera, wpd: Float, insetDp: Float = 0f) {
         val n = Geo.RIBBON_SAMPLES
         val lenDp = geo.length / wpd
-        path.reset()
+        into.reset()
         for (k in 0..n) {
-            val h = dp(halfDp * Layout.slopeTaper(k * lenDp / n, lenDp))
+            val h = dp(max(MIN_HALF_DP, halfDp * Layout.slopeTaper(k * lenDp / n, lenDp) - insetDp))
             val x = cam.sx(geo.px[k]) + geo.pnx[k] * h
             val y = cam.sy(geo.py[k]) + geo.pny[k] * h
-            if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (k == 0) into.moveTo(x, y) else into.lineTo(x, y)
         }
-        val endR = dp(halfDp * Layout.TAPER_MIN)
-        roundEnd(cam.sx(geo.px[n]), cam.sy(geo.py[n]), geo.pny[n], -geo.pnx[n], geo.pnx[n], geo.pny[n], endR)
+        val endR = dp(max(MIN_HALF_DP, halfDp * Layout.TAPER_MIN - insetDp))
+        roundEnd(into, cam.sx(geo.px[n]), cam.sy(geo.py[n]), geo.pny[n], -geo.pnx[n], geo.pnx[n], geo.pny[n], endR)
         for (k in n downTo 0) {
-            val h = dp(halfDp * Layout.slopeTaper(k * lenDp / n, lenDp))
-            path.lineTo(cam.sx(geo.px[k]) - geo.pnx[k] * h, cam.sy(geo.py[k]) - geo.pny[k] * h)
+            val h = dp(max(MIN_HALF_DP, halfDp * Layout.slopeTaper(k * lenDp / n, lenDp) - insetDp))
+            into.lineTo(cam.sx(geo.px[k]) - geo.pnx[k] * h, cam.sy(geo.py[k]) - geo.pny[k] * h)
         }
-        roundEnd(cam.sx(geo.px[0]), cam.sy(geo.py[0]), -geo.pny[0], geo.pnx[0], -geo.pnx[0], -geo.pny[0], endR)
-        path.close()
+        roundEnd(into, cam.sx(geo.px[0]), cam.sy(geo.py[0]), -geo.pny[0], geo.pnx[0], -geo.pnx[0], -geo.pny[0], endR)
+        into.close()
     }
 
     /**
-     * Media vuelta de radio [r] alrededor de (cx, cy): de c + n·r a c − n·r pasando por c + u·r, con
-     * dos cuartos de círculo.
+     * Media vuelta de radio [r] alrededor de (cx, cy) en [path]: de c + n·r a c − n·r pasando por
+     * c + u·r, con dos cuartos de círculo.
      */
-    private fun roundEnd(cx: Float, cy: Float, ux: Float, uy: Float, nx: Float, ny: Float, r: Float) {
+    private fun roundEnd(path: Path, cx: Float, cy: Float, ux: Float, uy: Float, nx: Float, ny: Float, r: Float) {
         val k = ARC_K * r
         val mx = cx + ux * r
         val my = cy + uy * r
@@ -770,9 +831,13 @@ class MountainRenderer(private val density: Float) {
     fun ticketCenter(cam: Camera, map: MountainMap): Offset =
         Offset(cam.sx(map.ticketOffice.x), cam.sy(Layout.rowY(map.plazaTop, density / cam.scale)))
 
-    /** Centro del edificio de un servicio en pantalla (en la plaza, en su fila), o null si no tiene sitio. */
-    fun serviceCenter(cam: Camera, map: MountainMap, id: String): Offset? {
-        val spot = map.serviceSpots[id] ?: return null
+    /**
+     * Centro del edificio de un servicio en pantalla (en la plaza, en su fila), o
+     * [Offset.Unspecified] si no tiene sitio. Sin `null`: un `Offset?` es un objeto, y se pide en
+     * cada frame.
+     */
+    fun serviceCenter(cam: Camera, map: MountainMap, id: String): Offset {
+        val spot = map.serviceSpots[id] ?: return Offset.Unspecified
         return Offset(cam.sx(spot.x), cam.sy(Layout.serviceY(spot.y, map.plazaTop, density / cam.scale)))
     }
 
@@ -792,7 +857,8 @@ class MountainRenderer(private val density: Float) {
         var bestD = dp(TOUCH_DP)
         for (def in st.services) {
             if (s.serviceCount(def.id) <= 0) continue
-            val c = serviceCenter(cam, map, def.id) ?: continue
+            val c = serviceCenter(cam, map, def.id)
+            if (c.isUnspecified) continue
             val d = dist(px, py, c.x, c.y)
             if (d < bestD) {
                 bestD = d
@@ -906,6 +972,10 @@ class MountainRenderer(private val density: Float) {
         const val HEAD_DP = 0.85f
         /** Borde blanco de las pistas, por fuera de la cinta (dp). */
         const val CASING_DP = 1f
+        /** Borde de color de las pistas, por dentro de la cinta (dp): el interior es más claro. */
+        const val SLOPE_EDGE_DP = 1.7f
+        /** Medio ancho mínimo de una cinta (dp): en las puntas de las estrechas solo queda el borde. */
+        private const val MIN_HALF_DP = 0.3f
         /** Brazo de control de un cuarto de círculo con una curva cúbica (por unidad de radio). */
         private const val ARC_K = 0.5523f
         /** Símbolo de la señal de salida (dp). */

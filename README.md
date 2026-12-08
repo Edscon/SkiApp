@@ -1242,6 +1242,17 @@ aparte (su código no está en la rama), con su coste medido y su riesgo: el apa
 [docs/visual2.md](docs/visual2.md) y una imagen por área en `docs/img/visual2/parada/`. Lo
 recomendado, todo junto, dibuja más barato que ahora: −11 % grabado y −15 % pintado.
 
+Elegido: pistas B, remontes A, esquiadores B, montaña B, plaza B y vida A.
+
+**Fase 1, pistas (B).** Cada pista es una cinta con un borde de su color por dentro, el interior de
+nieve con la mitad de su color y el borde blanco fino por fuera. Los esquiadores se ven en todas:
+sobre la negra, el punto pasa de 1,3:1 a 3,9:1. Las tres cintas de cada pista se guardan hechas y
+solo se rehacen si se mueve la cámara o cambia la pista, así que la montaña se dibuja más barata:
+296 → 237 µs grabado (−20 %) y 5,9 → 5,0 ms pintado (−17 %). Test nuevo en `SlopeLookTest`: el
+contraste de los puntos y del borde sobre el interior de cada pista. De paso, `serviceCenter` ya no
+crea un objeto en cada frame. Antes y después:
+[docs/img/visual2/fases/1_pistas.png](docs/img/visual2/fases/1_pistas.png).
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render

@@ -1,7 +1,7 @@
 # Mejora visual 2
 
-**Estado:** fase 0 hecha (diagnóstico). Parada: las opciones de cada área están en el apartado 4;
-falta elegir.
+**Estado:** elegido en la parada (apartado 4): pistas B, remontes A, esquiadores B, montaña B,
+plaza B y vida A. Hecha la fase 1 (pistas); siguen las fases 2 a 5 (apartado 5).
 
 Objetivo: que la estación se vea más bonita y más viva, en las dos estaciones y en todas las zonas
 (las pistas, los remontes y teleféricos, los esquiadores, la montaña y el pueblo), sin perder la
@@ -142,4 +142,69 @@ bytes. Con las opciones metidas dentro llegó a 8236, y el frame pasó de unos 3
 dibujar nada nuevo. Por eso, en las fases, lo nuevo va en funciones aparte (las pistas, los
 puntos…) y `draw()` no crece.
 
-Elige una opción por área, o «ninguna». Después de elegir van las fases 1 a 5 seguidas.
+### Lo elegido
+
+| Área | Opción |
+|---|---|
+| Pistas | **B** · Color suave con borde |
+| Remontes y teleféricos | **A** · Retoques |
+| Esquiadores | **B** · Contorno blanco y eses |
+| Montaña y relieve | **B** · Cielo y contraste, pinos nevados y cordillera lejana |
+| Pueblo y plaza | **B** · Borde de nieve, rótulo en su sitio y sombra de los edificios |
+| Animación y vida | **A** · Destello al comprar |
+
+Van en las fases 1 a 4, una o varias áreas por fase, y la 5 repasa el conjunto (apartado 5).
+
+## 5. Fases
+
+Cada fase lleva sus tests, su medida contra la versión de antes de empezar (`d548839`, en rondas
+alternas con `RenderCostTest`, la mejor de varias rondas) y una hoja de capturas de antes y después a 360 dp
+en `docs/img/visual2/fases/`. En las hojas, las capturas de antes salen de esa misma versión.
+
+### Fase 1 · Pistas (B)
+
+![Pistas: antes y después](img/visual2/fases/1_pistas.png)
+
+Qué cambia:
+
+- Cada pista construida es una cinta con tres capas: un borde de su color por dentro (1,7 dp), el
+  interior de nieve con la mitad de su color (`Palette.slopeInside`, mezcla en Oklab) y el borde
+  blanco fino por fuera, como antes. Las negras quedan gris medio con su borde negro.
+- Los esquiadores se ven en todas: el punto azul marino tiene 3,9:1 sobre el interior de la negra,
+  6,5:1 sobre el snowpark y más de 7:1 sobre las demás. Antes, sobre la negra, 1,3:1.
+- La dificultad se sigue leyendo por el color del borde y por el símbolo de la señal.
+- Las tres cintas de cada pista se guardan hechas y solo se rehacen si cambia la estación, la
+  cámara (al abrir una zona o al girar el móvil) o el nivel de la pista. Antes la cinta se rehacía
+  en cada frame y su borde blanco era un trazo; ahora son tres rellenos, que se pintan antes.
+- Las pistas se dibujan en su propia función (`drawSlopes`). `draw()` baja de 6070 a 5472 bytes de
+  bytecode, lejos del límite de 8000 a partir del cual la JVM no lo compila.
+- De paso, un arreglo: `serviceCenter` devolvía un `Offset?`, que es un objeto, y se pedía en cada
+  frame por cada servicio. La JVM se lo ahorraba solo a veces: al sacar las pistas de `draw()`
+  dejó de hacerlo y el frame pasó de 289 a 430 bytes. Ahora devuelve `Offset.Unspecified` cuando el
+  servicio no tiene sitio, y el frame crea entre 204 y 237 bytes: los de los iconos, que crea
+  Compose.
+
+Tests:
+
+- Nuevo en `SlopeLookTest`: los puntos tienen al menos 3:1 sobre el interior de cada pista, el borde
+  se distingue del interior (al menos 1,5:1) y deja al menos 3 dp de interior en el centro de la
+  pista más estrecha.
+- `BuildingPlacementTest` comprueba además que cada servicio tiene sitio.
+- Siguen en verde `SlopeLookTest`, `LiftLookTest`, `BaseLookTest`, `SkierSimTest` (con `DotRules`),
+  los de las capturas y `MountainTouchTest`: 313 tests, ninguno falla.
+
+Rendimiento (Gran Estación con los Picos, 392 × 425 dp):
+
+| Medida | Antes (`d548839`) | Fase 1 |
+|---|---|---|
+| `renderer.draw` grabado | 296 µs | 237 µs (−20 %) |
+| `renderer.draw` pintado en la CPU | 5,94 ms | 4,96 ms (−17 %) |
+| Bytes creados en cada frame | 259–298 | 204–237 |
+
+Es la mejor de nueve rondas de antes y de seis de la fase, en tres tandas. En esta máquina una tanda
+entera puede salir un 10–20 % más lenta que otra; dentro de cada tanda, la fase 1 siempre fue más
+barata: entre un 4 y un 32 % grabado y entre un 7 y un 27 % pintado.
+
+Al abrir una zona, mientras se mueve la cámara, las cintas se rehacen en cada frame: tres por pista
+en vez de una, durante 1,6 s.
+
