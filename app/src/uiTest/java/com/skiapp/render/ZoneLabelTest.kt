@@ -12,8 +12,11 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
+import com.skiapp.R
 import com.skiapp.data.Stations
 import com.skiapp.engine.Economy
+import com.skiapp.engine.Fmt
+import com.skiapp.engine.GameState
 import com.skiapp.ui.MountainSituations
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -27,9 +30,9 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * El cartel de la zona siguiente (fase 4 de la mejora visual 2): nunca sale cortado por arriba ni
  * debajo del aviso de cuello de botella o de la leyenda de los puntos. A 360 × 640 salía cortado y
- * medio tapado por el aviso. Se mira en las situaciones de las capturas, en el lienzo que tiene la
- * montaña en un móvil pequeño y en uno grande, sin aviso y con uno normal o muy ancho (letra
- * grande). Solo con `./gradlew test -PuiTests`.
+ * medio tapado por el aviso. Y la leyenda no tapa ninguna insignia «+k» de los remontes. Se mira en
+ * las situaciones de las capturas, en el lienzo que tiene la montaña en un móvil pequeño y en uno
+ * grande, sin aviso y con uno normal o muy ancho (letra grande). Solo con `./gradlew test -PuiTests`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -38,40 +41,17 @@ class ZoneLabelTest {
 
     @Test
     fun `el cartel de la zona no sale cortado ni pisa el aviso ni la leyenda`() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val painter = ColorPainter(Color.Black)
-        val icons = SceneIcons(
-            painter, painter, painter,
-            Stations.all.flatMap { it.services }.associate { it.id to painter },
-        )
         val situations = with(MountainSituations) {
             listOf(inicio, cola, zonaMedia, cumbre, granValle, granLagos, granPicos, pistasLlenas, granGlaciar)
         }
         var labels = 0
         var withChip = 0
         var withLegend = 0
-        for (sit in situations) for (density in listOf(2f, 2.75f)) for ((wDp, hDp) in CANVASES) for (chipDp in CHIPS) {
+        for (sit in situations) for (density in DENSITIES) for ((wDp, hDp) in CANVASES) for (chipDp in CHIPS) {
             val s = sit.state
             if (s.zone >= s.station.lastZone) continue
-            val w = wDp * density
             val h = hDp * density
-            val eco = Economy.of(s)
-            // El aviso, arriba a la derecha, como en GameScreen: 4 dp abajo y 8 dp a la izquierda del borde.
-            val chip = if (chipDp > 0f) Rect(w - (8f + chipDp) * density, 4f * density, w - 8f * density, 52f * density) else Rect.Zero
-            val ui = SceneUi().apply {
-                state = s
-                this.eco = eco
-                zoneLabel = "Zona media · 100 K €"
-                legend = { "● = ${it.toLong()} esquiadores" }
-                avoid = chip
-            }
-            val renderer = MountainRenderer(density)
-            val sim = SkierSim(s.station).apply { sync(s, eco) }
-            val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
-            val text = TextMeasurer(createFontFamilyResolver(context), Density(density), LayoutDirection.Ltr)
-            CanvasDrawScope().draw(Density(density), LayoutDirection.Ltr, Canvas(android.graphics.Canvas(bitmap)), Size(w, h)) {
-                renderer.draw(this, Camera(s.station.map, s.zone), sim, ui, icons, text, Array(4) { Floater() })
-            }
+            val (renderer, chip) = render(s, density, wDp, hDp, chipDp)
             val where = "${sit.name}, $wDp×$hDp dp a ${density}x, aviso de $chipDp dp"
             val label = renderer.zoneLabelBounds()
             assertNotNull("sin cartel ($where)", label)
@@ -93,7 +73,125 @@ class ZoneLabelTest {
         assertTrue(labels > 0 && withChip > 0 && withLegend > 0)
     }
 
+    /**
+     * La leyenda de los puntos, con su texto de verdad, no tapa ninguna insignia «+k» de los
+     * remontes. A 360 dp, en los Picos, tapaba en parte la «+11» del remonte de arriba a la
+     * izquierda: ahora pasa al otro lado. Y, donde quede, la insignia no tapa cables, colas ni
+     * señales, como pide `LiftLookTest` en el lado que elige `Geo.badgeSide`.
+     */
+    @Test
+    fun `la leyenda no tapa ninguna insignia`() {
+        val situations = with(MountainSituations) {
+            listOf(inicio, cola, zonaMedia, cumbre, granValle, granLagos, granPicos, pistasLlenas, granGlaciar)
+                .map { it.name to it.state } + (mejoraAMitad.name to mejoraAMitad.then!!)
+        }
+        val covered = ArrayList<String>()
+        var badges = 0
+        for ((name, s) in situations) for (density in DENSITIES) for ((wDp, hDp) in CANVASES) for (chipDp in CHIPS) {
+            val (renderer, _, cam) = render(s, density, wDp, hDp, chipDp, legend = ::legendText)
+            val legend = renderer.legendBounds() ?: continue
+            val where = "$name, $wDp×$hDp dp a ${density}x, aviso de $chipDp dp"
+            for (badge in renderer.badgeBounds()) {
+                badges++
+                if (badge.overlaps(legend)) covered += "$where: $badge bajo $legend"
+                under(badge, s, cam, density)?.let { covered += "$where: $badge tapa $it" }
+            }
+        }
+        // Que de verdad se hayan mirado insignias con la leyenda puesta.
+        assertTrue(badges > 0)
+        assertTrue("${covered.size} insignias mal puestas:\n" + covered.joinToString("\n"), covered.isEmpty())
+    }
+
+    /**
+     * Qué tapa la insignia [b] (px): el cable de un remonte, la fila de una cola en la montaña o la
+     * señal de salida de una pista (lo mismo que mira `LiftLookTest`); o null si nada.
+     */
+    private fun under(b: Rect, s: GameState, cam: Camera, density: Float): String? {
+        val geos = Geo.of(s.station.map)
+        val wpd = density / cam.scale
+        fun hit(x: Float, y: Float, r: Float): Boolean {
+            val px = cam.sx(x)
+            val py = cam.sy(y)
+            return px + r > b.left && px - r < b.right && py + r > b.top && py - r < b.bottom
+        }
+        for (lift in geos.lifts) {
+            val k = (lift.length / wpd).toInt() + 1
+            if ((0..k).any { hit(lift.x(it / k.toFloat()), lift.y(it / k.toFloat()), CABLE_DP * density) }) {
+                return "el cable de ${lift.slot.id}"
+            }
+        }
+        for ((i, lift) in geos.lifts.withIndex()) {
+            val n = geos.liftBottomNode[i]
+            if (n < 0) continue
+            val node = geos.nodes[n]
+            val dot = MountainRenderer.DOT_RADIUS_DP * density
+            if ((0..DotRules.NODE_LINE_DP.toInt()).any { hit(node.x + lift.slot.queueDir * it * wpd, node.y, dot) }) {
+                return "la cola de ${lift.slot.id}"
+            }
+        }
+        for (g in geos.slopes) {
+            val t = g.tAt(Layout.signAtDp(g.length / wpd) * wpd)
+            if (hit(g.x(t), g.y(t), Layout.SIGN_DP / 2f * density)) return "la señal de ${g.slot.id}"
+        }
+        return null
+    }
+
+    /** El texto de la leyenda como en la app (`MountainView`): «= 5 M esquiadores». */
+    private fun legendText(scale: Double): String {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val n = if (scale > Int.MAX_VALUE) Int.MAX_VALUE else scale.toInt()
+        return context.resources.getQuantityString(R.plurals.legend_dot, n, Fmt.whole(scale))
+    }
+
+    /** Un frame dibujado: el renderer, dónde va el aviso (px) y la cámara con la que se dibujó. */
+    private data class Frame(val renderer: MountainRenderer, val chip: Rect, val cam: Camera)
+
+    /**
+     * Dibuja un frame de [s] en el lienzo de la montaña ([wDp] × [hDp] dp a [density]x), con el
+     * aviso de cuello de botella de [chipDp] dp de ancho (0, sin aviso). La leyenda, por defecto, con
+     * un texto más ancho que el de verdad.
+     */
+    private fun render(
+        s: GameState,
+        density: Float,
+        wDp: Float,
+        hDp: Float,
+        chipDp: Float,
+        legend: (Double) -> String = { "● = ${it.toLong()} esquiadores" },
+    ): Frame {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val painter = ColorPainter(Color.Black)
+        val icons = SceneIcons(
+            painter, painter, painter,
+            Stations.all.flatMap { it.services }.associate { it.id to painter },
+        )
+        val w = wDp * density
+        val h = hDp * density
+        val eco = Economy.of(s)
+        // El aviso, arriba a la derecha, como en GameScreen: 4 dp abajo y 8 dp a la izquierda del borde.
+        val chip = if (chipDp > 0f) Rect(w - (8f + chipDp) * density, 4f * density, w - 8f * density, 52f * density) else Rect.Zero
+        val ui = SceneUi().apply {
+            state = s
+            this.eco = eco
+            zoneLabel = "Zona media · 100 K €"
+            this.legend = legend
+            avoid = chip
+        }
+        val renderer = MountainRenderer(density)
+        val sim = SkierSim(s.station).apply { sync(s, eco) }
+        val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+        val text = TextMeasurer(createFontFamilyResolver(context), Density(density), LayoutDirection.Ltr)
+        val cam = Camera(s.station.map, s.zone)
+        CanvasDrawScope().draw(Density(density), LayoutDirection.Ltr, Canvas(android.graphics.Canvas(bitmap)), Size(w, h)) {
+            renderer.draw(this, cam, sim, ui, icons, text, Array(4) { Floater() })
+        }
+        return Frame(renderer, chip, cam)
+    }
+
     private companion object {
+        val DENSITIES = listOf(2f, 2.75f)
+        /** Medio grueso del cable más grueso (el doble del teleférico, dp), como en `LiftLookTest`. */
+        const val CABLE_DP = 2.1f
         /** El lienzo de la montaña en un móvil de 360 × 640 y en uno de 392 × 850 (dp). */
         val CANVASES = listOf(360f to 278f, 392f to 425f)
         /** Sin aviso, el de «Cuello de botella: Remontes» y uno muy ancho, con letra grande (dp). */

@@ -146,6 +146,9 @@ class MountainRenderer(private val density: Float) {
     private var legendY = 0f
     /** El cartel de la zona siguiente tal y como se dibujó (px), sin la zona de toque. */
     private val zoneDrawn = FloatArray(4)
+    /** Las insignias «+k» tal y como se dibujaron (px), de cuatro en cuatro, y cuántas. */
+    private var badgeDrawn = FloatArray(0)
+    private var badgeCount = 0
 
     /** Cuándo se compró o mejoró cada remonte y cada pista, para el destello. */
     private val flashes = Flashes()
@@ -298,7 +301,11 @@ class MountainRenderer(private val density: Float) {
             if (s.slopeLevel(geo.slot.id) > 0) startSign(geo, cam, wpd)
         }
         // Las insignias «+k» (mejoras por encima del mejor tipo de remonte), discretas, al lado del
-        // cuadrado de arriba. Van en una segunda pasada para que ninguna cabina vecina las tape.
+        // cuadrado de arriba. Van en una segunda pasada para que ninguna cabina vecina las tape, y
+        // después de colocar la leyenda de los puntos, para que no queden debajo de ella.
+        placeLegend(sim, ui, text)
+        if (badgeDrawn.size < 4 * geos.lifts.size) badgeDrawn = FloatArray(4 * geos.lifts.size)
+        badgeCount = 0
         for (i in geos.lifts.indices) {
             val geo = geos.lifts[i]
             val level = s.liftLevel(geo.slot.id)
@@ -336,8 +343,8 @@ class MountainRenderer(private val density: Float) {
         drawSkiers(sim, cam, time)
 
         // --- Rótulo de la zona siguiente y leyenda de la escala de puntos ---
-        // La leyenda se coloca antes para que el rótulo no la pise; se dibuja encima, como antes.
-        placeLegend(sim, ui, text)
+        // La leyenda ya está colocada (antes de las insignias), así que el rótulo no la pisa; se
+        // dibuja encima, como antes.
         drawZoneLabel(s, cam, ui, icons, text)
         drawLegend()
 
@@ -562,9 +569,22 @@ class MountainRenderer(private val density: Float) {
     fun zoneLabelBounds(): Rect? =
         if (zoneRectValid) Rect(zoneDrawn[0], zoneDrawn[1], zoneDrawn[2], zoneDrawn[3]) else null
 
+    /** Si algo de [w] px de ancho que empieza en [x] cabe a lo ancho del lienzo. */
+    private fun DrawScope.fits(x: Float, w: Float) = x >= 0f && x + w <= size.width
+
+    /** Si la leyenda de los puntos, ya colocada en este frame, tapa este rectángulo (px). */
+    private fun underLegend(x: Float, y: Float, w: Float, h: Float) = legendShown &&
+        x < legendRect[2] && x + w > legendRect[0] && y < legendRect[3] && y + h > legendRect[1]
+
     /** La leyenda de la escala de puntos en el último frame (px), o null si no salió. Para los tests. */
     fun legendBounds(): Rect? =
         if (legendShown) Rect(legendRect[0], legendRect[1], legendRect[2], legendRect[3]) else null
+
+    /** Las insignias «+k» tal y como se dibujaron en el último frame (px). Para los tests. */
+    fun badgeBounds(): List<Rect> = List(badgeCount) {
+        val k = 4 * it
+        Rect(badgeDrawn[k], badgeDrawn[k + 1], badgeDrawn[k + 2], badgeDrawn[k + 3])
+    }
 
     /**
      * Rehace la cinta de la pista [j] y su borde blanco si hace falta: si cambia la estación o la
@@ -848,9 +868,10 @@ class MountainRenderer(private val density: Float) {
 
     /**
      * Insignia «+k» de un remonte: texto pequeño y gris sobre una pastilla blanca suave, a un lado de
-     * su punta de arriba ([side]; al otro si en ese no cabe en la pantalla) y por encima de ella: algo
-     * apartada del cuadrado, para no tapar los cables y las pistas que salen de él, y sobre la fila
-     * de la cola que sale del nodo.
+     * su punta de arriba ([side]; al otro si en ese no cabe en la pantalla o la tapa la leyenda de los
+     * puntos) y por encima de ella: algo apartada del cuadrado, para no tapar los cables y las pistas
+     * que salen de él, y sobre la fila de la cola que sale del nodo. Si la leyenda la tapa en los dos
+     * lados, va justo a la derecha de la leyenda.
      */
     private fun DrawScope.badge(text: TextMeasurer, extra: Int, geo: Geo.LiftGeo, side: Int, cam: Camera) {
         val lay = badgeLayouts.get(extra) ?: text.measure("+$extra", badgeStyle).also { badgeLayouts.put(extra, it) }
@@ -862,9 +883,23 @@ class MountainRenderer(private val density: Float) {
         val top = cam.sy(geo.ty) - up
         val right = cx + half + dp(BADGE_GAP_DP)
         val left = cx - half - dp(BADGE_GAP_DP) - w
-        val x = if (side > 0) (if (right + w > size.width) left else right) else (if (left < 0f) right else left)
+        val mine = if (side > 0) right else left
+        val other = if (side > 0) left else right
+        // Si la leyenda (arriba a la izquierda) la tapa en los dos lados, va justo a su derecha, a la
+        // misma altura: más abajo, la taparía el cartel de la zona, que también baja por la leyenda.
+        val pastLegend = legendRect[2] + dp(BADGE_GAP_DP)
+        val x = when {
+            fits(mine, w) && !underLegend(mine, top, w, h) -> mine
+            fits(other, w) && !underLegend(other, top, w, h) -> other
+            legendShown && fits(pastLegend, w) && underLegend(right, top, w, h) -> pastLegend
+            fits(mine, w) -> mine
+            else -> other
+        }
         drawRoundRect(badgeBack, Offset(x, top), Size(w, h), CornerRadius(h / 2f))
         drawText(lay, topLeft = Offset(x + dp(BADGE_PAD_DP), top))
+        val k = 4 * badgeCount++
+        badgeDrawn[k] = x; badgeDrawn[k + 1] = top
+        badgeDrawn[k + 2] = x + w; badgeDrawn[k + 3] = top + h
     }
 
     /**

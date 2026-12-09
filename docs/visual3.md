@@ -4,7 +4,8 @@
 (la paleta pintada y sus tests), la fase 2 (el cielo, la luz y las montañas, con el fondo guardado
 en cuadros: apartado 8), la fase 3 (los pinos, la plaza, los edificios y los remontes: apartado 9),
 la fase 4 (las pistas, la nevada, la nube y el «+5 €»: apartado 10), la fase 5 (la interfaz:
-apartado 11) y la fase 6 (el repaso final: apartado 12). La mejora visual 3 está acabada.
+apartado 11) y la fase 6 (el repaso final: apartado 12). La mejora visual 3 está acabada. Después,
+la leyenda de los puntos ya no tapa insignias (apartado 13).
 
 Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
 degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
@@ -638,7 +639,7 @@ galería (las hojas, los diálogos, los avisos, la tienda, la nevada y el turbo)
 letra al 200 %. Todo se lee y nada nuevo se pisa: esta mejora cambia cómo se pinta, no dónde va
 cada cosa. Lo único que se ha visto ya estaba antes: en los Picos, a 360 dp, la leyenda
 «= 5 M esquiadores» tapa en parte la insignia «+11» de un remonte de arriba (igual en las capturas
-de antes). No se toca aquí, porque es cambiar un sitio.
+de antes). No se toca aquí, porque es cambiar un sitio. *(Arreglado después: apartado 13.)*
 
 ### Capturas de después
 
@@ -733,3 +734,68 @@ calentamiento de cada uno y luego tres vueltas, alternando.
 
 Pasan todos los tests (JVM y `-PuiTests`), también a 360 dp. Antes y después de toda la mejora, a
 360 dp: [docs/img/visual3/fases/6_antes_despues.png](img/visual3/fases/6_antes_despues.png).
+
+## 13. Después: la leyenda ya no tapa insignias
+
+En el repaso de la fase 6 se vio que, en los Picos y a 360 dp, la leyenda de los puntos
+(«= 5 M esquiadores», arriba a la izquierda) tapaba en parte la insignia «+11» de un remonte de
+arriba. Ya pasaba antes de la mejora visual 3.
+
+### Lo que cambia
+
+- **La insignia pasa al otro lado** de su remonte si la leyenda la taparía, como ya hacía cuando
+  no cabía en la pantalla. Su lado de siempre lo elige `Geo.badgeSide`: el que no tiene cables ni
+  pistas que salgan casi en horizontal.
+- **Si la leyenda la tapa en los dos lados**, va justo a la derecha de la leyenda, a la misma
+  altura. Más abajo la taparía el cartel de la zona siguiente, que también baja por la leyenda.
+  Pasa, por ejemplo, en el Glaciar a 360 dp sin aviso de cuello de botella; no sale en las capturas.
+- **Para eso, la leyenda se coloca antes de dibujar las insignias** (antes se colocaba justo antes
+  del cartel). Solo se mide; se sigue dibujando encima de todo, como antes.
+- No se crea nada en cada frame: los sitios de las insignias van en un array que se hace una vez
+  por estación.
+
+En las capturas solo cambian las de los Picos a 360 dp (la montaña, la pantalla entera y la entrada
+del teleférico): la «+11» va al otro lado de su remonte y se ve entera. Con el aviso de cuello de
+botella, queda justo encima de él y roza su borde, pero se lee entera. A 392 × 850 no cambia ninguna.
+Las capturas de después de `docs/img/visual3/despues/` están rehechas; la hoja de la fase 6 se queda
+como estaba. Antes y después:
+[docs/img/visual3/leyenda_insignia.png](img/visual3/leyenda_insignia.png).
+
+### Coste
+
+Con `RenderCostTest`, en la Gran Estación con los Picos y con la cámara quieta. Ahí no se mueve
+ninguna insignia, así que lo único nuevo son unas comparaciones por insignia.
+
+**Comparando dos carpetas** (el último commit y el arreglo, alternando), el arreglo salió más lento
+en 4 vueltas de 5: el grabado, hasta un 34 %, y el pintado, hasta un 9 %. Pero con el mismo código
+en las dos carpetas la diferencia era igual de grande (un 12–22 %, hacia un lado o hacia el otro):
+era ruido.
+
+**En el mismo proceso**, con un interruptor entre el código de antes y el de ahora (en una copia
+aparte, que no está en la rama) y alternando, cuatro vueltas:
+
+| Cámara quieta | Antes | Ahora |
+|---|---|---|
+| Grabado, de media | 186–234 µs | 199–261 µs |
+| Grabado, el frame típico | 174–224 µs | 187–242 µs |
+| Pintado | 5,24–5,65 ms | 5,44–5,95 ms |
+
+Vuelta a vuelta, el grabado va de un 3 % menos a un 11 % más (de media, un 4 % más) y el pintado, de
+igual a un 8 % más (de media, un 3 %). En las dos últimas vueltas, cuando la máquina ya iba estable,
+igual (±3 %). Dentro del 25 %. En el frame típico se siguen creando 64 bytes.
+
+### Tests
+
+- **`ZoneLabelTest`**, uno nuevo: en las situaciones de las capturas (y en la mejora a medias), en
+  el lienzo de la montaña de un móvil pequeño y de uno grande, a dos densidades y sin aviso o con
+  uno normal o muy ancho, la leyenda, con su texto de verdad («= 5 M esquiadores»), no tapa ninguna
+  insignia. Y ninguna insignia, se haya movido o no, tapa un cable, la fila de una cola o la señal
+  de una pista (lo mismo que mira `LiftLookTest` en el lado que elige `Geo.badgeSide`).
+  - Con el código de antes, falla en 8 casos: 6 en los Picos (entre ellos, el de la captura) y 2 en
+    el Glaciar.
+  - Con las insignias dibujadas encima de su punta de arriba, la segunda parte falla en 302 casos:
+    no pasa sin mirar.
+- El test del cartel sigue igual: comparte con el nuevo cómo se dibuja el frame, y su leyenda
+  sigue siendo más ancha que la de verdad.
+
+Pasan todos los tests (JVM y `-PuiTests`), también a 360 dp.

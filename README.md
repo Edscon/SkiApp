@@ -231,7 +231,7 @@ cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 ./gradlew test -PuiTests
 ```
 
-Añade 125 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 126 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las
 fichas, el aviso offline, el de la partida ilegible, los ajustes (también con la letra al 130 % y al
@@ -263,8 +263,9 @@ pinta cada cuadro, y que al mover la cámara no se ve el borde de ninguno.
 `BuildingPlacementTest` comprueba que el renderer dibuja los edificios donde los vigilan `DotRules`
 y `BaseLookTest` (con las mismas funciones de `Layout`). `ZoneLabelTest`, que el cartel de la zona
 siguiente no sale cortado ni pisa el aviso de cuello de botella ni la leyenda de los puntos, en el
-lienzo de la montaña de un móvil pequeño y de uno grande. `ManifestTest` comprueba que Android ve la
-app como juego (`CATEGORY_GAME`). `RenderCostTest` mide lo que cuesta un frame de la montaña (ver
+lienzo de la montaña de un móvil pequeño y de uno grande; y que la leyenda, con su texto de verdad,
+no tapa ninguna insignia «+k», y que las insignias, donde queden, no tapan cables, colas ni señales.
+`ManifestTest` comprueba que Android ve la app como juego (`CATEGORY_GAME`). `RenderCostTest` mide lo que cuesta un frame de la montaña (ver
 [Rendimiento](#rendimiento)). `PhoneShotsTest` saca las 12 situaciones de la montaña y un toque en
 la Taquilla (con el «+5 €» subiendo) en la pantalla entera, al tamaño de un móvil. Con `-Pscreen=w360dp-h640dp` (`ScreenSizeRule`), esas capturas y las
 de la galería salen a otro tamaño, en `app/screenshots/w360dp-h640dp/`. También guardan capturas en
@@ -1503,7 +1504,8 @@ entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre se
 - **Repaso a 360 dp:** las 12 situaciones de la montaña, la galería (las hojas, los diálogos, los
   avisos, la tienda, la nevada y el turbo) y la letra al 200 %. Todo se lee y nada nuevo se pisa.
   Lo único que se ha visto ya estaba antes: en los Picos, la leyenda «= 5 M esquiadores» tapa en
-  parte la insignia «+11» de un remonte de arriba. No se toca aquí, porque es cambiar un sitio.
+  parte la insignia «+11» de un remonte de arriba. No se tocó en esta fase, porque es cambiar un
+  sitio; está arreglado justo después (abajo).
 - **Capturas de después**, en `docs/img/visual3/despues/`, con los mismos nombres que las de antes,
   y la tabla de arriba.
 - **Coste final:** medido de una vez frente al principio, las fases 3 y 4 costaban más de lo
@@ -1518,6 +1520,23 @@ entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre se
   (`BackdropTest`).
 - **Antes y después:** [docs/img/visual3/fases/6_antes_despues.png](docs/img/visual3/fases/6_antes_despues.png).
   El detalle, en el apartado 12 de [docs/visual3.md](docs/visual3.md).
+
+**Después: la leyenda ya no tapa insignias.** En los Picos, a 360 dp, la insignia «+11» de un
+remonte de arriba quedaba en parte bajo la leyenda de los puntos.
+
+- **Lo que cambia:** una insignia que la leyenda taparía pasa al otro lado de su remonte, como ya
+  hacía cuando no cabía en la pantalla. Si la leyenda la tapa en los dos lados, va justo a su
+  derecha, a la misma altura (más abajo la taparía el cartel de la zona, que también baja por la
+  leyenda). En las capturas solo cambian los Picos a 360 dp: la «+11», al otro lado y entera.
+- **Test nuevo en `ZoneLabelTest`:** con el texto de verdad de la leyenda, en las situaciones de
+  las capturas, en un móvil pequeño y en uno grande, a dos densidades y con y sin aviso de cuello
+  de botella, la leyenda no tapa ninguna insignia; y ninguna insignia tapa cables, colas ni
+  señales, como pide `LiftLookTest`. Con el código de antes, falla en 8 casos.
+- **Coste:** el mismo. Medido con `RenderCostTest` en el mismo proceso, alternando el código de
+  antes y el de ahora: de media, un 4 % más grabado y un 3 % más pintado, y en las dos últimas
+  vueltas, igual; es el ruido de la máquina. Nada nuevo en cada frame.
+- **Antes y después:** [docs/img/visual3/leyenda_insignia.png](docs/img/visual3/leyenda_insignia.png).
+  El detalle, en el apartado 13 de [docs/visual3.md](docs/visual3.md).
 
 ## Limitaciones conocidas
 
