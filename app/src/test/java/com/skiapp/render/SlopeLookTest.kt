@@ -86,15 +86,20 @@ class SlopeLookTest {
 
     @Test
     fun `los esquiadores se ven sobre cada pista`() {
-        // La cinta es de su color, casi opaca, sobre la nieve. Cada esquiador es un punto azul marino
-        // con un aro blanco: basta con que uno de los dos se separe de la cinta con el contraste
-        // WCAG de los objetos gráficos (≥ 3:1). En la negra se ve el aro; en la verde, el punto.
-        for (d in Difficulty.entries) {
-            val ribbon = Palette.difficulty(d).copy(alpha = MountainRenderer.SLOPE_ALPHA).compositeOver(Palette.Snow)
+        // La cinta es de su color, casi opaca, sobre la nieve: al sol (de las cimas a la plaza) o en
+        // sombra. Cada esquiador es un punto azul noche con un aro blanco cálido: basta con que uno de
+        // los dos se separe de la cinta con el contraste WCAG de los objetos gráficos (≥ 3:1). En la
+        // negra se ve el aro; en la verde, el punto.
+        val snows = listOf(
+            "las cimas" to Palette.SnowTop, "la nieve al sol" to Palette.SnowLit, "el pie" to Palette.SnowLow,
+            "la sombra" to Palette.MountainShadow, "el pie de la sombra" to Palette.ShadowLow, "la plaza" to Palette.Plaza,
+        )
+        for ((name, snow) in snows) for (d in Difficulty.entries) {
+            val ribbon = Palette.difficulty(d).copy(alpha = MountainRenderer.SLOPE_ALPHA).compositeOver(snow)
             val dot = contrast(Palette.Ink, ribbon)
             val ring = contrast(Palette.Snow, ribbon)
             assertTrue(
-                "$d: punto a ${"%.2f".format(dot)}:1 y aro a ${"%.2f".format(ring)}:1 sobre la cinta",
+                "$d sobre $name: punto a ${"%.2f".format(dot)}:1 y aro a ${"%.2f".format(ring)}:1 sobre la cinta",
                 max(dot, ring) >= 3f,
             )
         }

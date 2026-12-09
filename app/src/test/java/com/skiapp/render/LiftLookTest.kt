@@ -22,14 +22,14 @@ class LiftLookTest {
     @Test
     fun `la cinta y las sillas se ven y los pasajeros se distinguen de la silla`() {
         // La cinta transportadora va por la nieve y por la plaza, con marcas blancas que avanzan.
-        for ((name, back) in listOf("la nieve" to Palette.Snow, "la plaza" to Palette.Plaza)) {
+        for ((name, back) in listOf("la nieve" to Palette.SnowLit, "la plaza" to Palette.Plaza)) {
             val c = contrast(Palette.Conveyor, back)
             assertTrue("cinta sobre $name a ${"%.2f".format(c)}:1", c >= 2.5f)
         }
         val marks = contrast(Palette.Snow, Palette.Conveyor)
         assertTrue("marcas sobre la cinta a ${"%.2f".format(marks)}:1", marks >= 2.5f)
         // Las sillas, más claras que el cable, se ven sobre la nieve y dejan ver a sus pasajeros.
-        val chair = contrast(Palette.Chair, Palette.Snow)
+        val chair = contrast(Palette.Chair, Palette.SnowLit)
         assertTrue("silla sobre la nieve a ${"%.2f".format(chair)}:1", chair >= 3f)
         val riders = contrast(Palette.Ink, Palette.Chair)
         assertTrue("pasajeros sobre la silla a ${"%.2f".format(riders)}:1", riders >= 3f)

@@ -91,8 +91,9 @@ class MountainRenderer(private val density: Float) {
 
     private val selectHalo = Palette.Ink.copy(alpha = 0.16f)
     private val badgeBack = Palette.Snow.copy(alpha = 0.8f)
-    private val fog = Palette.Sky.copy(alpha = 0.62f)
-    private val fogClear = Palette.Sky.copy(alpha = 0f)
+    /** El velo de las zonas cerradas: la bruma lavanda del cielo. */
+    private val fog = Palette.SkyMid.copy(alpha = 0.62f)
+    private val fogClear = Palette.SkyMid.copy(alpha = 0f)
     /** Degradado del borde del velo, de alto fijo: se crea una vez y se dibuja desplazado. */
     private var fogBrush: Brush? = null
 
@@ -101,8 +102,10 @@ class MountainRenderer(private val density: Float) {
     private val glyph = Path()
     private val dashed = PathEffect.dashPathEffect(floatArrayOf(dp(5f), dp(4f)))
     private val dashedFine = PathEffect.dashPathEffect(floatArrayOf(dp(2.5f), dp(3.5f)))
-    private val white = ColorFilter.tint(Color.White)
-    private val tintReady = ColorFilter.tint(Palette.AccentText)
+    /** Los iconos: blanco cálido sobre la madera de los edificios; tinta sobre el dorado de la Taquilla. */
+    private val white = ColorFilter.tint(Palette.Snow)
+    private val inkIcon = ColorFilter.tint(Palette.Ink)
+    private val tintReady = inkIcon
     private val tintLocked = ColorFilter.tint(Palette.Muted)
     /** Trazos ya creados, por grosor, discontinuidad y punta (sin cajas: no crea objetos al dibujar). */
     private val strokes = SparseArray<Stroke>()
@@ -112,7 +115,8 @@ class MountainRenderer(private val density: Float) {
      */
     private val dotPaint = Paint().apply { color = Palette.Ink }
     private val ringPaint = Paint().apply { color = Palette.Snow }
-    private val buildingShadow = Palette.Ink.copy(alpha = 0.14f)
+    /** La sombra que proyectan los edificios: lavanda, no gris. */
+    private val buildingShadow = Palette.CastShadow.copy(alpha = 0.3f)
     private val legendBack = Palette.Snow.copy(alpha = 0.85f)
 
     /**
@@ -221,7 +225,7 @@ class MountainRenderer(private val density: Float) {
         drawSky()
         shapes(map.behind, cam)
         polygon(mountainPath, map.mountain, cam)
-        drawPath(mountainPath, Palette.Snow)
+        drawPath(mountainPath, Palette.SnowLit)
         shapes(map.onMountain, cam)
         // Los pinos de la montaña van bajo el velo; los de la colina del primer plano, encima de ella.
         pines(inFront = false)
@@ -333,11 +337,11 @@ class MountainRenderer(private val density: Float) {
         if (s.taps < 3) {
             // Pista para el primer toque: anillo que se expande.
             val p = (time * 0.9f) % 1f
-            drawCircle(Palette.Accent.copy(alpha = 0.45f * (1f - p)), dp(16f) + dp(16f) * p, tc, style = stroke(dp(2f)))
+            drawCircle(Palette.Taquilla.copy(alpha = 0.85f * (1f - p)), dp(16f) + dp(16f) * p, tc, style = stroke(dp(2.5f)))
         }
         building(
-            tc, dp(Layout.TICKET_W_DP) * bounce, dp(Layout.TICKET_H_DP) * bounce, Palette.Accent, icons.ticket,
-            dp(TICKET_ICON_DP) * bounce, sel is Selection.TicketOffice,
+            tc, dp(Layout.TICKET_W_DP) * bounce, dp(Layout.TICKET_H_DP) * bounce, Palette.Taquilla, icons.ticket,
+            dp(TICKET_ICON_DP) * bounce, sel is Selection.TicketOffice, inkIcon,
         )
 
         // --- Esquiadores ---
@@ -351,7 +355,7 @@ class MountainRenderer(private val density: Float) {
 
         // --- Destello de la llegada a una estación ---
         val flash = cam.flash
-        if (flash > 0f) drawRect(Color.White, alpha = flash)
+        if (flash > 0f) drawRect(Palette.Snow, alpha = flash)
 
         // --- Textos flotantes «+5 €» ---
         for (f in floaters) {
@@ -395,13 +399,14 @@ class MountainRenderer(private val density: Float) {
                     drawPath(outer, selectHalo, style = stroke(dp(8f)))
                 }
                 if (sim.slopeSaturated[j]) {
+                    // Pista saturada: late en el rojo de la cola, porque también es un atasco.
                     val pulse = 0.18f + 0.22f * (0.5f + 0.5f * sin(time * 5f))
                     drawPath(outer, Palette.Alert.copy(alpha = pulse), style = stroke(dp(7f)))
                 }
                 val flash = flashes.slope(j, time)
                 if (flash >= 0f) {
-                    // Recién comprada o mejorada: un halo naranja que se abre y se apaga.
-                    drawPath(outer, Palette.Accent.copy(alpha = 0.7f * (1f - flash)), style = stroke(px(dp(6f + 6f * flash))))
+                    // Recién comprada o mejorada: un halo dorado que se abre y se apaga.
+                    drawPath(outer, Palette.Flash.copy(alpha = 0.7f * (1f - flash)), style = stroke(px(dp(6f + 6f * flash))))
                 }
                 // Dos rellenos ya hechos y ningún trazo: el borde blanco y la cinta de su color.
                 drawPath(casingRibbons[j], Palette.Snow)
@@ -445,10 +450,10 @@ class MountainRenderer(private val density: Float) {
             var radius = r
             if (st == SkierSim.QUEUE || (st == SkierSim.LEAVE && sim.angry[d])) {
                 if (w >= SkierSim.PATIENCE_RED || sim.angry[d]) {
-                    color = Palette.Alert
+                    color = Palette.QueueAngry
                     radius = r * (1f + 0.3f * (0.5f + 0.5f * sin(time * 10f + d)))
                 } else if (w >= SkierSim.PATIENCE_ORANGE) {
-                    color = Palette.Accent
+                    color = Palette.QueueWait
                 }
             }
             if (a >= 1f && radius == r && color == Palette.Ink) {
@@ -480,17 +485,17 @@ class MountainRenderer(private val density: Float) {
     private fun DrawScope.plazaEdge(plazaTop: Float) {
         drawRect(Palette.BankShadow, Offset(0f, plazaTop + dp(2f)), Size(size.width, dp(3f)))
         drawRect(Palette.BankShade, Offset(0f, plazaTop + dp(5f)), Size(size.width, dp(2f)))
-        drawRect(Palette.Snow, Offset(0f, plazaTop - dp(2f)), Size(size.width, dp(4f)))
+        drawRect(Palette.SnowLow, Offset(0f, plazaTop - dp(2f)), Size(size.width, dp(4f)))
     }
 
     /**
-     * El destello de un remonte recién comprado o mejorado ([p], de 0 a 1): un halo naranja a lo
+     * El destello de un remonte recién comprado o mejorado ([p], de 0 a 1): un halo dorado a lo
      * largo del cable y un aro que se abre en su punta de arriba, y los dos se apagan.
      */
     private fun DrawScope.liftFlash(b: Offset, tp: Offset, p: Float) {
-        drawLine(Palette.Accent.copy(alpha = 0.6f * (1f - p)), b, tp, dp(7f + 5f * p), StrokeCap.Round)
+        drawLine(Palette.Flash.copy(alpha = 0.6f * (1f - p)), b, tp, dp(7f + 5f * p), StrokeCap.Round)
         drawCircle(
-            Palette.Accent.copy(alpha = 0.8f * (1f - p)), dp(6f + 18f * p), tp,
+            Palette.Flash.copy(alpha = 0.8f * (1f - p)), dp(6f + 18f * p), tp,
             style = stroke(px(dp(2.4f * (1f - p) + 0.6f))),
         )
     }
@@ -561,10 +566,11 @@ class MountainRenderer(private val density: Float) {
         if (legendShown) top = below(top, left, w, h, legendRect[0], legendRect[1], legendRect[2], legendRect[3], gap)
         if (top >= size.height) return
         val cy = top + h / 2f
-        // Si ya se puede pagar, el cartel invita a tocarlo: candado abierto y borde naranja.
+        // Si ya se puede pagar, el cartel invita a tocarlo: dorado como la Taquilla (en la montaña,
+        // el dorado es lo que se toca) y con el candado abierto.
         val ready = s.money >= st.zone(s.zone + 1).unlockCost
-        val fill = if (ready) Palette.AccentSoft else Palette.Snow.copy(alpha = 0.92f)
-        val edge = if (ready) Palette.Accent else Palette.Dashed
+        val fill = if (ready) Palette.Taquilla else Palette.Snow.copy(alpha = 0.92f)
+        val edge = if (ready) Palette.Snow else Palette.Dashed
         drawRoundRect(fill, Offset(left, top), Size(w, h), CornerRadius(h / 2f))
         drawRoundRect(edge, Offset(left, top), Size(w, h), CornerRadius(h / 2f), style = stroke(dp(if (ready) 2f else 1f)))
         translate(left + padH, cy - icon / 2f) {
@@ -703,7 +709,7 @@ class MountainRenderer(private val density: Float) {
                 for (k in 0 until count) {
                     val t = sim.chairT(i, k)
                     val c = Offset(cam.sx(geo.x(t)), cam.sy(by + (geo.ty - by) * t))
-                    drawLine(Color.White, c - n, c + n, dp(1.2f))
+                    drawLine(Palette.Snow, c - n, c + n, dp(1.2f))
                 }
             }
             SkierSim.VISUAL_TBAR -> {
@@ -825,7 +831,7 @@ class MountainRenderer(private val density: Float) {
             val n = Offset(-uy, ux) * half
             val down = Offset(ux, uy) * dp(2.2f)
             drawLine(Palette.ParkShadow, c - n + down, c + n + down, dp(2.2f), StrokeCap.Round)
-            drawLine(Color.White, c - n, c + n, dp(2.6f), StrokeCap.Round)
+            drawLine(Palette.Snow, c - n, c + n, dp(2.6f), StrokeCap.Round)
         }
     }
 
@@ -842,7 +848,7 @@ class MountainRenderer(private val density: Float) {
 
     private fun fillColor(f: Fill): Color = when (f) {
         Fill.BACK -> Palette.BackMountain
-        Fill.SNOW -> Palette.Snow
+        Fill.SNOW -> Palette.SnowLit
         Fill.SHADOW -> Palette.MountainShadow
         Fill.ICE -> Palette.Ice
         Fill.LAKE -> Palette.Lake
@@ -873,10 +879,14 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Edificio plano, todo dentro de su rectángulo ([w] × [h] centrado en [c]): un rectángulo
-     * redondeado de su color con el icono en blanco de lo que es, de [iconSize] de lado.
+     * Edificio, todo dentro de su rectángulo ([w] × [h] centrado en [c]): un rectángulo redondeado
+     * de su color con el icono de lo que es ([tint]: blanco cálido o, en la Taquilla, tinta), de
+     * [iconSize] de lado.
      */
-    private fun DrawScope.building(c: Offset, w: Float, h: Float, color: Color, icon: Painter?, iconSize: Float, selected: Boolean) {
+    private fun DrawScope.building(
+        c: Offset, w: Float, h: Float, color: Color, icon: Painter?, iconSize: Float, selected: Boolean,
+        tint: ColorFilter = white,
+    ) {
         val l = c.x - w / 2f
         val t = c.y - h / 2f
         // Una sombra corta abajo y algo a la derecha, como si el sol estuviera arriba a la izquierda.
@@ -887,7 +897,7 @@ class MountainRenderer(private val density: Float) {
         drawRoundRect(color, Offset(l, t), Size(w, h), CornerRadius(dp(BUILDING_CORNER_DP)))
         if (icon != null) {
             translate(c.x - iconSize / 2f, c.y - iconSize / 2f) {
-                with(icon) { draw(Size(iconSize, iconSize), colorFilter = white) }
+                with(icon) { draw(Size(iconSize, iconSize), colorFilter = tint) }
             }
         }
     }
@@ -902,7 +912,7 @@ class MountainRenderer(private val density: Float) {
         if (!pineAny[f]) return
         drawPath(pineTrunks[f], Palette.Trunk)
         drawPath(pineCrowns[f], Palette.Pine)
-        drawPath(pineSnow[f], Palette.Snow)
+        drawPath(pineSnow[f], Palette.PineSnow)
     }
 
     /**

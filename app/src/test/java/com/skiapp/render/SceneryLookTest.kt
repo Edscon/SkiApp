@@ -14,10 +14,10 @@ class SceneryLookTest {
 
     @Test
     fun `la montana se separa del cielo y lo lejano queda mas palido`() {
-        // La nieve sobre el cielo de arriba: antes, sobre el cielo liso, 1,13:1.
-        val snowOnSky = contrast(Palette.Snow, Palette.SkyTop)
+        // La nieve de las cimas sobre el cielo de arriba: antes, sobre el cielo liso, 1,13:1.
+        val snowOnSky = contrast(Palette.SnowTop, Palette.SkyTop)
         assertTrue("la nieve sobre el cielo, $snowOnSky:1", snowOnSky >= 1.35f)
-        // Las franjas van de la más azul a la más clara, sin saltos atrás.
+        // Las franjas van de la más azul a la más clara, sin saltos atrás, pasando por el tono de en medio.
         assertEquals(Palette.SkyTop, Palette.skyBand(0))
         assertEquals(Palette.SkyLow, Palette.skyBand(Palette.SKY_BANDS - 1))
         for (k in 1 until Palette.SKY_BANDS) {
@@ -25,10 +25,11 @@ class SceneryLookTest {
         }
         // Lo de más lejos, más claro: la cordillera, las montañas del fondo y la nieve.
         assertTrue(Palette.FarRange.luminance() > Palette.BackMountain.luminance())
-        assertTrue(Palette.Snow.luminance() > Palette.FarRange.luminance())
-        // La ladera en sombra y el glaciar se distinguen de la nieve.
-        assertTrue(contrast(Palette.Snow, Palette.MountainShadow) >= 1.3f)
-        assertTrue(contrast(Palette.Snow, Palette.Ice) >= 1.2f)
+        assertTrue(Palette.SnowLit.luminance() > Palette.FarRange.luminance())
+        assertEquals(Palette.SkyMid, Palette.skyAt(Palette.SKY_MID_AT))
+        // La ladera en sombra y el glaciar se distinguen de la nieve al sol.
+        assertTrue(contrast(Palette.SnowLit, Palette.MountainShadow) >= 1.3f)
+        assertTrue(contrast(Palette.SnowLit, Palette.Ice) >= 1.2f)
     }
 
     @Test
@@ -57,8 +58,8 @@ class SceneryLookTest {
 
     @Test
     fun `el borde de nieve y el paseo se ven en la plaza`() {
-        // El borde blanco, sobre la sombra que deja en la plaza; y el paseo, más oscuro que ella.
-        assertTrue(contrast(Palette.Snow, Palette.BankShadow) >= 1.4f)
+        // El borde de nieve, sobre la sombra que deja en la plaza; y el paseo, más oscuro que ella.
+        assertTrue(contrast(Palette.SnowLow, Palette.BankShadow) >= 1.4f)
         assertTrue(Palette.BankShadow.luminance() < Palette.BankShade.luminance())
         assertTrue(Palette.BankShade.luminance() < Palette.Plaza.luminance())
         assertTrue(contrast(Palette.Plaza, Palette.Walkway) >= 1.15f)

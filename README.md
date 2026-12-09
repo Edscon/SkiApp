@@ -1374,6 +1374,18 @@ fondo fijo en un bitmap. Con la cámara quieta, el frame cuesta un 21 % menos qu
 la cámara se mueve (unos segundos al abrir una zona o al llegar a una estación), el fondo se pinta
 en directo y, en esta medida, cuesta 4 veces más: está entre lo que falta decidir.
 
+**Lo elegido:** la dirección A, llevada más lejos que el color: la luz (el borde coral entre luz y
+sombra, la luz de borde, resplandores y destellos), los bordes suaves en lo lejano, pinceladas que
+siguen la ladera y más volumen en lo pequeño. Con la interfaz, la Taquilla dorada y la textura de
+pincel; mientras se mueve la cámara, en directo.
+
+**Fase 1, paleta.** `Palette.kt` con los tonos de la dirección A por su uso, ya en la montaña en
+colores lisos. La Taquilla pasa a dorada con el icono en tinta (8,2:1); en la montaña, el dorado es
+lo que se toca (el anillo del primer toque y el cartel de una zona que ya se puede pagar) y el
+naranja y el rojo son solo de la cola. Test nuevo, `PaletteTest`: nada a ΔE 0,09 o menos de los
+colores de la cola, la luz cálida y la sombra fría sin grises neutros, las dificultades distintas
+entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre seis fondos.
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render

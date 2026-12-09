@@ -1,7 +1,7 @@
 # Mejora visual 3: estilo pintado
 
-**Estado:** fase 0 y parada hechas. Falta que elijas la dirección (apartado 5). La app no ha
-cambiado.
+**Estado:** elegida la dirección A, llevada más lejos que el color (apartado 6). Fase 1 hecha: la
+paleta pintada y sus tests.
 
 Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
 degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
@@ -293,3 +293,60 @@ lento, ese frame suelto puede tardar más que aquí.
   - repaso a 360 dp;
   - capturas de después en `docs/img/visual3/despues/`;
   - el apartado «Mejora visual 3» del README, con la tabla de antes y después.
+
+## 6. Lo elegido
+
+Tras la parada: el estilo importa mucho y no basta con cambiar los colores, así que se cambia
+también la manera de pintar. Hay permiso para tocarlo todo. Se sigue la dirección A (Tarde dorada),
+llevada más lejos:
+
+- **La luz:** el borde coral entre la luz y la sombra, la luz de borde dorada en la cresta, un
+  resplandor suave (el sol, la cresta, las ventanas, la Taquilla) y destellos en la nieve.
+- **Los bordes:** suaves en lo lejano y marcados donde se juega (pistas, puntos, colas, edificios).
+- **El pincel:** pinceladas suaves que siguen la ladera, con cambios de tono (cálidas al sol,
+  frías en sombra), en lugar de una textura de ruido.
+- **Las formas:** más volumen en lo pequeño (pinos a dos tonos, edificios con su lado en sombra y
+  nieve encima, cabinas con brillo) sin mover nada de sitio.
+- **La interfaz**, incluida (fase 5).
+- **La Taquilla, dorada** con el icono en tinta, y el texto del principio dirá «dorada».
+- **La textura de pincel**, sí.
+- **Mientras se mueve la cámara**, en directo (lo recomendado en la parada).
+
+Lo que no cambia: el juego y la economía, los sitios de todo, las reglas de lectura (los puntos se
+ven en cada pista, la cola tiene su naranja y su rojo, la dificultad va por color y símbolo, el
+texto en AA y los toques de 48 dp) y el coste, que no sube más de un 25 % con la cámara quieta. No
+se usa el nombre de ningún artista ni se copia ninguna obra: el estilo se describe por sus rasgos.
+
+## 7. Fase 1: la paleta pintada
+
+`render/Palette.kt` tiene ahora los tonos de la dirección A, cada uno por su uso, y los que usarán
+las fases siguientes: el borde coral, los destellos, la nieve en sombra de los pinos, el lado en
+sombra de los edificios, la nevada y la nube. La montaña ya los usa, en colores lisos; los
+degradados, la luz y el pincel llegan en las fases 2 a 4. La interfaz sigue igual hasta la fase 5.
+
+Cambian también algunas señales:
+
+- **La Taquilla**, dorada con el icono en tinta (8,2:1; antes, blanco sobre naranja, 2,4:1).
+- **En la montaña, el dorado es lo que se toca:** el anillo del primer toque alrededor de la
+  Taquilla y el cartel de una zona que ya se puede pagar (antes, naranja).
+- **Los destellos de compra**, dorados.
+- **La cola**, con su naranja y su rojo de siempre, que ya no usa nada más. La única excepción es
+  el halo de una pista saturada, que late en el rojo de la cola porque también es un atasco.
+- **Las sillas de los telesillas**, algo más claras (#7D7398): así sus pasajeros siguen a 3,4:1.
+
+Tests:
+
+- **`PaletteTest`** (nuevo):
+  - ningún color de la montaña está a ΔE 0,09 o menos del naranja o del rojo de la cola;
+  - lo que da el sol es cálido (tono de 20° a 100° en Oklab) y lo que queda en sombra, frío (de 250°
+    a 320°);
+  - ningún gris neutro: las sombras, los cables y el texto tienen croma ≥ 0,03;
+  - las cinco dificultades, a ΔE > 0,12 entre ellas;
+  - los iconos y el texto de la montaña, a 3:1 y 4,5:1.
+- **`SlopeLookTest`:** el punto o su aro, a 3:1 o más sobre cada cinta, ahora sobre seis fondos:
+  las cimas, la nieve al sol, su pie, la sombra, el pie de la sombra y la plaza.
+- **`SceneryLookTest`** y **`LiftLookTest`**, con los tonos nuevos.
+
+Pasan todos los tests (JVM y `-PuiTests`). Solo cambian colores, así que el coste no cambia: se
+mide a partir de la fase 2.
+
