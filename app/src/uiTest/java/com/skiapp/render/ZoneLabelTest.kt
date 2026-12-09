@@ -17,6 +17,7 @@ import com.skiapp.data.Stations
 import com.skiapp.engine.Economy
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameState
+import com.skiapp.ui.MAX_FONT_SCALE
 import com.skiapp.ui.MountainSituations
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -32,7 +33,8 @@ import org.robolectric.annotation.GraphicsMode
  * debajo del aviso de cuello de botella o de la leyenda de los puntos. A 360 × 640 salía cortado y
  * medio tapado por el aviso. Y la leyenda no tapa ninguna insignia «+k» de los remontes. Se mira en
  * las situaciones de las capturas, en el lienzo que tiene la montaña en un móvil pequeño y en uno
- * grande, sin aviso y con uno normal o muy ancho (letra grande). Solo con `./gradlew test -PuiTests`.
+ * grande, sin aviso y con uno normal o muy ancho (letra grande), y con la letra de la montaña normal
+ * y en su tope (1,15×). Solo con `./gradlew test -PuiTests`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -47,12 +49,12 @@ class ZoneLabelTest {
         var labels = 0
         var withChip = 0
         var withLegend = 0
-        for (sit in situations) for (density in DENSITIES) for ((wDp, hDp) in CANVASES) for (chipDp in CHIPS) {
+        for (sit in situations) for (density in DENSITIES) for ((wDp, hDp) in CANVASES) for (chipDp in CHIPS) for (font in FONT_SCALES) {
             val s = sit.state
             if (s.zone >= s.station.lastZone) continue
             val h = hDp * density
-            val (renderer, chip) = render(s, density, wDp, hDp, chipDp)
-            val where = "${sit.name}, $wDp×$hDp dp a ${density}x, aviso de $chipDp dp"
+            val (renderer, chip) = render(s, density, wDp, hDp, chipDp, font)
+            val where = "${sit.name}, $wDp×$hDp dp a ${density}x, aviso de $chipDp dp, letra a ${font}x"
             val label = renderer.zoneLabelBounds()
             assertNotNull("sin cartel ($where)", label)
             label!!
@@ -87,10 +89,10 @@ class ZoneLabelTest {
         }
         val covered = ArrayList<String>()
         var badges = 0
-        for ((name, s) in situations) for (density in DENSITIES) for ((wDp, hDp) in CANVASES) for (chipDp in CHIPS) {
-            val (renderer, _, cam) = render(s, density, wDp, hDp, chipDp, legend = ::legendText)
+        for ((name, s) in situations) for (density in DENSITIES) for ((wDp, hDp) in CANVASES) for (chipDp in CHIPS) for (font in FONT_SCALES) {
+            val (renderer, _, cam) = render(s, density, wDp, hDp, chipDp, font, ::legendText)
             val legend = renderer.legendBounds() ?: continue
-            val where = "$name, $wDp×$hDp dp a ${density}x, aviso de $chipDp dp"
+            val where = "$name, $wDp×$hDp dp a ${density}x, aviso de $chipDp dp, letra a ${font}x"
             for (badge in renderer.badgeBounds()) {
                 badges++
                 if (badge.overlaps(legend)) covered += "$where: $badge bajo $legend"
@@ -148,8 +150,8 @@ class ZoneLabelTest {
 
     /**
      * Dibuja un frame de [s] en el lienzo de la montaña ([wDp] × [hDp] dp a [density]x), con el
-     * aviso de cuello de botella de [chipDp] dp de ancho (0, sin aviso). La leyenda, por defecto, con
-     * un texto más ancho que el de verdad.
+     * aviso de cuello de botella de [chipDp] dp de ancho (0, sin aviso) y la letra a [fontScale]×. La
+     * leyenda, por defecto, con un texto más ancho que el de verdad.
      */
     private fun render(
         s: GameState,
@@ -157,6 +159,7 @@ class ZoneLabelTest {
         wDp: Float,
         hDp: Float,
         chipDp: Float,
+        fontScale: Float,
         legend: (Double) -> String = { "● = ${it.toLong()} esquiadores" },
     ): Frame {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -180,9 +183,9 @@ class ZoneLabelTest {
         val renderer = MountainRenderer(density)
         val sim = SkierSim(s.station).apply { sync(s, eco) }
         val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
-        val text = TextMeasurer(createFontFamilyResolver(context), Density(density), LayoutDirection.Ltr)
+        val text = TextMeasurer(createFontFamilyResolver(context), Density(density, fontScale), LayoutDirection.Ltr)
         val cam = Camera(s.station.map, s.zone)
-        CanvasDrawScope().draw(Density(density), LayoutDirection.Ltr, Canvas(android.graphics.Canvas(bitmap)), Size(w, h)) {
+        CanvasDrawScope().draw(Density(density, fontScale), LayoutDirection.Ltr, Canvas(android.graphics.Canvas(bitmap)), Size(w, h)) {
             renderer.draw(this, cam, sim, ui, icons, text, Array(4) { Floater() })
         }
         return Frame(renderer, chip, cam)
@@ -190,6 +193,8 @@ class ZoneLabelTest {
 
     private companion object {
         val DENSITIES = listOf(2f, 2.75f)
+        /** La letra de la montaña: normal y en su tope, el de `MountainView` (1,15×). */
+        val FONT_SCALES = listOf(1f, MAX_FONT_SCALE)
         /** Medio grueso del cable más grueso (el doble del teleférico, dp), como en `LiftLookTest`. */
         const val CABLE_DP = 2.1f
         /** El lienzo de la montaña en un móvil de 360 × 640 y en uno de 392 × 850 (dp). */

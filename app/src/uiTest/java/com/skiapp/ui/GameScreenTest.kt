@@ -1219,8 +1219,8 @@ class GameScreenTest {
         compose.onNode(hasText(ardilla) and hasText(context.getString(R.string.income_now, Fmt.change(slope)))).assertExists()
     }
 
-    // Letra grande: el HUD, las pestañas, el selector y el aviso de cuello de botella llegan como
-    // mucho a 1,15×; el resto crece con la letra del sistema, sin cortarse.
+    // Letra grande: el HUD, las pestañas, el selector, el aviso de cuello de botella y los textos de
+    // la montaña llegan como mucho a 1,15×; el resto crece con la letra del sistema, sin cortarse.
 
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")

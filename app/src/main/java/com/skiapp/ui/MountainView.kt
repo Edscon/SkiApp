@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import androidx.tracing.trace
 import com.skiapp.R
@@ -76,7 +75,9 @@ fun MountainView(
     val camera = remember { Camera(state.station.map, state.zone, intro) }
     val ui = remember { SceneUi() }
     val floaters = remember { Array(16) { Floater() } }
-    val textMeasurer = rememberTextMeasurer(cacheSize = 48)
+    // La letra de la montaña (la leyenda de los puntos, el cartel de la zona, las insignias «+k» y el
+    // «+5 €») llega como mucho a 1,15×, como la del HUD: más grande, tapa la escena.
+    val textMeasurer = rememberCappedTextMeasurer(cacheSize = 48)
     val icons = rememberSceneIcons()
     val view = LocalView.current
     val resources = LocalResources.current

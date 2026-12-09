@@ -5,7 +5,8 @@
 en cuadros: apartado 8), la fase 3 (los pinos, la plaza, los edificios y los remontes: apartado 9),
 la fase 4 (las pistas, la nevada, la nube y el «+5 €»: apartado 10), la fase 5 (la interfaz:
 apartado 11) y la fase 6 (el repaso final: apartado 12). La mejora visual 3 está acabada. Después,
-la leyenda de los puntos ya no tapa insignias (apartado 13).
+la leyenda de los puntos ya no tapa insignias (apartado 13), y los textos de la montaña tienen el
+mismo tope de letra que el HUD (apartado 14).
 
 Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
 degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
@@ -797,5 +798,59 @@ igual (±3 %). Dentro del 25 %. En el frame típico se siguen creando 64 bytes.
     no pasa sin mirar.
 - El test del cartel sigue igual: comparte con el nuevo cómo se dibuja el frame, y su leyenda
   sigue siendo más ancha que la de verdad.
+
+Pasan todos los tests (JVM y `-PuiTests`), también a 360 dp.
+
+## 14. Después: tope de letra en la montaña
+
+Con la letra del sistema al 200 %, la leyenda de los puntos salía al doble y, a 360 dp, tapaba la
+punta de una pista roja y cabinas de un telesilla, y rozaba el icono del restaurante. Ya pasaba
+antes de la mejora visual 3: el HUD, las pestañas y el aviso de cuello de botella tenían un tope de
+letra (1,15×, `CappedFontScale`), y los textos de la montaña no.
+
+### Lo que cambia
+
+- **Los textos de la montaña llegan como mucho a 1,15×**, como el HUD: la leyenda de los puntos,
+  el cartel de la zona siguiente, las insignias «+k» y el «+5 €» de la Taquilla. `MountainView`
+  los mide con un medidor de texto que tiene ese tope (`rememberCappedTextMeasurer`, junto a
+  `CappedFontScale` en `FontCap.kt`).
+- El renderer no cambia: sigue midiendo con el medidor que le da `MountainView`.
+- Es el mismo compromiso que en el HUD: quien pone la letra al 200 % la quiere grande, pero en la
+  montaña no hay sitio. Con el tope, estos textos salen algo más grandes que al 100 % y se leen a
+  360 dp.
+
+En las capturas solo cambian las de la letra al 130 y al 200 %, en los dos móviles:
+
+- Al 200 %, a 360 dp, la leyenda ocupa un tercio de lo que ocupaba, y se ven la punta de la pista
+  roja y las cabinas.
+- Al 200 %, a 392 dp, la leyenda ya cabe al lado del aviso y no baja debajo de él, donde tapaba la
+  parte de arriba de la pista roja.
+- Al 130 %, la leyenda y las insignias salen un poco más pequeñas.
+
+Antes y después: [docs/img/visual3/letra_montana.png](img/visual3/letra_montana.png). De las
+capturas de después de `docs/img/visual3/despues/` cambia `galeria/letra_200.png`, en los dos
+tamaños.
+
+Lo que no cambia: en la Cumbre a 360 dp, el aviso de cuello de botella tapa casi entera la insignia
+«+1» del remonte de arriba a la derecha, también con la letra al 100 %. Al 200 %, la insignia, al
+doble, asomaba por debajo del aviso; ahora se ve como al 100 %. Las insignias se apartan de la
+leyenda, pero no del aviso.
+
+### Coste
+
+El mismo: lo que se dibuja en cada frame no cambia, y el medidor se crea una vez. Con la letra al
+100 %, la montaña mide igual que antes.
+
+### Tests
+
+- **`MountainFontTest`**, nuevo: la misma montaña (los Picos, con leyenda, cartel e insignias) con
+  la letra del sistema al 100, 115, 130 y 200 %, una debajo de otra, y un toque en la Taquilla en
+  cada una. Al 130 y al 200 % se ve igual que al 115 %, y al 100 %, distinta.
+  - Se compara con un margen de 16 niveles por canal: el suavizado de los bordes cambia un poco
+    según dónde cae cada montaña en la ventana (unos 10 píxeles, hasta 3 niveles).
+  - Con el código de antes, al 130 % cambian 9831 píxeles.
+- **`ZoneLabelTest`** mira también la letra de la montaña en su tope (1,15×): el cartel de la zona
+  no sale cortado ni pisa el aviso ni la leyenda, la leyenda no tapa ninguna insignia y las
+  insignias no tapan cables, colas ni señales.
 
 Pasan todos los tests (JVM y `-PuiTests`), también a 360 dp.

@@ -231,7 +231,7 @@ cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 ./gradlew test -PuiTests
 ```
 
-Añade 126 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 127 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las
 fichas, el aviso offline, el de la partida ilegible, los ajustes (también con la letra al 130 % y al
@@ -265,7 +265,10 @@ y `BaseLookTest` (con las mismas funciones de `Layout`). `ZoneLabelTest`, que el
 siguiente no sale cortado ni pisa el aviso de cuello de botella ni la leyenda de los puntos, en el
 lienzo de la montaña de un móvil pequeño y de uno grande; y que la leyenda, con su texto de verdad,
 no tapa ninguna insignia «+k», y que las insignias, donde queden, no tapan cables, colas ni señales.
-`ManifestTest` comprueba que Android ve la app como juego (`CATEGORY_GAME`). `RenderCostTest` mide lo que cuesta un frame de la montaña (ver
+Lo mira con la letra de la montaña normal y en su tope (1,15×). `MountainFontTest`, que con la
+letra del sistema al 130 y al 200 % la montaña se ve igual que al 115 %. `ManifestTest` comprueba
+que Android ve la app como juego (`CATEGORY_GAME`). `RenderCostTest` mide lo que cuesta un frame
+de la montaña (ver
 [Rendimiento](#rendimiento)). `PhoneShotsTest` saca las 12 situaciones de la montaña y un toque en
 la Taquilla (con el «+5 €» subiendo) en la pantalla entera, al tamaño de un móvil. Con `-Pscreen=w360dp-h640dp` (`ScreenSizeRule`), esas capturas y las
 de la galería salen a otro tamaño, en `app/screenshots/w360dp-h640dp/`. También guardan capturas en
@@ -602,7 +605,9 @@ cambian algo visible.
   con dos o tres tarjetas a la vista, menos de 20 µs por segundo.
 - **Letra grande.** El HUD, las pestañas, el selector ×1/×10/Máx, el resumen de la pestaña y el
   aviso de cuello de botella crecen como mucho 1,15× (`CappedFontScale`): no tienen sitio para
-  más, y a 200 % se cortaban. Lo demás crece entero. En 360 dp, «Remontes» no cabe en su pestaña
+  más, y a 200 % se cortaban. Los textos de la montaña (la leyenda de los puntos, el cartel de la
+  zona, las insignias «+k» y el «+5 €») también: al crecer tapaban la escena. Lo demás crece entero.
+  En 360 dp, «Remontes» no cabe en su pestaña
   ni a 1,15×, así que las etiquetas encogen lo justo (hasta 8 sp). Desde el 150 %, el botón de cada
   tarjeta va debajo del texto, y los títulos tienen hasta dos líneas. Los tests de interfaz miran
   la pantalla al 100, 130 y 200 % en 360×640 y 392×850, con todas las pestañas, y fallan si algún
@@ -1537,6 +1542,21 @@ remonte de arriba quedaba en parte bajo la leyenda de los puntos.
   vueltas, igual; es el ruido de la máquina. Nada nuevo en cada frame.
 - **Antes y después:** [docs/img/visual3/leyenda_insignia.png](docs/img/visual3/leyenda_insignia.png).
   El detalle, en el apartado 13 de [docs/visual3.md](docs/visual3.md).
+
+**Después: tope de letra en la montaña.** Con la letra del sistema al 200 %, la leyenda de los
+puntos salía al doble y, a 360 dp, tapaba la punta de una pista roja y cabinas de un telesilla, y
+rozaba el icono del restaurante.
+
+- **Lo que cambia:** los textos de la montaña (la leyenda, el cartel de la zona siguiente, las
+  insignias «+k» y el «+5 €») llegan como mucho a 1,15×, como el HUD. `MountainView` los mide con
+  `rememberCappedTextMeasurer`, lo mismo que `CappedFontScale` para lo que se dibuja en un lienzo.
+  El renderer no cambia. En las capturas solo cambian las de la letra al 130 y al 200 %.
+- **Tests:** `MountainFontTest`, nuevo: con la letra del sistema al 130 y al 200 %, la montaña se
+  ve igual que al 115 %. Con el código de antes, al 130 % cambian 9831 píxeles. `ZoneLabelTest`
+  mira también la letra de la montaña en su tope.
+- **Coste:** el mismo. Lo que se dibuja en cada frame no cambia.
+- **Antes y después:** [docs/img/visual3/letra_montana.png](docs/img/visual3/letra_montana.png).
+  El detalle, en el apartado 14 de [docs/visual3.md](docs/visual3.md).
 
 ## Limitaciones conocidas
 
