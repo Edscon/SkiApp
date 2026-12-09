@@ -3,9 +3,11 @@ package com.skiapp.render
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.skiapp.data.Difficulty
+import com.skiapp.ui.FLAKE_HALO_ALPHA
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.max
 
 /**
  * La paleta pintada de la mejora visual 3: la luz es cálida y la sombra fría, sin gris neutro, y lo
@@ -115,6 +117,37 @@ class PaletteTest {
         // El texto de los carteles, las insignias y la leyenda, sobre su pastilla de blanco cálido.
         assertTrue(contrast(Palette.Ink, Palette.Snow) >= 4.5f)
         assertTrue(contrast(Palette.Muted, Palette.Snow) >= 4.5f)
+        // El «+5 €» lleva un contorno de blanco cálido: se lee igual sobre la plaza, la nieve o una
+        // pista. El contorno sale de 1 a 2 dp de cada letra (el trazo va mitad dentro, mitad fuera).
+        assertTrue(contrast(Palette.AccentText, Palette.Snow) >= 4.5f)
+        assertTrue(MountainRenderer.FLOATER_OUTLINE_DP / 2f in 1f..2f)
+    }
+
+    @Test
+    fun `la nube y la nevada se ven sobre el cielo y la montana`() {
+        // Lo que puede quedar detrás de la nube o de un copo.
+        val behind = listOf(
+            "el cielo de arriba" to Palette.SkyTop, "el cielo de en medio" to Palette.SkyMid,
+            "el horizonte" to Palette.SkyLow, "el resplandor del sol" to Palette.SunGlow,
+            "la cordillera" to Palette.FarRange, "las montañas del fondo" to Palette.BackMountain,
+            "su pie" to Palette.BackMountainLow, "las cimas" to Palette.SnowTop, "la nieve al sol" to Palette.SnowLit,
+            "la nieve" to Palette.Snow, "el pie" to Palette.SnowLow, "la sombra" to Palette.MountainShadow,
+            "el pie de la sombra" to Palette.ShadowLow, "la plaza" to Palette.Plaza,
+        )
+        for ((name, bg) in behind) {
+            // La nube se toca: se separa de lo que tiene detrás por su crema o por su borde lavanda.
+            val cloud = max(contrast(Palette.Cloud, bg), contrast(Palette.FlakeHalo, bg))
+            assertTrue("la nube sobre $name, a ${"%.2f".format(cloud)}:1", cloud >= 1.5f)
+            // Un copo, blanco cálido, se ve por su borde lavanda, también sobre lo más claro.
+            val flake = contrast(Palette.Flake, over(bg, Palette.FlakeHalo, FLAKE_HALO_ALPHA))
+            assertTrue("un copo sobre $name, a ${"%.2f".format(flake)}:1 de su borde", flake >= 1.5f)
+        }
+        // La etiqueta de la nube (el copo y «×3», en azul) sobre su crema: texto AA.
+        assertTrue(contrast(Palette.Blue, Palette.Cloud) >= 4.5f)
+        // La panza, más oscura que la crema, y la luz dorada, que se ve sobre ella.
+        assertTrue(Palette.CloudUnder.luminance() < Palette.Cloud.luminance())
+        assertTrue(contrast(Palette.CloudUnder, Palette.Cloud) >= 1.3f)
+        assertTrue(contrast(Palette.CloudRim, Palette.Cloud) >= 1.2f)
     }
 
     companion object {

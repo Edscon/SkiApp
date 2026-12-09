@@ -117,9 +117,11 @@ object Palette {
     val DashedFaint = Color(0xFFCEC6E0)
 
     // --- Nevada y nube ---
+    /** El velo de la nevada (azul violeta), los copos (blanco cálido) y su borde lavanda, que es también el de la nube. */
     val Veil = Color(0xFF3F3A7A)
     val Flake = Color(0xFFFFFBF4)
     val FlakeHalo = Color(0xFFA9A0D6)
+    /** La nube: crema, con la panza lavanda debajo y la luz dorada del sol arriba a la izquierda. */
     val Cloud = Color(0xFFFFF7EC)
     val CloudUnder = Color(0xFFCBC1E6)
     val CloudRim = Color(0xFFFFD49A)

@@ -198,7 +198,7 @@ Son 196 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `ads/AdRequestsTest` | Cada petición de anuncio pide anuncios aptos para todos (G) y no va marcada como dirigida a niños ni a menores de la edad de consentimiento |
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
 | `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda; las eses no sacan a nadie de la cinta en ninguna dificultad y son más cortas cuanto más difícil es la pista. Y lo que cuesta el `prewarm`, medido (ver [Rendimiento](#rendimiento)) |
-| `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope. Los puntos se leen sobre el interior de cada pista (al menos 3:1) y su borde se distingue de él |
+| `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope. Los puntos (o su aro) se leen sobre cada pista, al menos a 3:1, también con la sombra de otra pista encima y con el velo de la nevada; la sombra de cada pista cae del lado contrario al sol, cerca y suave |
 | `render/LiftLookTest` | **Remontes:** la cinta se ve sobre la nieve y la plaza, las sillas sobre la nieve y los pasajeros sobre la silla. En las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
 | `render/SceneryLookTest` | **Fondo:** la nieve se separa del cielo de arriba (al menos 1,35:1), las franjas del cielo van de la más azul a la más clara, lo lejano es más pálido, la nieve de los pinos queda dentro de la copa, y el borde de nieve y el paseo se ven en la plaza |
@@ -258,8 +258,8 @@ y `BaseLookTest` (con las mismas funciones de `Layout`). `ZoneLabelTest`, que el
 siguiente no sale cortado ni pisa el aviso de cuello de botella ni la leyenda de los puntos, en el
 lienzo de la montaña de un móvil pequeño y de uno grande. `ManifestTest` comprueba que Android ve la
 app como juego (`CATEGORY_GAME`). `RenderCostTest` mide lo que cuesta un frame de la montaña (ver
-[Rendimiento](#rendimiento)). `PhoneShotsTest` saca las 12 situaciones de la montaña en la pantalla
-entera, al tamaño de un móvil. Con `-Pscreen=w360dp-h640dp` (`ScreenSizeRule`), esas capturas y las
+[Rendimiento](#rendimiento)). `PhoneShotsTest` saca las 12 situaciones de la montaña y un toque en
+la Taquilla (con el «+5 €» subiendo) en la pantalla entera, al tamaño de un móvil. Con `-Pscreen=w360dp-h640dp` (`ScreenSizeRule`), esas capturas y las
 de la galería salen a otro tamaño, en `app/screenshots/w360dp-h640dp/`. También guardan capturas en
 `app/screenshots/`, entre ellas la llegada a la Gran Estación y sus cuatro zonas con estados sacados
 de la partida del bot, los dos cuellos de botella, una mejora a mitad y un primer plano de la
@@ -510,8 +510,8 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   «Ingresos ahora» cuesta 3–5 µs por tarjeta, y leerlo de la caché, 0,2–0,3 µs.
 - **El dibujo, medido en la JVM** (`RenderCostTest`, con `-PuiTests`), con la misma estación en el
   lienzo de la montaña de un móvil de 392 × 850: con la cámara quieta, `renderer.draw` graba el
-  frame en unos 170–190 µs (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 5,6 ms
-  (en el móvil lo pinta la GPU, en otro hilo). Mientras se mueve la cámara, el frame típico se graba
+  frame en unos 0,2 ms (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 6 ms (en el
+  móvil lo pinta la GPU, en otro hilo). Mientras se mueve la cámara, el frame típico se graba
   en unos 0,5 ms, y los dos o tres primeros, en unos 27 ms: pintan los cuadros del fondo (ver
   [Mejora visual 3](#mejora-visual-3)). `sim.step` no crea ningún objeto. `renderer.draw` crea unos
   200–240 bytes: los del `VectorPainter` de Compose al pintar los iconos de los edificios.
@@ -1418,6 +1418,22 @@ entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre se
   en la ventana en sombra (`LiftLookTest`), el icono bajo la nieve del tejado y la sombra dentro de
   la plaza (`BaseLookTest`) y la sombra de los pinos (`SceneryLookTest`).
 - **Antes y después:** [docs/img/visual3/fases/3_pinos_plaza_edificios_remontes.png](docs/img/visual3/fases/3_pinos_plaza_edificios_remontes.png).
+
+**Fase 4, lo que se juega y el tiempo** (pistas, nevada, nube y «+5 €»):
+
+- **Lo que se ve:** cada pista con su sombra lavanda en la nieve, abajo a la derecha; la nevada,
+  con el velo azul violeta y copos blanco cálido con el borde lavanda; la nube, crema, con el borde
+  lavanda, la panza lavanda y la luz dorada arriba a la izquierda; y el «+5 €» de cada toque en la
+  Taquilla, con un contorno blanco cálido. Los esquiadores y la cola no cambian.
+- **Coste:** con la cámara quieta, el grabado igual que en la fase 3 y el pintado en la CPU, un
+  1–4 % más (6,0–6,4 ms frente a 5,8–6,3, en la misma tanda): la sombra de las pistas, que se pinta
+  sin antialias (con él, era un 15 % más). Unos 15–18 % más que al empezar la mejora visual 3.
+- **Tests nuevos:** la sombra de las pistas, del lado contrario al sol, cerca y suave, y los
+  esquiadores sobre cada pista con esa sombra y con el velo de la nevada (`SlopeLookTest`); la
+  nube y los copos sobre todo lo que pueden tener detrás, la etiqueta de la nube y el «+5 €» sobre
+  su contorno (`PaletteTest`). Y una captura nueva, `montana_13_toque_taquilla.png`
+  (`PhoneShotsTest`).
+- **Antes y después:** [docs/img/visual3/fases/4_pistas_nevada_nube.png](docs/img/visual3/fases/4_pistas_nevada_nube.png).
 
 ## Limitaciones conocidas
 

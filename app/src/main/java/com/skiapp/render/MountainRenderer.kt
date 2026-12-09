@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
@@ -112,6 +114,17 @@ class MountainRenderer(private val density: Float) {
     /** La sombra que proyectan los edificios y el lado en sombra de las cabinas: lavanda, no gris. */
     private val buildingShadow = Palette.CastShadow.copy(alpha = 0.3f)
     private val cabinShadow = Palette.CastShadow.copy(alpha = CABIN_SHADE_ALPHA)
+    /**
+     * La sombra de las pistas, sin antialias: el borde de dentro queda bajo el borde blanco de la
+     * pista y el de fuera es un lavanda suave sobre la nieve, así que no se nota, y en la CPU cuesta
+     * bastante menos.
+     */
+    private val slopeShadow = Paint().apply {
+        color = Palette.CastShadow.copy(alpha = SLOPE_SHADOW_ALPHA)
+        isAntiAlias = false
+    }
+    /** El contorno del «+5 €», en blanco cálido: se lee sobre la nieve, la plaza, las pistas y la luz dorada. */
+    private val floaterOutline = Stroke(dp(FLOATER_OUTLINE_DP), join = StrokeJoin.Round)
     /**
      * La luz cálida de las ventanas en la nieve de alrededor, y la de la Taquilla, más grande y dorada.
      * Centradas en (0, 0): se dibujan trasladadas, así no se crea un degradado en cada frame.
@@ -342,11 +355,10 @@ class MountainRenderer(private val density: Float) {
             }
             val lay = f.layout ?: continue
             val rise = dp(38f) * (1f - (1f - p) * (1f - p))
-            drawText(
-                lay,
-                topLeft = Offset(f.x - lay.size.width / 2f, f.y - lay.size.height - dp(14f) - rise),
-                alpha = 1f - p * p,
-            )
+            val at = Offset(f.x - lay.size.width / 2f, f.y - lay.size.height - dp(14f) - rise)
+            val fade = 1f - p * p
+            drawText(lay, Palette.Snow, at, fade, drawStyle = floaterOutline)
+            drawText(lay, Palette.AccentText, at, fade, drawStyle = Fill)
         }
     }
 
@@ -370,6 +382,10 @@ class MountainRenderer(private val density: Float) {
                 val half = Layout.slopeHalfWidthDp(level)
                 ensureRibbons(j, geos, geo, half, cam, wpd)
                 val outer = outerRibbons[j]
+                // Su sombra en la nieve, abajo a la derecha: la pista queda marcada en la ladera.
+                translate(dp(SLOPE_SHADOW_DX_DP), dp(SLOPE_SHADOW_DY_DP)) {
+                    drawContext.canvas.drawPath(casingRibbons[j], slopeShadow)
+                }
                 if (sel is Selection.Slope && sel.id == slot.id) {
                     drawPath(outer, selectHalo, style = stroke(dp(8f)))
                 }
@@ -1116,6 +1132,12 @@ class MountainRenderer(private val density: Float) {
         const val CASING_DP = 1f
         /** Opacidad de la cinta de su color: deja ver un poco lo que hay debajo (lo que cruza). */
         const val SLOPE_ALPHA = 0.88f
+        /** La sombra de las pistas en la nieve: lo opaca que es y dónde cae, a la derecha y abajo (dp). */
+        const val SLOPE_SHADOW_ALPHA = 0.2f
+        const val SLOPE_SHADOW_DX_DP = 0.8f
+        const val SLOPE_SHADOW_DY_DP = 1.3f
+        /** El contorno del «+5 €» (dp). */
+        const val FLOATER_OUTLINE_DP = 3f
         /** Medio ancho mínimo de una cinta (dp): en las puntas de las estrechas solo queda el borde. */
         private const val MIN_HALF_DP = 0.3f
         /** Brazo de control de un cuarto de círculo con una curva cúbica (por unidad de radio). */

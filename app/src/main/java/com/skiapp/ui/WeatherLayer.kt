@@ -118,27 +118,33 @@ fun CloudLayer(cloudLeft: Double, onCatch: () -> Unit, modifier: Modifier = Modi
     }
 }
 
-/** Nube plana: tres círculos sobre una base redondeada, con borde suave y sombra. */
+/**
+ * Nube pintada: tres círculos sobre una base redondeada, crema, con la panza lavanda debajo. El
+ * borde, lavanda y marcado, porque se toca; dentro, la luz dorada del sol arriba a la izquierda.
+ */
 private fun DrawScope.drawCloud() {
     val u = size.width / 92f
-    fun shape(color: Color, grow: Float, dy: Float) {
-        drawCircle(color, 17f * u + grow, Offset(28f * u, 30f * u + dy))
-        drawCircle(color, 21f * u + grow, Offset(47f * u, 22f * u + dy))
-        drawCircle(color, 16f * u + grow, Offset(66f * u, 30f * u + dy))
+    fun shape(color: Color, grow: Float, dx: Float, dy: Float) {
+        drawCircle(color, 17f * u + grow, Offset(28f * u + dx, 30f * u + dy))
+        drawCircle(color, 21f * u + grow, Offset(47f * u + dx, 22f * u + dy))
+        drawCircle(color, 16f * u + grow, Offset(66f * u + dx, 30f * u + dy))
         drawRoundRect(
             color,
-            topLeft = Offset(11f * u - grow, 26f * u - grow + dy),
+            topLeft = Offset(11f * u - grow + dx, 26f * u - grow + dy),
             size = Size(70f * u + 2 * grow, 22f * u + 2 * grow),
             cornerRadius = CornerRadius(11f * u + grow),
         )
     }
-    shape(Palette.Shadow, 0f, 3f * u)
-    shape(Palette.Dashed, 1.5f * u, 0f)
-    shape(Palette.Snow, 0f, 0f)
+    shape(Palette.CloudUnder, 1.4f * u, 0.8f * u, 2.4f * u)
+    shape(Palette.FlakeHalo, 1.2f * u, 0f, 0f)
+    shape(Palette.CloudRim, 0f, 0f, 0f)
+    // La crema, algo más pequeña y movida hacia abajo a la derecha: deja ver el dorado arriba a la izquierda.
+    shape(Palette.Cloud, -1.2f * u, 1.2f * u, 1.2f * u)
 }
 
 /**
- * Nevada: un velo gris muy suave y copos blancos cayendo sobre la montaña. Entra y sale en 300 ms.
+ * Nevada: un velo azul violeta muy suave y copos blanco cálido, con su borde lavanda, cayendo sobre
+ * la montaña. Entra y sale en 300 ms.
  * Los copos se calculan con el tiempo, sin estado ni objetos nuevos por frame.
  */
 @Composable
@@ -158,13 +164,13 @@ fun SnowLayer(snowing: Boolean, modifier: Modifier = Modifier) {
     }
     Canvas(modifier.fillMaxSize()) {
         val a = alpha
-        drawRect(Palette.Ink.copy(alpha = VEIL_ALPHA * a))
+        drawRect(Palette.Veil.copy(alpha = VEIL_ALPHA * a))
         val t = time.floatValue
         val dp = density
         val w = size.width
         val h = size.height + 8f * dp
-        val edge = Palette.Muted.copy(alpha = 0.3f * a)
-        val white = Color.White.copy(alpha = a)
+        val edge = Palette.FlakeHalo.copy(alpha = FLAKE_HALO_ALPHA * a)
+        val white = Palette.Flake.copy(alpha = a)
         for (i in 0 until FLAKES) {
             val y = (flakes.y0[i] * h + t * flakes.speed[i] * dp) % h - 4f * dp
             val sway = sin(t * flakes.sway[i] + flakes.phase[i]) * flakes.amp[i] * dp
@@ -197,6 +203,8 @@ private val CLOUD_HEIGHT = 52.dp
 private val CLOUD_TOP = 100.dp
 private const val MAX_INTERPOLATION_SECONDS = 0.15
 private const val FLAKES = 70
-private const val VEIL_ALPHA = 0.09f
+/** Lo que se ve el velo de la nevada y el borde lavanda de los copos. */
+internal const val VEIL_ALPHA = 0.1f
+internal const val FLAKE_HALO_ALPHA = 0.6f
 /** Deriva lateral de los copos (dp/s). */
 private const val WIND = 8f

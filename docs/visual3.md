@@ -2,7 +2,8 @@
 
 **Estado:** elegida la dirección A, llevada más lejos que el color (apartado 6). Hechas la fase 1
 (la paleta pintada y sus tests), la fase 2 (el cielo, la luz y las montañas, con el fondo guardado
-en cuadros: apartado 8) y la fase 3 (los pinos, la plaza, los edificios y los remontes: apartado 9).
+en cuadros: apartado 8), la fase 3 (los pinos, la plaza, los edificios y los remontes: apartado 9)
+y la fase 4 (las pistas, la nevada, la nube y el «+5 €»: apartado 10).
 
 Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
 degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
@@ -524,3 +525,63 @@ Con `RenderCostTest`, alternando la fase 2 (61c7392) y esta, dos veces cada una:
 
 Pasan todos los tests (JVM y `-PuiTests`). Antes y después, a 360 dp:
 [docs/img/visual3/fases/3_pinos_plaza_edificios_remontes.png](img/visual3/fases/3_pinos_plaza_edificios_remontes.png).
+
+## 10. Fase 4: las pistas, la nevada, la nube y el «+5 €»
+
+Lo que se juega, con el borde marcado, y la nevada, con la luz de la tarde. Los esquiadores y la
+cola no cambian: tienen sus colores desde la fase 1 (el punto azul noche con su aro blanco cálido;
+la cola, con su naranja y su rojo, que no usa nada más).
+
+- **Las pistas** dejan su sombra en la nieve: lavanda y suave, abajo a la derecha (0,8 × 1,3 dp),
+  como los pinos y los edificios. La pista se despega de la ladera, y donde cruza otra, su sombra
+  cae también sobre la de abajo. Se pinta sin antialias: el borde de dentro queda bajo el borde
+  blanco de la pista y el de fuera apenas se ve, y así cuesta mucho menos (ver «Coste»).
+- **La nevada**: el velo, azul violeta en vez de gris (al 10 %), y los copos, blanco cálido con el
+  borde lavanda (al 60 %). Sobre la nieve más clara, un copo se ve igual que antes (1,6:1).
+- **La nube**: crema, con el borde lavanda marcado (se toca), la panza lavanda debajo y, dentro, la
+  luz dorada del sol arriba a la izquierda. Su etiqueta azul sigue en AA (4,9:1).
+- **El «+5 €»** de cada toque en la Taquilla lleva un contorno blanco cálido de 3 dp: se lee igual
+  sobre la plaza, la nieve o una pista (4,9:1; antes, sobre la plaza, 4,3:1).
+- **Una captura nueva**, `montana_13_toque_taquilla.png` (`PhoneShotsTest`): un toque en la
+  Taquilla, con el «+5 €» subiendo.
+
+### Coste
+
+Con `RenderCostTest`, alternando la fase 3 (b4772a8) y esta, dos veces cada una:
+
+| Por frame | Fase 3 | Fase 4 |
+|---|---|---|
+| Cámara quieta: grabado, de media | 204–288 µs | 212–240 µs |
+| Cámara quieta: grabado, el frame típico | 195–269 µs | 201–231 µs |
+| Cámara quieta: pintado | 5,8–6,3 ms | 6,0–6,4 ms |
+| Cámara en marcha: grabado, el frame típico | 550–648 µs | 563–683 µs |
+| Cámara en marcha: el peor frame grabado | 35–37 ms | 31–41 ms |
+| Cámara en marcha: pintado | 32,4–35,5 ms | 32,0–35,6 ms |
+
+- Esta vez la máquina iba algo más lenta: la fase 3 se pinta en 5,8–6,3 ms (al medirla en su fase,
+  en 5,6–5,8). Por eso se compara en la misma tanda: el pintado sube un 1–4 % y el grabado es el
+  mismo. Respecto al principio de la mejora visual 3, unos 15–18 % más: dentro del 25 %.
+- Con antialias, la sombra de las pistas costaba un 15 % más de pintado (6,8 ms frente a 5,9, en
+  una ronda): por eso se pinta sin él.
+- La nevada y la nube no las mide `RenderCostTest`, porque van en una capa encima de la montaña.
+  La nevada dibuja lo mismo que antes, con otros colores, y la nube, una forma más.
+- En el frame típico se siguen creando 64 bytes. El contorno del «+5 €» es un trazo ya hecho.
+
+### Tests
+
+- **`SlopeLookTest`**:
+  - la sombra de una pista cae del lado contrario al sol, a 2 dp como mucho, y es suave: se ve en
+    la nieve (1,3:1) pero es más clara que la ladera en sombra;
+  - los esquiadores se siguen viendo sobre cada pista con la sombra de otra pista encima y con el
+    velo de la nevada: el punto o su aro, a 3:1 o más.
+- **`PaletteTest`**:
+  - la nube se separa de todo lo que puede tener detrás (el cielo, las montañas, la nieve y la
+    plaza) por su crema o por su borde, a 1,5:1 o más;
+  - un copo se ve por su borde sobre esos mismos fondos, a 1,5:1 o más;
+  - la etiqueta de la nube, a 4,9:1; la panza, más oscura que la crema, y la luz dorada, que se ve
+    sobre ella;
+  - el «+5 €», a 4,9:1 sobre su contorno, que sale de 1 a 2 dp de cada letra.
+- Siguen pasando `DotRules`, `LiftLookTest`, `BaseLookTest` y `SceneryLookTest`.
+
+Pasan todos los tests (JVM y `-PuiTests`). Antes y después, a 360 dp:
+[docs/img/visual3/fases/4_pistas_nevada_nube.png](img/visual3/fases/4_pistas_nevada_nube.png).

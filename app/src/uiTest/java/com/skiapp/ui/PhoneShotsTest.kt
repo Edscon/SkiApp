@@ -3,10 +3,12 @@ package com.skiapp.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.skiapp.R
@@ -31,11 +33,12 @@ import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 
 /**
- * Las 12 situaciones de [MountainSituations] en la pantalla entera (HUD, montaña y panel), al tamaño
- * de un móvil: 392×850 dp, o el de `-Pscreen=w360dp-h640dp` ([ScreenSizeRule]). De cada una guarda
- * la pantalla (`movil_NN_nombre.png`) y solo la montaña (`montana_NN_nombre.png`), del tamaño que
- * tiene entre el HUD y el panel. Sirven para comparar el dibujo antes y después de cambiarlo. Lo
- * seleccionado no se dibuja: abriría su ficha encima de la montaña. Solo con `-PuiTests`.
+ * Las 12 situaciones de [MountainSituations], y un toque en la Taquilla, en la pantalla entera
+ * (HUD, montaña y panel), al tamaño de un móvil: 392×850 dp, o el de `-Pscreen=w360dp-h640dp`
+ * ([ScreenSizeRule]). De cada una guarda la pantalla (`movil_NN_nombre.png`) y solo la montaña
+ * (`montana_NN_nombre.png`), del tamaño que tiene entre el HUD y el panel. Sirven para comparar el
+ * dibujo antes y después de cambiarlo. Lo seleccionado no se dibuja: abriría su ficha encima de la
+ * montaña. Solo con `-PuiTests`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -51,9 +54,9 @@ class PhoneShotsTest {
     private val dir = File(System.getProperty("skiapp.screenshotDir") ?: "build/screenshots").apply { mkdirs() }
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
-    /** Una partida quieta: la pantalla se dibuja, pero no se compra nada. */
-    private class StillGame : GameActions {
-        override fun tapTicket() = 0.0
+    /** Una partida quieta: la pantalla se dibuja, pero no se compra nada. Un toque en la Taquilla da [income]. */
+    private class StillGame(private val income: Double = 0.0) : GameActions {
+        override fun tapTicket() = income
         override fun buyGenerator(id: String, mode: BuyMode) = false
         override fun buyService(id: String, mode: BuyMode) = false
         override fun buyLift(id: String) = false
@@ -84,8 +87,16 @@ class PhoneShotsTest {
         return Achievements.update(Unlocks.update(s, eco), eco).copy(introSeen = true, summitTipSeen = true)
     }
 
-    /** Dibuja [situation] y guarda la pantalla y la montaña. Devuelve el fichero de la montaña. */
-    private fun shot(situation: Situation): File {
+    /**
+     * Dibuja [situation] y guarda la pantalla y la montaña con el nombre [name]. Justo antes de
+     * capturar hace [last] (un toque, por ejemplo). Devuelve el fichero de la montaña.
+     */
+    private fun shot(
+        situation: Situation,
+        name: String = situation.name,
+        game: GameActions = StillGame(),
+        last: () -> Unit = {},
+    ): File {
         var current by mutableStateOf(revealed(situation.state))
         val notice = if (situation.intro) {
             Notice.StationOpened(Stations.great.id, GameEngine.crystalBonus(current.progress.crystalsEarned))
@@ -95,7 +106,7 @@ class PhoneShotsTest {
             SkiTheme {
                 // Sin lo seleccionado: en la pantalla de verdad, abre su ficha encima de la montaña (el
                 // halo se ve en MountainScreenshotTest).
-                GameScreen(current, Economy.of(current), StillGame(), notice = notice)
+                GameScreen(current, Economy.of(current), game, notice = notice)
             }
         }
         repeat(situation.frames) { compose.mainClock.advanceTimeByFrame() }
@@ -109,7 +120,8 @@ class PhoneShotsTest {
             compose.onRoot().captureToImage()
             repeat(situation.framesAfter) { compose.mainClock.advanceTimeByFrame() }
         }
-        val phone = File(dir, "movil_${situation.name}.png")
+        last()
+        val phone = File(dir, "movil_$name.png")
         compose.onRoot().captureRoboImage(phone.path)
         // La montaña se recorta de la pantalla: con una ficha abierta (otra ventana), la captura del
         // nodo sería la de toda la pantalla, ficha incluida.
@@ -119,7 +131,7 @@ class PhoneShotsTest {
         val top = b.top.roundToInt().coerceIn(0, image.height - 1)
         val w = (b.right.roundToInt() - left).coerceAtMost(image.width - left)
         val h = (b.bottom.roundToInt() - top).coerceAtMost(image.height - top)
-        val mountain = File(dir, "montana_${situation.name}.png")
+        val mountain = File(dir, "montana_$name.png")
         ImageIO.write(image.getSubimage(left, top, w, h), "png", mountain)
         return mountain
     }
@@ -199,5 +211,20 @@ class PhoneShotsTest {
         val left = (cam.sx(lift.bottom.x) - w / 2f).toInt().coerceIn(0, image.width - w)
         val top = (cam.sy(map.plazaTop) - h / 2f).toInt().coerceIn(0, image.height - h)
         ImageIO.write(image.getSubimage(left, top, w, h), "png", File(dir, "zoom_${sit.name}.png"))
+    }
+
+    /**
+     * Un toque en la Taquilla de la primera partida: el «+5 €» sube sobre la plaza y la nieve, con
+     * su contorno claro (`montana_13_toque_taquilla.png`).
+     */
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun toqueTaquilla() {
+        shot(MountainSituations.inicio, name = "13_toque_taquilla", game = StillGame(income = 5.0)) {
+            compose.onNodeWithContentDescription(context.getString(R.string.a11y_mountain))
+                .performCustomAccessibilityActionWithLabel(context.getString(R.string.a11y_sell))
+            // Una quinta parte de su vida: ya ha subido un poco y aún no se apaga.
+            repeat(10) { compose.mainClock.advanceTimeByFrame() }
+        }
     }
 }
