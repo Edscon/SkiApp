@@ -38,6 +38,9 @@ object Palette {
     /** La ladera en sombra, lavanda, y su parte de abajo, más cálida por la luz que rebota en la nieve. */
     val MountainShadow = Color(0xFFB9B1E0)
     val ShadowLow = Color(0xFFD3C5E8)
+    /** Las pinceladas de la sombra: más honda, violeta, y más fría, azul. */
+    val ShadowDeep = Color(0xFFA69ED8)
+    val ShadowCool = Color(0xFFA8B5E8)
     /** El borde entre la luz y la sombra, coral. */
     val Terminator = Color(0xFFF4A3A0)
     /** La luz de borde de la cresta, dorada. */
@@ -146,19 +149,18 @@ object Palette {
         Difficulty.PARK -> Park
     }
 
-    /** Franjas del cielo de la montaña: parece un degradado y cuesta casi lo mismo que un color liso. */
-    const val SKY_BANDS = 14
+    /**
+     * Tonos con los que se hace el degradado del cielo, mezclados en Oklab ([skyAt]): así el paso del
+     * lavanda al albaricoque no se agrisa por el camino.
+     */
+    const val SKY_STOPS = 8
     /** Dónde está [SkyMid] entre [SkyTop] y [SkyLow] (0 arriba, 1 abajo). */
     const val SKY_MID_AT = 0.55f
-    private val skyBands = Array(SKY_BANDS) { skyAt(it / (SKY_BANDS - 1f)) }
 
     /** El cielo a la altura [t] (0 arriba, 1 abajo), mezclado en Oklab entre sus tres tonos. */
     fun skyAt(t: Float): Color =
         if (t <= SKY_MID_AT) lerp(SkyTop, SkyMid, t / SKY_MID_AT)
         else lerp(SkyMid, SkyLow, (t - SKY_MID_AT) / (1f - SKY_MID_AT))
-
-    /** La franja [k] del cielo, de arriba abajo. */
-    fun skyBand(k: Int): Color = skyBands[k]
 
     /**
      * Todos los colores que se pintan en la montaña salvo los de la cola, por su nombre: para los
@@ -169,7 +171,8 @@ object Palette {
             "SkyTop" to SkyTop, "SkyMid" to SkyMid, "SkyLow" to SkyLow, "SunGlow" to SunGlow,
             "FarRange" to FarRange, "FarRangeLow" to FarRangeLow, "BackMountain" to BackMountain,
             "BackMountainLow" to BackMountainLow, "SnowTop" to SnowTop, "SnowLit" to SnowLit, "SnowLow" to SnowLow,
-            "Snow" to Snow, "MountainShadow" to MountainShadow, "ShadowLow" to ShadowLow, "Terminator" to Terminator,
+            "Snow" to Snow, "MountainShadow" to MountainShadow, "ShadowLow" to ShadowLow,
+            "ShadowDeep" to ShadowDeep, "ShadowCool" to ShadowCool, "Terminator" to Terminator,
             "Rim" to Rim, "Sparkle" to Sparkle, "Plaza" to Plaza, "BankShadow" to BankShadow, "BankShade" to BankShade,
             "Walkway" to Walkway, "Pine" to Pine, "PineShade" to PineShade, "Trunk" to Trunk, "PineSnow" to PineSnow,
             "PineSnowShade" to PineSnowShade, "Building" to Building, "BuildingTop" to BuildingTop,

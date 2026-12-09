@@ -6,8 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * El fondo de la montaña (fase 4 de la mejora visual 2): el cielo en franjas, la cordillera
- * lejana, los pinos nevados y el borde de la plaza. Es fondo y no toca los puntos; estos tests
+ * El fondo de la montaña (fase 4 de la mejora visual 2, pintado en la 3): el cielo en degradado,
+ * la cordillera lejana, los pinos nevados y el borde de la plaza. Es fondo y no toca los puntos; estos tests
  * guardan que se siga leyendo como se pensó.
  */
 class SceneryLookTest {
@@ -17,11 +17,13 @@ class SceneryLookTest {
         // La nieve de las cimas sobre el cielo de arriba: antes, sobre el cielo liso, 1,13:1.
         val snowOnSky = contrast(Palette.SnowTop, Palette.SkyTop)
         assertTrue("la nieve sobre el cielo, $snowOnSky:1", snowOnSky >= 1.35f)
-        // Las franjas van de la más azul a la más clara, sin saltos atrás, pasando por el tono de en medio.
-        assertEquals(Palette.SkyTop, Palette.skyBand(0))
-        assertEquals(Palette.SkyLow, Palette.skyBand(Palette.SKY_BANDS - 1))
-        for (k in 1 until Palette.SKY_BANDS) {
-            assertTrue("franja $k", Palette.skyBand(k).luminance() > Palette.skyBand(k - 1).luminance())
+        // El cielo va del más azul al más claro, sin saltos atrás, pasando por el tono de en medio.
+        assertEquals(Palette.SkyTop, Palette.skyAt(0f))
+        assertEquals(Palette.SkyLow, Palette.skyAt(1f))
+        for (k in 1 until Palette.SKY_STOPS) {
+            val t = k / (Palette.SKY_STOPS - 1f)
+            val before = (k - 1) / (Palette.SKY_STOPS - 1f)
+            assertTrue("cielo a $t", Palette.skyAt(t).luminance() > Palette.skyAt(before).luminance())
         }
         // Lo de más lejos, más claro: la cordillera, las montañas del fondo y la nieve.
         assertTrue(Palette.FarRange.luminance() > Palette.BackMountain.luminance())

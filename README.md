@@ -509,10 +509,12 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   Estación con los Picos, 387 puntos): el `prewarm` tarda unos 23 ms y un paso de frame, 14 µs.
   «Ingresos ahora» cuesta 3–5 µs por tarjeta, y leerlo de la caché, 0,2–0,3 µs.
 - **El dibujo, medido en la JVM** (`RenderCostTest`, con `-PuiTests`), con la misma estación en el
-  lienzo de la montaña de un móvil de 392 × 850: `renderer.draw` graba el frame en unos 230–250 µs
-  (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 6,0–6,3 ms (en el móvil lo pinta
-  la GPU, en otro hilo). `sim.step` no crea ningún objeto. `renderer.draw` crea unos 200–240 bytes:
-  los del `VectorPainter` de Compose al pintar los iconos de los edificios.
+  lienzo de la montaña de un móvil de 392 × 850: con la cámara quieta, `renderer.draw` graba el
+  frame en unos 160–180 µs (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 4,7 ms
+  (en el móvil lo pinta la GPU, en otro hilo). Mientras se mueve la cámara, el frame típico se graba
+  en unos 0,5 ms, y los dos o tres primeros, en unos 27 ms: pintan los cuadros del fondo (ver
+  [Mejora visual 3](#mejora-visual-3)). `sim.step` no crea ningún objeto. `renderer.draw` crea unos
+  200–240 bytes: los del `VectorPainter` de Compose al pintar los iconos de los edificios.
 - **El `prewarm` no se ha tocado.** Con menos segundos o pasos más largos, la estación se vería
   distinta al abrir (otros puntos en otros sitios), y la regla era cambiarlo solo si la imagen
   quedaba igual. En un móvil puede tardar varias veces más que en la JVM, así que conviene medirlo
@@ -1385,6 +1387,23 @@ lo que se toca (el anillo del primer toque y el cartel de una zona que ya se pue
 naranja y el rojo son solo de la cola. Test nuevo, `PaletteTest`: nada a ΔE 0,09 o menos de los
 colores de la cola, la luz cálida y la sombra fría sin grises neutros, las dificultades distintas
 entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre seis fondos.
+
+**Fase 2, cielo, luz y montañas** (`Backdrop.kt` y `Brushwork.kt`):
+
+- **Lo que se ve:** el cielo en degradado con el sol; lo lejano, más azul y con el borde deshecho;
+  la nieve al sol en degradado y la sombra lavanda; el borde coral entre las dos; la luz de borde
+  dorada; destellos; una textura de pincel suave; y pinceladas que siguen la ladera.
+- **Cómo se dibuja:** todo se pinta una vez en un cuadro (un bitmap) y en cada frame solo se dibuja
+  el cuadro. Mientras se mueve la cámara, en vez de pintarlo en directo (lo elegido, que costaba 8
+  veces más), se funden dos cuadros pintados al empezar. Se ve igual y no hay salto al parar.
+- **Coste:** con la cámara quieta, lo mismo que en la fase 1: 163–179 µs grabado y 4,7 ms
+  pintado por frame (en la fase 1, 160–192 µs y 4,8–5,5 ms). Con la cámara en marcha, el frame
+  típico se graba en 0,5 ms (0,4–0,5 en la fase 1), pero los dos o tres primeros pintan un cuadro
+  cada uno: unos 27 ms en la CPU. El detalle, en el apartado 8 de [docs/visual3.md](docs/visual3.md).
+- **Tests nuevos:** `BackdropTest` (el cuadro es igual que en directo, cuándo se pinta, el margen que
+  se desvanece y que no se vea el borde de ningún cuadro), `CameraTest` (la cámara se para justo
+  donde el fondo pintó su cuadro) y `BrushworkTest`.
+- **Antes y después:** [docs/img/visual3/fases/2_cielo_luz_montanas.png](docs/img/visual3/fases/2_cielo_luz_montanas.png).
 
 ## Limitaciones conocidas
 

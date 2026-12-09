@@ -1,7 +1,8 @@
 # Mejora visual 3: estilo pintado
 
-**Estado:** elegida la dirección A, llevada más lejos que el color (apartado 6). Fase 1 hecha: la
-paleta pintada y sus tests.
+**Estado:** elegida la dirección A, llevada más lejos que el color (apartado 6). Hechas la fase 1
+(la paleta pintada y sus tests) y la fase 2 (el cielo, la luz y las montañas, con el fondo guardado
+en cuadros: apartado 8).
 
 Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
 degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
@@ -310,7 +311,8 @@ llevada más lejos:
 - **La interfaz**, incluida (fase 5).
 - **La Taquilla, dorada** con el icono en tinta, y el texto del principio dirá «dorada».
 - **La textura de pincel**, sí.
-- **Mientras se mueve la cámara**, en directo (lo recomendado en la parada).
+- **Mientras se mueve la cámara**, en directo (lo recomendado en la parada). En la fase 2 se
+  cambió por dos cuadros fundidos, que se ven igual y cuestan mucho menos (apartado 8).
 
 Lo que no cambia: el juego y la economía, los sitios de todo, las reglas de lectura (los puntos se
 ven en cada pista, la cola tiene su naranja y su rojo, la dificultad va por color y símbolo, el
@@ -350,3 +352,113 @@ Tests:
 Pasan todos los tests (JVM y `-PuiTests`). Solo cambian colores, así que el coste no cambia: se
 mide a partir de la fase 2.
 
+## 8. Fase 2: el cielo, la luz y las montañas
+
+El fondo está ahora en `render/Backdrop.kt`, y las pinceladas, en `render/Brushwork.kt`.
+`MountainRenderer` solo le pide que se dibuje.
+
+Lo que se ve:
+
+- **El cielo**, en degradado de azul arriba a albaricoque abajo (8 paradas en Oklab). Lleva el
+  resplandor del sol arriba a la izquierda, unas pinceladas de nube, rayos muy suaves y motas de luz.
+- **Lo lejano**: la cordillera y las montañas del fondo, más azules y más claras, con el borde
+  deshecho.
+- **La montaña**:
+  - la nieve al sol, en degradado, melocotón en las cimas;
+  - la sombra lavanda, más cálida abajo por la luz que rebota;
+  - una textura de pincel muy suave, hecha con código y siempre la misma;
+  - el borde coral entre la luz y la sombra;
+  - la luz de borde dorada en la cresta que mira al sol, y un filo fino en la otra;
+  - destellos de cuatro puntas en la nieve al sol, cerca de la cresta.
+- **Las pinceladas**: manchas de 3 a 6 trazos que siguen la pendiente de la ladera. Son cálidas al
+  sol y frías en la sombra, con algún trazo de otro tono. Bajo el velo no hay: la montaña cerrada
+  queda lisa, como lo lejano. Con la cámara cerca crecen algo, menos que la montaña.
+- **La colina de delante**, con su textura, su borde coral y sus pinceladas.
+- **La plaza**, con el borde de nieve y una sombra suave debajo.
+
+Los pinos, los edificios y los remontes siguen como en la fase 1: son de la fase 3.
+
+### Cómo se dibuja: cuadros
+
+Pintar todo esto en cada frame es caro (apartado 5). Por eso:
+
+- **Con la cámara quieta**, el fondo entero (menos la plaza) se pinta una vez en un bitmap, un
+  cuadro, y en cada frame solo se dibuja el cuadro. Se pinta otro si cambia el encuadre, el tamaño,
+  la estación o la zona abierta. La plaza va siempre en directo: es lo que pisan las colas.
+- **Mientras se mueve la cámara** (1,6 s al abrir una zona, 4 s al llegar a una estación):
+  - el cielo y la luz se pintan en directo, porque están quietos en la pantalla;
+  - la montaña sale de dos cuadros, el de donde viene y el de donde se parará, los dos con el velo
+    de ahora. Se mueven con la cámara y se funden poco a poco;
+  - se pintan al empezar, uno en cada uno de los dos primeros frames: el segundo aún no se ve,
+    porque la cámara casi no se ha movido;
+  - cada uno lleva 32 dp de montaña alrededor, y el que va encima (el más pequeño) se desvanece en
+    ese margen: así no se ve su borde;
+  - al llegar a una estación va encima, además, la montaña entera sin velo, que se apaga mientras
+    baja la cámara: así vuelve el velo poco a poco. Son tres cuadros, uno por frame, mientras dura
+    el destello blanco;
+  - al parar, el cuadro entero se hace con la montaña ya pintada, el cielo y la luz: la montaña no
+    se vuelve a pintar.
+
+En el apartado 6 se eligió pintar en directo mientras se mueve la cámara. Con todo el estilo puesto,
+costaba demasiado: unas 8 veces más pintado y 2,7 veces más grabado que antes, y unos 4,8 KB nuevos
+en cada frame. Con los dos cuadros se ve igual y no hay salto al parar. Lo único distinto es que,
+mientras dura el movimiento, los pinos y las pinceladas se ven un momento a dos tamaños: van en dp,
+y cada cuadro los tiene a la medida de su encuadre.
+
+### Coste
+
+Con `RenderCostTest` en la Gran Estación con los Picos, alternando la fase 1 (9f1866c) y esta, dos
+veces cada una:
+
+| Por frame | Fase 1 | Fase 2 |
+|---|---|---|
+| Cámara quieta: grabado, de media | 160–192 µs | 163–179 µs |
+| Cámara quieta: grabado, el frame típico | 152–185 µs | 154–170 µs |
+| Cámara quieta: pintado | 4,8–5,5 ms | 4,7 ms |
+| Cámara en marcha: grabado, el frame típico | 405–474 µs | 497–535 µs |
+| Cámara en marcha: grabado, de media | 402–475 µs | 934–976 µs |
+| Cámara en marcha: el peor frame grabado | 0,7–1,8 ms | 27–28 ms |
+| Cámara en marcha: pintado | 4,8–5,4 ms | 30,5–30,6 ms |
+| Cámara en marcha: bytes nuevos, de media (el típico) | 64–67 (64) | 2870 (64) |
+
+- **Con la cámara quieta** cuesta lo mismo que en la fase 1, y el pintado, algo menos: todo el
+  estilo va en el cuadro. Queda dentro del 25 %.
+- **Con la cámara en marcha**, el frame típico cuesta algo más (0,5 ms frente a 0,4–0,5). Los que
+  suben la media son los que pintan un cuadro: unos 27 ms cada uno, en la CPU y en el hilo
+  principal. Son los dos primeros frames de cada movimiento (tres al llegar a una estación) y, al
+  parar, uno más corto, el que junta la montaña con el cielo y la luz. Al principio eran 72–85 ms:
+  bajaron al pintar un cuadro por frame en vez de todos a la vez, al no volver a pintar la montaña
+  al parar y al poner la textura en píxeles enteros (así no se interpola, que es lo caro). Si en
+  algún móvil se nota el tirón al empezar a moverse, el paso siguiente sería pintar los cuadros en
+  otro hilo.
+- **El pintado en marcha** es el de la CPU de la JVM: el cielo y la luz en directo y los cuadros
+  escalados. En el móvil eso lo hace la GPU, en otro hilo; aquí sirve para comparar. Pintando la
+  montaña en directo eran unas 8 veces el de la fase 1; con los cuadros, unas 6.
+- **Los bytes** de media son los de los bitmaps nuevos, en esos mismos frames; en el frame típico,
+  64, como antes.
+
+### Tests
+
+- **`BackdropTest`** (nuevo, con `-PuiTests`):
+  - el cuadro es igual que el fondo pintado en directo, en cada estación y zona, y es un fondo
+    pintado: más de 2000 tonos por encima de la plaza;
+  - con la cámara quieta no se pinta otro cuadro; sí uno al cambiar la zona, el tamaño o la
+    estación;
+  - al abrir una zona se pintan dos cuadros al empezar, uno por frame, y uno al parar; al llegar a
+    una estación, tres y uno. El principio y el final se ven como en directo, salvo el redondeo de
+    juntar la montaña con el cielo (8 niveles de 255 como mucho);
+  - el cuadro de encima es transparente en su borde y entero donde empieza el lienzo;
+  - al moverse no se ve el borde de ningún cuadro: ni un salto al cruzarlo (un hueco o un cuadro
+    fuera de sitio) ni un velo distinto dentro y fuera (los cuadros juntados en mal orden).
+- **`CameraTest`** (nuevo): al abrir una zona y al llegar a una estación, la cámara empieza donde
+  dice `startView` y se para justo donde dice `restView`, sin un decimal de diferencia (si no, al
+  parar se pintaría otro cuadro); el fundido solo avanza, y en la pausa de la llegada no se mueve.
+- **`BrushworkTest`** (nuevo): las pinceladas son siempre las mismas; cada mancha va en la nieve de
+  su sitio y con el tono de su luz; siguen la ladera; y los destellos van en la nieve al sol, cerca
+  de la cresta.
+- **`PaletteTest`** cuenta los dos tonos nuevos de sombra (`ShadowDeep` y `ShadowCool`) y
+  **`SceneryLookTest`** mira el cielo nuevo.
+- **`RenderCostTest`** mide también con la cámara en marcha, y da el frame típico y el peor.
+
+Pasan todos los tests (JVM y `-PuiTests`). Antes y después, a 360 dp:
+[docs/img/visual3/fases/2_cielo_luz_montanas.png](img/visual3/fases/2_cielo_luz_montanas.png).

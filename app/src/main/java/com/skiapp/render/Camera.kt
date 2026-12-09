@@ -15,6 +15,7 @@ class Camera(private val map: MountainMap, initialZone: Int, intro: Boolean = fa
     private val from = FloatArray(4)
     private val to = FloatArray(4)
     private val cur = FloatArray(4)
+    private val view = FloatArray(3)
     private var progress = 1f
     private var zone = initialZone
     private var hold = 0f
@@ -44,6 +45,12 @@ class Camera(private val map: MountainMap, initialZone: Int, intro: Boolean = fa
     }
 
     val animating: Boolean get() = progress < 1f
+
+    /** Si es la llegada a una estación (la pausa con la montaña entera y la bajada). */
+    val arriving: Boolean get() = introTime >= 0f && progress < 1f
+
+    /** Cuánto se ha hecho del movimiento, ya suavizado: 0 al empezar (y en la pausa de la llegada), 1 al acabar. */
+    val blend: Float get() = easeInOut(progress)
 
     /** Destello blanco de la llegada a una estación (de 1 a 0). */
     val flash: Float get() = if (introTime < 0f) 0f else (1f - introTime / FLASH_SECONDS).coerceIn(0f, 1f)
@@ -79,6 +86,8 @@ class Camera(private val map: MountainMap, initialZone: Int, intro: Boolean = fa
         progress = min(1f, progress + dt / duration)
         val e = easeInOut(progress)
         for (i in 0..3) cur[i] = from[i] + (to[i] - from[i]) * e
+        // Al acabar, justo en su sitio: el encuadre en reposo es el mismo que el de [restView].
+        if (progress >= 1f) to.copyInto(cur)
     }
 
     /**
@@ -87,14 +96,19 @@ class Camera(private val map: MountainMap, initialZone: Int, intro: Boolean = fa
      * encaja en el resto.
      */
     fun fit(width: Float, height: Float, density: Float = 1f) {
-        val plaza = min(Layout.PLAZA_DP * density, height / 2f)
-        val rw = cur[2] - cur[0]
-        val rh = map.plazaTop - cur[1]
-        scale = min(width / rw, (height - plaza) / rh)
-        val visibleW = width / scale
-        left = (cur[0] + cur[2]) / 2f - visibleW / 2f
-        top = map.plazaTop - (height - plaza) / scale
+        fitRect(cur, map.plazaTop, width, height, density, view)
+        left = view[0]
+        top = view[1]
+        scale = view[2]
     }
+
+    /** Dónde se parará la cámara, en un lienzo de [width] × [height]: (izquierda, arriba, escala) en [out]. */
+    fun restView(width: Float, height: Float, density: Float, out: FloatArray) =
+        fitRect(to, map.plazaTop, width, height, density, out)
+
+    /** Dónde empezó el movimiento en curso (la montaña entera, en la llegada a una estación), como [restView]. */
+    fun startView(width: Float, height: Float, density: Float, out: FloatArray) =
+        fitRect(from, map.plazaTop, width, height, density, out)
 
     fun sx(x: Float): Float = (x - left) * scale
     fun sy(y: Float): Float = (y - top) * scale
@@ -105,6 +119,21 @@ class Camera(private val map: MountainMap, initialZone: Int, intro: Boolean = fa
         if (t < 0.5f) 4f * t * t * t else 1f - ((-2f * t + 2f).let { it * it * it }) / 2f
 
     companion object {
+        /**
+         * El encuadre del rectángulo de mapa [rect] (izquierda, arriba, derecha, abajo) en un lienzo de
+         * [width] × [height]: su izquierda, su arriba y su escala, en [out].
+         */
+        fun fitRect(rect: FloatArray, plazaTop: Float, width: Float, height: Float, density: Float, out: FloatArray) {
+            val plaza = min(Layout.PLAZA_DP * density, height / 2f)
+            val rw = rect[2] - rect[0]
+            val rh = plazaTop - rect[1]
+            val scale = min(width / rw, (height - plaza) / rh)
+            val visibleW = width / scale
+            out[0] = (rect[0] + rect[2]) / 2f - visibleW / 2f
+            out[1] = plazaTop - (height - plaza) / scale
+            out[2] = scale
+        }
+
         const val ZOOM_SECONDS = 1.6f
         /** Llegada a una estación: la montaña entera durante un momento y luego la bajada al valle. */
         const val INTRO_HOLD_SECONDS = 1.4f

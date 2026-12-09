@@ -6,7 +6,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isUnspecified
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
@@ -16,7 +15,6 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.TextLayoutResult
@@ -26,10 +24,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.skiapp.data.Difficulty
-import com.skiapp.data.Fill
 import com.skiapp.data.LiftTypeDef
 import com.skiapp.data.MountainMap
-import com.skiapp.data.P
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Lifts
@@ -91,14 +87,11 @@ class MountainRenderer(private val density: Float) {
 
     private val selectHalo = Palette.Ink.copy(alpha = 0.16f)
     private val badgeBack = Palette.Snow.copy(alpha = 0.8f)
-    /** El velo de las zonas cerradas: la bruma lavanda del cielo. */
-    private val fog = Palette.SkyMid.copy(alpha = 0.62f)
-    private val fogClear = Palette.SkyMid.copy(alpha = 0f)
-    /** Degradado del borde del velo, de alto fijo: se crea una vez y se dibuja desplazado. */
-    private var fogBrush: Brush? = null
+
+    /** El fondo pintado: el cielo, las montañas, los pinos, el velo y la plaza. */
+    private val backdrop = Backdrop(density)
 
     private val path = Path()
-    private val mountainPath = Path()
     private val glyph = Path()
     private val dashed = PathEffect.dashPathEffect(floatArrayOf(dp(5f), dp(4f)))
     private val dashedFine = PathEffect.dashPathEffect(floatArrayOf(dp(2.5f), dp(3.5f)))
@@ -118,20 +111,6 @@ class MountainRenderer(private val density: Float) {
     /** La sombra que proyectan los edificios: lavanda, no gris. */
     private val buildingShadow = Palette.CastShadow.copy(alpha = 0.3f)
     private val legendBack = Palette.Snow.copy(alpha = 0.85f)
-
-    /**
-     * El fondo que no cambia con la partida, guardado hecho para cada encuadre: la cordillera lejana
-     * y los pinos (troncos, copas y nieve), los de la colina del primer plano ([1]) y los demás
-     * ([0]). Solo se rehace si se mueve la cámara (al abrir una zona o al girar la pantalla) o
-     * cambia la estación.
-     */
-    private val farPath = Path()
-    private val pineTrunks = arrayOf(Path(), Path())
-    private val pineCrowns = arrayOf(Path(), Path())
-    private val pineSnow = arrayOf(Path(), Path())
-    private val pineAny = BooleanArray(2)
-    private var sceneryGeo: Geo? = null
-    private val sceneryCam = FloatArray(3)
 
     /** La leyenda de la escala de puntos en este frame: si sale, dónde (px) y su texto. */
     private var legendShown = false
@@ -220,42 +199,16 @@ class MountainRenderer(private val density: Float) {
         }
 
         // --- Fondo ---
-        ensureScenery(map, geos, cam)
+        // El cielo, las montañas con su luz, los pinos, el velo de las zonas cerradas (en la llegada a
+        // una estación se levanta un momento para enseñarla entera), la plaza y el paseo: por él se
+        // anda de la Taquilla a las colas y del final de las pistas a los remontes.
         flashes.update(s, geos, time)
-        drawSky()
-        shapes(map.behind, cam)
-        polygon(mountainPath, map.mountain, cam)
-        drawPath(mountainPath, Palette.SnowLit)
-        shapes(map.onMountain, cam)
-        // Los pinos de la montaña van bajo el velo; los de la colina del primer plano, encima de ella.
-        pines(inFront = false)
-        // Velo sobre la parte de montaña que aún no está abierta (en la llegada a una estación
-        // se levanta un momento para enseñarla entera).
+        backdrop.draw(this, map, geos, cam, s.zone)
         val reveal = cam.reveal
-        val fogY = map.fogLimitY(s.zone)
-        if (fogY > 0f && reveal < 1f) {
-            val bottom = cam.sy(fogY)
-            val band = dp(FOG_BAND_DP)
-            val alpha = 1f - reveal
-            clipPath(mountainPath) {
-                val solid = (bottom - band).coerceIn(0f, size.height)
-                if (solid > 0f) drawRect(fog, Offset.Zero, Size(size.width, solid), alpha = alpha)
-                if (bottom - band < size.height && bottom > 0f) {
-                    val brush = fogBrush ?: Brush.verticalGradient(listOf(fog, fogClear), startY = 0f, endY = band).also { fogBrush = it }
-                    translate(0f, bottom - band) { drawRect(brush, Offset.Zero, Size(size.width, band), alpha = alpha) }
-                }
-            }
-        }
-        shapes(map.front, cam)
-        pines(inFront = true)
         val wpd = density / cam.scale
         val plazaTop = cam.sy(map.plazaTop)
-        drawRect(Palette.Plaza, Offset(0f, plazaTop), Size(size.width, size.height - plazaTop))
-        plazaEdge(plazaTop)
-        // El paseo: por aquí se anda de la Taquilla a las colas y del final de las pistas a los remontes.
         val walk = plazaTop + dp(Layout.WALK_DP)
-        drawLine(Palette.Walkway, Offset(0f, walk), Offset(size.width, walk), dp(WALKWAY_DP))
-        // Y los caminos que bajan al paseo desde el final de cada pista (la cinta tapa su arranque).
+        // Los caminos que bajan al paseo desde el final de cada pista (la cinta tapa su arranque).
         for (j in geos.slopes.indices) {
             val geo = geos.slopes[j]
             if (geos.slopeToNode[j] >= 0 || s.slopeLevel(geo.slot.id) <= 0) continue
@@ -468,27 +421,6 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * El cielo en franjas lisas, de más azul arriba a casi blanco abajo (en las tres cuartas partes
-     * de arriba; luego, liso), y la cordillera lejana muy pálida detrás de las montañas del fondo.
-     */
-    private fun DrawScope.drawSky() {
-        val bandH = size.height * SKY_SPAN / Palette.SKY_BANDS
-        for (k in 0 until Palette.SKY_BANDS) {
-            drawRect(Palette.skyBand(k), Offset(0f, k * bandH), Size(size.width, bandH + 1f))
-        }
-        val low = Palette.SKY_BANDS * bandH
-        drawRect(Palette.SkyLow, Offset(0f, low), Size(size.width, size.height - low))
-        drawPath(farPath, Palette.FarRange)
-    }
-
-    /** Un borde de nieve entre la montaña y la plaza, que queda más baja, con su sombra sobre ella. */
-    private fun DrawScope.plazaEdge(plazaTop: Float) {
-        drawRect(Palette.BankShadow, Offset(0f, plazaTop + dp(2f)), Size(size.width, dp(3f)))
-        drawRect(Palette.BankShade, Offset(0f, plazaTop + dp(5f)), Size(size.width, dp(2f)))
-        drawRect(Palette.SnowLow, Offset(0f, plazaTop - dp(2f)), Size(size.width, dp(4f)))
-    }
-
-    /**
      * El destello de un remonte recién comprado o mejorado ([p], de 0 a 1): un halo dorado a lo
      * largo del cable y un aro que se abre en su punta de arriba, y los dos se apagan.
      */
@@ -595,68 +527,6 @@ class MountainRenderer(private val density: Float) {
     /** La leyenda de la escala de puntos en el último frame (px), o null si no salió. Para los tests. */
     fun legendBounds(): Rect? =
         if (legendShown) Rect(legendRect[0], legendRect[1], legendRect[2], legendRect[3]) else null
-
-    /**
-     * Rehace el fondo guardado si se ha movido la cámara o ha cambiado la estación: la cordillera
-     * lejana y, de cada pino, su tronco, sus dos pisos de copa y su nieve (la punta y un poco bajo
-     * el piso de arriba, dentro de la copa).
-     */
-    private fun ensureScenery(map: MountainMap, geos: Geo, cam: Camera) {
-        val x0 = cam.sx(0f)
-        val y0 = cam.sy(0f)
-        if (geos === sceneryGeo && x0 == sceneryCam[0] && y0 == sceneryCam[1] && cam.scale == sceneryCam[2]) return
-        sceneryGeo = geos
-        sceneryCam[0] = x0
-        sceneryCam[1] = y0
-        sceneryCam[2] = cam.scale
-        farPath.reset()
-        for (k in 0 until FAR_RANGE.size / 2) {
-            val x = cam.sx(FAR_RANGE[2 * k])
-            val y = cam.sy(FAR_RANGE[2 * k + 1])
-            if (k == 0) farPath.moveTo(x, y) else farPath.lineTo(x, y)
-        }
-        farPath.close()
-        for (f in 0..1) {
-            pineTrunks[f].reset()
-            pineCrowns[f].reset()
-            pineSnow[f].reset()
-            pineAny[f] = false
-        }
-        val pines = map.pines
-        for (k in pines.indices) {
-            val f = if (geos.pineInFront[k]) 1 else 0
-            pineAny[f] = true
-            val x = cam.sx(pines[k].x)
-            val y = cam.sy(pines[k].y)
-            val sc = Layout.pineScale(k)
-            val hw = dp(Layout.PINE_W_DP / 2f) * sc
-            val h = dp(Layout.PINE_H_DP) * sc
-            val trunk = h * Layout.PINE_TRUNK
-            val tw = dp(0.7f) * sc
-            val trunkTop = y - trunk - dp(0.5f)
-            pineTrunks[f].apply {
-                moveTo(x - tw, trunkTop)
-                lineTo(x + tw, trunkTop)
-                lineTo(x + tw, y)
-                lineTo(x - tw, y)
-                close()
-            }
-            triangle(pineCrowns[f], x, y - h * Layout.PINE_LOW_TOP, hw, y - trunk)
-            triangle(pineCrowns[f], x, y - h, hw * Layout.PINE_UP_W, y - h * Layout.PINE_UP_BASE)
-            for (c in 0..1) {
-                val top = y - h * Layout.pineSnowTop(c)
-                triangle(pineSnow[f], x, top, hw * Layout.pineSnowHalf(c), top + h * Layout.pineSnowHeight(c))
-            }
-        }
-    }
-
-    /** Un triángulo con la punta en ([x], [top]) y la base horizontal en [baseY], de medio ancho [half]. */
-    private fun triangle(p: Path, x: Float, top: Float, half: Float, baseY: Float) {
-        p.moveTo(x - half, baseY)
-        p.lineTo(x + half, baseY)
-        p.lineTo(x, top)
-        p.close()
-    }
 
     /**
      * Rehace la cinta de la pista [j] y su borde blanco si hace falta: si cambia la estación o la
@@ -835,25 +705,6 @@ class MountainRenderer(private val density: Float) {
         }
     }
 
-    /** Relieve decorativo: cada forma con su relleno (el lago, además, con su orilla). */
-    private fun DrawScope.shapes(list: List<com.skiapp.data.Shape>, cam: Camera) {
-        for (k in list.indices) {
-            val shape = list[k]
-            polygon(path, shape.points, cam)
-            drawPath(path, fillColor(shape.fill))
-            if (shape.fill == Fill.LAKE) drawPath(path, Palette.LakeEdge, style = stroke(dp(1.5f)))
-            if (shape.fill == Fill.ICE) drawPath(path, Palette.LakeEdge.copy(alpha = 0.6f), style = stroke(dp(1f)))
-        }
-    }
-
-    private fun fillColor(f: Fill): Color = when (f) {
-        Fill.BACK -> Palette.BackMountain
-        Fill.SNOW -> Palette.SnowLit
-        Fill.SHADOW -> Palette.MountainShadow
-        Fill.ICE -> Palette.Ice
-        Fill.LAKE -> Palette.Lake
-    }
-
     /** Aspecto de cada remonte construido (-1 si no): de él depende lo alto que va el pie del cable. */
     private fun liftVisuals(s: GameState, geos: Geo) {
         if (liftVis.size != geos.lifts.size) liftVis = IntArray(geos.lifts.size)
@@ -903,19 +754,6 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Pinos del mapa ([inFront]: los de la colina del primer plano o los demás): un tronco corto,
-     * dos pisos de copa y nieve en la punta y bajo el piso de arriba, con el pie en su punto. Van
-     * en tres trazados guardados ([ensureScenery]): los troncos, las copas y la nieve.
-     */
-    private fun DrawScope.pines(inFront: Boolean) {
-        val f = if (inFront) 1 else 0
-        if (!pineAny[f]) return
-        drawPath(pineTrunks[f], Palette.Trunk)
-        drawPath(pineCrowns[f], Palette.Pine)
-        drawPath(pineSnow[f], Palette.PineSnow)
-    }
-
-    /**
      * Insignia «+k» de un remonte: texto pequeño y gris sobre una pastilla blanca suave, a un lado de
      * su punta de arriba ([side]; al otro si en ese no cabe en la pantalla) y por encima de ella: algo
      * apartada del cuadrado, para no tapar los cables y las pistas que salen de él, y sobre la fila
@@ -934,17 +772,6 @@ class MountainRenderer(private val density: Float) {
         val x = if (side > 0) (if (right + w > size.width) left else right) else (if (left < 0f) right else left)
         drawRoundRect(badgeBack, Offset(x, top), Size(w, h), CornerRadius(h / 2f))
         drawText(lay, topLeft = Offset(x + dp(BADGE_PAD_DP), top))
-    }
-
-    private fun polygon(p: Path, pts: List<P>, cam: Camera) {
-        p.reset()
-        for (k in pts.indices) {
-            val pt = pts[k]
-            val x = cam.sx(pt.x)
-            val y = cam.sy(pt.y)
-            if (k == 0) p.moveTo(x, y) else p.lineTo(x, y)
-        }
-        p.close()
     }
 
     /**
@@ -1127,24 +954,12 @@ class MountainRenderer(private val density: Float) {
     }
 
     companion object {
-        const val FOG_BAND_DP = 40f
         const val DOT_RADIUS_DP = 2.25f
         /** Aro blanco alrededor de cada punto (dp): se ven sobre cualquier fondo. */
         const val DOT_RING_DP = 0.8f
-        /** Parte de arriba del lienzo con las franjas del cielo; abajo, el tono más claro. */
-        private const val SKY_SPAN = 0.75f
         /** El cartel de la zona: margen con el borde de arriba y hueco con el aviso y la leyenda (dp). */
         const val LABEL_MARGIN_DP = 6f
         const val LABEL_GAP_DP = 6f
-
-        /**
-         * La cordillera lejana, en coordenadas del mapa (x, y): las mismas en las dos estaciones,
-         * más ancha que el mapa por los lados y hasta debajo de la plaza.
-         */
-        private val FAR_RANGE = floatArrayOf(
-            -0.4f, 1.3f, -0.4f, 0.42f, -0.15f, 0.30f, 0.05f, 0.38f, 0.2f, 0.25f, 0.36f, 0.34f, 0.5f, 0.2f,
-            0.64f, 0.31f, 0.78f, 0.19f, 0.92f, 0.30f, 1.1f, 0.22f, 1.4f, 0.36f, 1.4f, 1.3f,
-        )
 
         /**
          * El borde de arriba del cartel ([left], [top], [w]×[h]) tras apartarlo del rectángulo
@@ -1172,10 +987,6 @@ class MountainRenderer(private val density: Float) {
         const val TICKET_ICON_DP = 15f
         /** Al tocarla, la Taquilla crece esta parte un momento y vuelve a su tamaño. */
         const val TICKET_BOUNCE = 0.12f
-        /**
-         * Pinos, en partes de su alto: el tronco; el piso de abajo, de la base del tronco a su punta;
-         * el de arriba, de su base (con su ancho, en partes del de abajo) a la punta del pino.
-         */
         /**
          * Insignias «+k»: margen del texto; desde el centro de la punta, dónde empieza a un lado
          * (más [BADGE_GAP_DP]) y cuánto sube su borde de arriba (dp). El de abajo queda por encima

@@ -43,8 +43,13 @@ import java.util.Locale
  *   renderer.draw salen unos 65 por icono de edificio: los crea el `VectorPainter` de Compose al
  *   pintarlo, no el renderer.
  *
- * De los tiempos se queda la mejor de [ROUNDS] rondas; de los bytes, la peor. Se imprime y se apunta
- * en el README; no compara tiempos, que varían con la máquina. Solo con
+ * Se mide con la cámara quieta (lo normal) y con la cámara yendo y viniendo entre dos zonas. Del
+ * grabado se dan también el frame típico (la mediana) y el peor, y de los bytes, los del frame
+ * típico: en el peor cae el pintar un cuadro del fondo nuevo (al cambiar algo con la cámara quieta,
+ * y al empezar y al acabar un movimiento), que suma a la media.
+ *
+ * De los tiempos se queda la mejor de [ROUNDS] rondas; de los bytes y del peor frame, la peor. Se
+ * imprime y se apunta en el README; no compara tiempos, que varían con la máquina. Solo con
  * `./gradlew test -PuiTests`.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -68,26 +73,36 @@ class RenderCostTest {
             icons = SceneIcons(ticket, lock, unlock, services)
         }
         compose.waitForIdle()
-        val cost = measure(icons!!)
-        println(cost)
-        assertTrue(cost.dots > 0)
+        val still = measure(icons!!, moving = false)
+        println(still)
+        val moving = measure(icons!!, moving = true)
+        println(moving)
+        assertTrue(still.dots > 0)
     }
 
     class Cost(
+        val moving: Boolean,
         val dots: Int,
         val stepUs: Double,
         val recordUs: Double,
         val rasterUs: Double,
         val stepBytes: Double,
         val drawBytes: Double,
+        val worstRecordUs: Double,
+        val typicalRecordUs: Double,
+        val typicalDrawBytes: Double,
     ) {
         override fun toString() = (
-            "Un frame en la Gran Estación con los Picos (%d puntos): sim.step %.0f µs; renderer.draw grabado %.0f µs, " +
-                "pintado %.0f µs; se crean %.0f bytes en sim.step y %.0f en renderer.draw grabado"
-            ).format(Locale.ROOT, dots, stepUs, recordUs, rasterUs, stepBytes, drawBytes)
+            "Un frame en la Gran Estación con los Picos (%d puntos, cámara %s): sim.step %.0f µs; renderer.draw grabado %.0f µs " +
+                "(el típico, %.0f µs; el peor, %.0f µs), pintado %.0f µs; se crean %.0f bytes en sim.step y %.0f en " +
+                "renderer.draw grabado (en el típico, %.0f)"
+            ).format(
+                Locale.ROOT, dots, if (moving) "moviéndose" else "quieta", stepUs, recordUs, typicalRecordUs, worstRecordUs,
+                rasterUs, stepBytes, drawBytes, typicalDrawBytes,
+            )
     }
 
-    private fun measure(icons: SceneIcons): Cost {
+    private fun measure(icons: SceneIcons, moving: Boolean): Cost {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val density = context.resources.displayMetrics.density
         val w = W_DP * density
@@ -97,6 +112,7 @@ class RenderCostTest {
         val eco = Economy.of(s)
         val cam = Camera(station.map, s.zone).apply { fit(w, h, density) }
         val wpd = density / cam.scale
+        val farScale = cam.scale
         val sim = SkierSim(station).apply {
             sync(s, eco)
             prewarm(PREWARM, wpd)
@@ -117,15 +133,24 @@ class RenderCostTest {
         val me = Thread.currentThread().id
         // Solo la llamada a renderer.draw, como la traza de MountainView: el tiempo y los bytes.
         var recordNs = 0L
+        var worstNs = 0L
         var drawBytes = 0L
+        val frameNs = LongArray(FRAMES)
+        val frameBytes = LongArray(FRAMES)
+        var frame = 0
         fun record() {
             val canvas = node.beginRecording()
             scope.draw(dpx, LayoutDirection.Ltr, Canvas(canvas), size) {
                 val b0 = threads.getThreadAllocatedBytes(me)
                 val t0 = System.nanoTime()
                 renderer.draw(this, cam, sim, ui, icons, text, floaters)
-                recordNs += System.nanoTime() - t0
-                drawBytes += threads.getThreadAllocatedBytes(me) - b0
+                val ns = System.nanoTime() - t0
+                val bytes = threads.getThreadAllocatedBytes(me) - b0
+                recordNs += ns
+                worstNs = maxOf(worstNs, ns)
+                drawBytes += bytes
+                frameNs[frame % FRAMES] = ns
+                frameBytes[frame % FRAMES] = bytes
             }
             node.endRecording()
         }
@@ -137,8 +162,15 @@ class RenderCostTest {
             }
         }
         val dt = 1f / 60f
+        // Con la cámara moviéndose, va y viene entre la zona de antes y la abierta, sin pararse.
+        fun move() {
+            if (!moving) return
+            if (!cam.animating) cam.target(if (cam.scale == farScale) s.zone - 1 else s.zone)
+            cam.update(dt)
+        }
         // Calentamiento: el JIT, los textos medidos y los trazos ya creados.
         repeat(WARMUP) {
+            move()
             sim.step(dt, wpd)
             record()
             paint()
@@ -147,11 +179,14 @@ class RenderCostTest {
         var best: Cost? = null
         repeat(ROUNDS) {
             recordNs = 0L
+            worstNs = 0L
             drawBytes = 0L
             var stepNs = 0L
             var rasterNs = 0L
             var stepBytes = 0L
-            repeat(FRAMES) {
+            repeat(FRAMES) { f ->
+                frame = f
+                move()
                 val b0 = threads.getThreadAllocatedBytes(me)
                 var t0 = System.nanoTime()
                 sim.step(dt, wpd)
@@ -163,17 +198,23 @@ class RenderCostTest {
                 rasterNs += System.nanoTime() - t0
             }
             val round = Cost(
+                moving = moving,
                 dots = sim.activeDots,
                 stepUs = stepNs / 1e3 / FRAMES,
                 recordUs = recordNs / 1e3 / FRAMES,
                 rasterUs = rasterNs / 1e3 / FRAMES,
                 stepBytes = stepBytes.toDouble() / FRAMES,
                 drawBytes = drawBytes.toDouble() / FRAMES,
+                worstRecordUs = worstNs / 1e3,
+                typicalRecordUs = frameNs.sorted()[FRAMES / 2] / 1e3,
+                typicalDrawBytes = frameBytes.sorted()[FRAMES / 2].toDouble(),
             )
             best = best?.let {
                 Cost(
-                    round.dots, minOf(it.stepUs, round.stepUs), minOf(it.recordUs, round.recordUs),
+                    moving, round.dots, minOf(it.stepUs, round.stepUs), minOf(it.recordUs, round.recordUs),
                     minOf(it.rasterUs, round.rasterUs), maxOf(it.stepBytes, round.stepBytes), maxOf(it.drawBytes, round.drawBytes),
+                    maxOf(it.worstRecordUs, round.worstRecordUs), minOf(it.typicalRecordUs, round.typicalRecordUs),
+                    maxOf(it.typicalDrawBytes, round.typicalDrawBytes),
                 )
             } ?: round
         }

@@ -54,6 +54,7 @@ class PaletteTest {
         // Lo que queda en sombra y lo lejano: lavanda o azul violeta (entre 250° y 320°).
         val shade = listOf(
             "MountainShadow" to Palette.MountainShadow, "ShadowLow" to Palette.ShadowLow,
+            "ShadowDeep" to Palette.ShadowDeep, "ShadowCool" to Palette.ShadowCool,
             "BankShadow" to Palette.BankShadow, "BankShade" to Palette.BankShade, "BackMountain" to Palette.BackMountain,
             "FarRange" to Palette.FarRange, "SkyTop" to Palette.SkyTop, "SkyMid" to Palette.SkyMid,
             "CloudUnder" to Palette.CloudUnder, "PineSnowShade" to Palette.PineSnowShade,
