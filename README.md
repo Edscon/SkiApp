@@ -173,7 +173,7 @@ y publicar en una URL.
 ./gradlew test
 ```
 
-Son 196 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
+Son 225 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -202,6 +202,9 @@ Son 196 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `render/LiftLookTest` | **Remontes:** la cinta se ve sobre la nieve y la plaza, las sillas sobre la nieve y los pasajeros sobre la silla. En las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
 | `render/SceneryLookTest` | **Fondo:** la nieve se separa del cielo de arriba (al menos 1,35:1), las franjas del cielo van de la más azul a la más clara, lo lejano es más pálido, la nieve de los pinos queda dentro de la copa, y el borde de nieve y el paseo se ven en la plaza |
+| `render/PaletteTest` | **Paleta pintada:** el naranja y el rojo son solo de la cola (nada a ΔE 0,09 o menos de ellos); la luz es cálida, la sombra fría y no hay gris neutro; lo pequeño (pinos, edificios, Taquilla, cabinas) tiene su lado al sol más claro que el de la sombra; las dificultades se distinguen entre sí; los iconos, el texto de la montaña y el «+5 €» se leen; la nube y los copos se ven sobre todo lo que pueden tener detrás |
+| `render/BrushworkTest` | **Pinceladas:** salen siempre las mismas, cada mancha va en la nieve de su sitio y con el tono de su luz, siguen la ladera, y los destellos van en la nieve al sol, cerca de la cresta |
+| `render/CameraTest` | **Cámara:** al abrir una zona empieza donde estaba y se para justo donde dice; la llegada a una estación empieza en la montaña entera, espera y baja a la primera zona |
 | `render/FlashesTest` | **Destello al comprar:** comprar o mejorar un remonte o una pista destella 0,8 s y se apaga; lo que ya había al abrir, bajar de nivel o cambiar de estación no destellan |
 | `ui/PreviewCacheTest` | «Ingresos ahora» y la estrella no se calculan en cada tick: sin comprar, nada en 600 ticks. «Ingresos ahora», al comprar o cambiar de modo, como mucho una vez por segundo; la estrella, en cuanto cambia lo comprado; en Máx, los dos siguen al dinero una vez por segundo. Y lo que cuesta, medido (ver [Rendimiento](#rendimiento)) |
 | `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, una partida ilegible empieza una nueva y avisa, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes). La tienda con dinero real, con la tienda de pruebas: el ×2 vuelve al abrir, lo pendiente se da al pagarse, sin guardar no se consume nada, «Restaurar compras» (también sin conexión), reiniciar conserva las compras y la oferta sale como mucho una vez al día, nunca sin precio ni justo después de una compra |
@@ -228,7 +231,7 @@ cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 ./gradlew test -PuiTests
 ```
 
-Añade 117 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 125 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las
 fichas, el aviso offline, el de la partida ilegible, los ajustes (también con la letra al 130 % y al
@@ -254,6 +257,9 @@ conexión), el ×2 comprado en el pop-up del dinero y en «Comprar», sin packs 
 ventajas, el aviso de la oferta (con «Ver» y ✕ de 48 dp, que se va solo a los 10 s, sale como mucho
 una vez al día y nunca encima de una hoja; «Ver» abre Progreso ya en «Comprar») y el aviso de
 reiniciar con compras.
+`BackdropTest` comprueba que el fondo guardado en un cuadro es igual, píxel a píxel, que pintado en
+directo; que con la cámara quieta cada frame es solo su cuadro, con la plaza dentro; cuándo se
+pinta cada cuadro, y que al mover la cámara no se ve el borde de ninguno.
 `BuildingPlacementTest` comprueba que el renderer dibuja los edificios donde los vigilan `DotRules`
 y `BaseLookTest` (con las mismas funciones de `Layout`). `ZoneLabelTest`, que el cartel de la zona
 siguiente no sale cortado ni pisa el aviso de cuello de botella ni la leyenda de los puntos, en el
@@ -511,9 +517,9 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   «Ingresos ahora» cuesta 3–5 µs por tarjeta, y leerlo de la caché, 0,2–0,3 µs.
 - **El dibujo, medido en la JVM** (`RenderCostTest`, con `-PuiTests`), con la misma estación en el
   lienzo de la montaña de un móvil de 392 × 850: con la cámara quieta, `renderer.draw` graba el
-  frame en unos 0,2 ms (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 6 ms (en el
+  frame en unos 0,2 ms (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 5 ms (en el
   móvil lo pinta la GPU, en otro hilo). Mientras se mueve la cámara, el frame típico se graba
-  en unos 0,5 ms, y los dos o tres primeros, en unos 27 ms: pintan los cuadros del fondo (ver
+  en unos 0,5–0,6 ms, y los dos o tres primeros, en unos 30 ms: pintan los cuadros del fondo (ver
   [Mejora visual 3](#mejora-visual-3)). `sim.step` no crea ningún objeto. `renderer.draw` crea unos
   200–240 bytes: los del `VectorPainter` de Compose al pintar los iconos de los edificios.
 - **El `prewarm` no se ha tocado.** Con menos segundos o pasos más largos, la estación se vería
@@ -1353,6 +1359,47 @@ Tercera ronda: que la estación parezca una ilustración pintada, con luz cálid
 degradados suaves y una paleta corta, sin cambiar el juego. Va por fases, cada una en su commit; el
 detalle está en [docs/visual3.md](docs/visual3.md).
 
+**Antes y después, a 360 × 640.** A la izquierda, antes de la fase 1; a la derecha, como está
+ahora. Cada fila es la misma partida. Todas las capturas, a 360 × 640 y a 392 × 850, están con el
+mismo nombre en `docs/img/visual3/antes/` y `docs/img/visual3/despues/`.
+
+<table>
+  <tr><th>Antes</th><th>Después</th></tr>
+  <tr>
+    <td><img src="docs/img/visual3/antes/360x640/01_inicio.png" width="360" alt="Antes, primera partida a 360 dp: el cielo, la montaña y la plaza, del mismo gris azulado claro; la nieve, blanco puro, y la Taquilla, naranja"></td>
+    <td><img src="docs/img/visual3/despues/360x640/01_inicio.png" width="360" alt="Después, primera partida a 360 dp: rayos de sol arriba a la izquierda; la ladera al sol en crema con pinceladas que siguen la pendiente; la sombra lavanda con el borde coral; la plaza cálida y la Taquilla dorada"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/visual3/antes/360x640/02_cola.png" width="360" alt="Antes, con cola en el remonte: los puntos de la cola, naranja y rojo, junto a una Taquilla del mismo naranja"></td>
+    <td><img src="docs/img/visual3/despues/360x640/02_cola.png" width="360" alt="Después, con cola en el remonte: la cola sigue naranja y roja, y en la montaña es lo único de esos colores; la Taquilla, dorada, con el anillo dorado del primer toque"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/visual3/antes/360x640/04_cumbre.png" width="360" alt="Antes, la primera estación entera a 360 dp: la montaña blanca sobre un cielo gris azulado y montañas del fondo grises"></td>
+    <td><img src="docs/img/visual3/despues/360x640/04_cumbre.png" width="360" alt="Después, la primera estación entera: la ladera al sol, crema y melocotón, y la sombra lavanda; las montañas del fondo, más azules y suaves; pinos a dos tonos y edificios con su lado en sombra"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/visual3/antes/360x640/08_gran_picos.png" width="360" alt="Antes, la Gran Estación con los Picos a 360 dp: todo en blanco y gris azulado, con pistas y remontes de colores lisos"></td>
+    <td><img src="docs/img/visual3/despues/360x640/08_gran_picos.png" width="360" alt="Después, la Gran Estación con los Picos: la luz dorada de la tarde en la ladera y la sombra lavanda; cada pista con su sombra en la nieve; cables con un brillo y cabinas con su lado en sombra; los esquiadores se ven en todas las pistas"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/visual3/antes/360x640/galeria/nevada.png" width="240" alt="Antes, la pantalla entera durante una nevada: el fondo azul pálido, la montaña gris azulada y copos blancos"></td>
+    <td><img src="docs/img/visual3/despues/360x640/galeria/nevada.png" width="240" alt="Después, la pantalla entera durante una nevada: el fondo crema, las tarjetas en blanco cálido, la montaña bajo un velo azul violeta y copos blanco cálido con el borde lavanda"></td>
+  </tr>
+</table>
+
+- **Primera partida:** hay luz. El sol está arriba a la izquierda: lo iluminado es cálido (crema,
+  melocotón, dorado) y la sombra, fría (lavanda), con un borde coral entre las dos y pinceladas
+  suaves que siguen la ladera. La Taquilla es dorada.
+- **Con cola:** el naranja y el rojo son solo de la cola. Lo que se toca en la montaña (la
+  Taquilla, su anillo y el cartel de una zona que ya se puede pagar) es dorado.
+- **La primera estación entera:** lo lejano, más azul y con el borde deshecho; lo cercano,
+  marcado. Los pinos tienen dos tonos y los edificios, su lado en sombra y nieve encima.
+- **La Gran Estación con los Picos:** cada pista deja su sombra en la nieve; los cables tienen un
+  brillo del lado del sol y las cabinas, su lado en sombra. Los esquiadores se siguen viendo en
+  todas las pistas, también en las negras.
+- **La nevada y la interfaz:** la pantalla entera pasa al blanco cálido de la tarde, como la
+  montaña.
+
 **Fase 0, diagnóstico.** Sin tocar la app:
 
 - **Capturas de antes**, a 360 × 640 y a 392 × 850, en `docs/img/visual3/antes/`. Son el aspecto
@@ -1414,7 +1461,8 @@ entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre se
   cabinas con su lado en sombra. Nada cambia de sitio ni de tamaño.
 - **Coste:** con la cámara quieta, el grabado igual que en la fase 2 (180–186 µs) y el pintado en
   la CPU, un 16 % más (5,6 ms frente a 4,8): los degradados de la luz de las ventanas y de la
-  plaza. Un 13 % más que al empezar la mejora visual 3. Los pinos van en el cuadro del fondo.
+  plaza. Un 13 % más que al empezar la mejora visual 3, estimado encadenando tandas; medido de una
+  vez, salió más (ver la fase 6). Los pinos van en el cuadro del fondo.
 - **Tests nuevos:** el volumen y los iconos sobre el lado en sombra (`PaletteTest`), los pasajeros
   en la ventana en sombra (`LiftLookTest`), el icono bajo la nieve del tejado y la sombra dentro de
   la plaza (`BaseLookTest`) y la sombra de los pinos (`SceneryLookTest`).
@@ -1428,7 +1476,8 @@ entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre se
   Taquilla, con un contorno blanco cálido. Los esquiadores y la cola no cambian.
 - **Coste:** con la cámara quieta, el grabado igual que en la fase 3 y el pintado en la CPU, un
   1–4 % más (6,0–6,4 ms frente a 5,8–6,3, en la misma tanda): la sombra de las pistas, que se pinta
-  sin antialias (con él, era un 15 % más). Unos 15–18 % más que al empezar la mejora visual 3.
+  sin antialias (con él, era un 15 % más). Unos 15–18 % más que al empezar la mejora visual 3,
+  estimado encadenando tandas; medido de una vez, salió más (ver la fase 6).
 - **Tests nuevos:** la sombra de las pistas, del lado contrario al sol, cerca y suave, y los
   esquiadores sobre cada pista con esa sombra y con el velo de la nevada (`SlopeLookTest`); la
   nube y los copos sobre todo lo que pueden tener detrás, la etiqueta de la nube y el «+5 €» sobre
@@ -1448,6 +1497,27 @@ entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre se
 - **Tests nuevos:** `ThemeTest` (el texto del tema y el de color, en AA sobre las tarjetas, sus
   grises, el fondo y el naranja suave; la interfaz, cálida; el texto del principio, con «dorada»).
 - **Antes y después:** [docs/img/visual3/fases/5_interfaz.png](docs/img/visual3/fases/5_interfaz.png).
+
+**Fase 6, repaso final:**
+
+- **Repaso a 360 dp:** las 12 situaciones de la montaña, la galería (las hojas, los diálogos, los
+  avisos, la tienda, la nevada y el turbo) y la letra al 200 %. Todo se lee y nada nuevo se pisa.
+  Lo único que se ha visto ya estaba antes: en los Picos, la leyenda «= 5 M esquiadores» tapa en
+  parte la insignia «+11» de un remonte de arriba. No se toca aquí, porque es cambiar un sitio.
+- **Capturas de después**, en `docs/img/visual3/despues/`, con los mismos nombres que las de antes,
+  y la tabla de arriba.
+- **Coste final:** medido de una vez frente al principio, las fases 3 y 4 costaban más de lo
+  estimado: el pintado en la CPU, un 29 % más de media, y el grabado, un 38 % (encadenando tandas
+  salía un 15–18 %). Lo que más pesaba era la plaza, pintada en directo en cada frame con dos
+  degradados a todo lo ancho. Ahora, con la cámara quieta, la plaza va en el cuadro del fondo
+  (mientras se mueve la cámara, sigue en directo) y se ve igual. Con eso, el frame cuesta lo mismo
+  que al principio, o algo menos: 5,14–5,30 ms pintado y 170–204 µs grabado, frente a
+  5,18–5,46 ms y 200–246 µs, en la misma tanda. Mientras se mueve la cámara, como en las fases 3 a
+  5.
+- **Test nuevo:** con la cámara quieta, cada frame es solo su cuadro, con la plaza dentro
+  (`BackdropTest`).
+- **Antes y después:** [docs/img/visual3/fases/6_antes_despues.png](docs/img/visual3/fases/6_antes_despues.png).
+  El detalle, en el apartado 12 de [docs/visual3.md](docs/visual3.md).
 
 ## Limitaciones conocidas
 

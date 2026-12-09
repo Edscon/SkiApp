@@ -3,8 +3,8 @@
 **Estado:** elegida la dirección A, llevada más lejos que el color (apartado 6). Hechas la fase 1
 (la paleta pintada y sus tests), la fase 2 (el cielo, la luz y las montañas, con el fondo guardado
 en cuadros: apartado 8), la fase 3 (los pinos, la plaza, los edificios y los remontes: apartado 9),
-la fase 4 (las pistas, la nevada, la nube y el «+5 €»: apartado 10) y la fase 5 (la interfaz:
-apartado 11).
+la fase 4 (las pistas, la nevada, la nube y el «+5 €»: apartado 10), la fase 5 (la interfaz:
+apartado 11) y la fase 6 (el repaso final: apartado 12). La mejora visual 3 está acabada.
 
 Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
 degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
@@ -502,7 +502,8 @@ Con `RenderCostTest`, alternando la fase 2 (61c7392) y esta, dos veces cada una:
 - La primera ronda de la fase 2 salió con ruido (245 µs y 6,1 ms). En la segunda, la más limpia,
   el grabado es el mismo (180 µs frente a 184) y el pintado en la CPU sube un 16 % (5,6 ms frente a
   4,8): son los degradados de la luz de las ventanas y de la plaza. Respecto al principio de la
-  mejora visual 3 (4,95 ms), un 13 % más: dentro del 25 %.
+  mejora visual 3 (4,95 ms), un 13 % más: dentro del 25 %. *(Estimado con medidas de otras tandas;
+  medido en la misma tanda, salió más: apartado 12.)*
 - Los pinos van en el cuadro del fondo, así que no cuestan en cada frame. Lo demás son unos pocos
   trazos por edificio, uno por cabina y uno por remonte.
 - En el frame típico se siguen creando 64 bytes. Los óvalos de las sombras de los pinos y de los
@@ -562,6 +563,7 @@ Con `RenderCostTest`, alternando la fase 3 (b4772a8) y esta, dos veces cada una:
 - Esta vez la máquina iba algo más lenta: la fase 3 se pinta en 5,8–6,3 ms (al medirla en su fase,
   en 5,6–5,8). Por eso se compara en la misma tanda: el pintado sube un 1–4 % y el grabado es el
   mismo. Respecto al principio de la mejora visual 3, unos 15–18 % más: dentro del 25 %.
+  *(Estimado encadenando tandas; medido de una vez frente al principio, salió más: apartado 12.)*
 - Con antialias, la sombra de las pistas costaba un 15 % más de pintado (6,8 ms frente a 5,9, en
   una ronda): por eso se pinta sin él.
 - La nevada y la nube no las mide `RenderCostTest`, porque van en una capa encima de la montaña.
@@ -626,3 +628,108 @@ mismo, con otros colores.
 
 Pasan todos los tests (JVM y `-PuiTests`). Antes y después, a 360 dp:
 [docs/img/visual3/fases/5_interfaz.png](img/visual3/fases/5_interfaz.png).
+
+## 12. Fase 6: repaso final
+
+### Repaso a 360 dp
+
+Repasadas a 360 × 640, a tamaño de móvil: las 12 situaciones de la montaña, las pantallas de la
+galería (las hojas, los diálogos, los avisos, la tienda, la nevada y el turbo) y la pantalla con la
+letra al 200 %. Todo se lee y nada nuevo se pisa: esta mejora cambia cómo se pinta, no dónde va
+cada cosa. Lo único que se ha visto ya estaba antes: en los Picos, a 360 dp, la leyenda
+«= 5 M esquiadores» tapa en parte la insignia «+11» de un remonte de arriba (igual en las capturas
+de antes). No se toca aquí, porque es cambiar un sitio.
+
+### Capturas de después
+
+En `docs/img/visual3/despues/`, con los mismos nombres que las de antes (`docs/img/visual3/antes/`):
+las 12 situaciones de la montaña a 360 × 640 y a 392 × 850 (a 2x), el detalle del teleférico con
+cola y la galería de 20 pantallas a 1x. La tabla de antes y después está en el README, y la hoja de
+toda la mejora (cinco situaciones y dos detalles al triple), en
+[docs/img/visual3/fases/6_antes_despues.png](img/visual3/fases/6_antes_despues.png).
+
+### README
+
+- La tabla de antes y después de la mejora visual 3, a 360 × 640: la primera partida, la cola, la
+  primera estación entera, la Gran Estación con los Picos y la pantalla entera con la nevada.
+- En la tabla de tests, las filas de `PaletteTest`, `BrushworkTest` y `CameraTest`, que faltaban.
+- La fase 6 en el resumen de la mejora visual 3, y en «Rendimiento», lo que cuesta ahora el dibujo.
+- En las fases 3 y 4, que el coste estimado se quedaba corto (ver «Coste final»).
+
+### Coste final
+
+Con `RenderCostTest`, en la Gran Estación con los Picos y con la cámara quieta, frente al principio
+de la mejora visual 3 (9359f2a) y en la misma tanda.
+
+**Lo que salió al medirlo de una vez.** En las fases 3 y 4 se comparaba cada fase con la anterior, y
+el total se estimaba juntando medidas de tandas distintas: un 13 % y luego un 15–18 % más que al
+principio. Medido de una vez frente al principio, era más. En dos tandas, el pintado en la CPU subía
+un 18–38 % (un 29 % de media) y el grabado, un 9–64 % (un 38 % de media). La máquina cambia mucho de
+una tanda a otra, así que solo vale comparar en la misma tanda.
+
+Por fases, en una misma tanda (dos vueltas, alternando; la fase 5 dibuja la montaña igual que la
+fase 4):
+
+| Cámara quieta | Inicio | Fase 2 | Fase 3 | Fase 5 |
+|---|---|---|---|---|
+| Grabado, de media | 179–186 µs | 199–220 µs | 202–236 µs | 202–242 µs |
+| Pintado | 5,01–5,08 ms | 4,94–5,03 ms | 5,76–6,11 ms | 5,98–6,41 ms |
+
+El salto del pintado está en la fase 3 (los edificios, la plaza y los remontes) y la fase 4 añade
+algo más.
+
+**Qué cuesta cada capa.** En una copia aparte (su código no está en la rama), la fase 5 quitando una
+capa cada vez, todas en el mismo proceso y alternando (la mejor de tres vueltas):
+
+| Variante | Pintado | Grabado |
+|---|---|---|
+| Todo, como en la fase 5 | 6,02 ms | 190 µs |
+| La plaza lisa (sin sus dos degradados) | 5,27 ms (−0,75) | 188 µs |
+| Sin la luz de las ventanas | 5,58 ms (−0,43) | 178 µs |
+| Sin la sombra de las pistas | 5,61 ms (−0,41) | 173 µs |
+| Los edificios lisos | 5,79 ms (−0,22) | 158 µs |
+| Sin la sombra de las cabinas ni el brillo del cable | 5,87 ms (−0,15) | 165 µs |
+| Sin dibujar el cuadro del fondo | 5,69 ms (−0,33) | 161 µs |
+
+Lo que más pesaba era la plaza: se pintaba en directo en cada frame, con dos degradados a todo lo
+ancho.
+
+**El arreglo: la plaza, en el cuadro.** Con la cámara quieta, la plaza va ya en el cuadro del fondo,
+que se dibuja igualmente; mientras se mueve la cámara, sigue en directo, encima, porque no debe
+moverse. Se ve igual: en las capturas solo cambia la franja de la plaza, como mucho en 3 niveles de
+255, y el fondo guardado sigue siendo idéntico, píxel a píxel, al pintado en directo
+(`BackdropTest`).
+
+**Medido otra vez, con la plaza en el cuadro.** Una última tanda frente al principio: una vuelta de
+calentamiento de cada uno y luego tres vueltas, alternando.
+
+| Por frame | Inicio (9359f2a) | Fase 6 |
+|---|---|---|
+| Cámara quieta: grabado, de media | 200–246 µs | 170–204 µs |
+| Cámara quieta: grabado, el frame típico | 193–233 µs | 161–187 µs |
+| Cámara quieta: pintado | 5,18–5,46 ms | 5,14–5,30 ms |
+| Cámara en marcha: grabado, el frame típico | — | 530–598 µs |
+| Cámara en marcha: grabado, de media | — | 976–1093 µs |
+| Cámara en marcha: el peor frame grabado | — | 30–31 ms |
+| Cámara en marcha: pintado | — | 31,8–32,1 ms |
+| Cámara en marcha: bytes nuevos, de media (el típico) | — | 3005–3007 (64) |
+
+- **Con la cámara quieta**, la mejora visual 3 cuesta ahora lo mismo que al principio, o algo
+  menos. En cada vuelta, el pintado queda entre un 1 y un 4 % por debajo, y el grabado, entre un 2 y
+  un 31 % por debajo (el grabado varía mucho de una vuelta a otra). Dentro del 25 %.
+- **Con la cámara en marcha**, como en las fases 3 a 5: el frame típico se graba en unos
+  0,5–0,6 ms, y los dos o tres primeros de cada movimiento, en unos 30 ms, porque pintan un cuadro
+  (apartado 8). Es lo único que cuesta más que al principio, y solo dura esos frames. El inicio no
+  tiene esta medida: `RenderCostTest` la añadió en la fase 2.
+- En el frame típico se siguen creando 64 bytes.
+
+### Tests
+
+- **`BackdropTest`**, uno nuevo: con la cámara quieta, cada frame es solo su cuadro, con la plaza
+  dentro. Se comprueba en las dos estaciones: el frame es, píxel a píxel, el cuadro dibujado solo.
+  Con la plaza pintada en directo, como antes, falla (unos 80 000 píxeles distintos en la primera
+  estación). El de siempre sigue pasando: el cuadro es igual que el fondo pintado en directo.
+- Siguen pasando todos los demás.
+
+Pasan todos los tests (JVM y `-PuiTests`), también a 360 dp. Antes y después de toda la mejora, a
+360 dp: [docs/img/visual3/fases/6_antes_despues.png](img/visual3/fases/6_antes_despues.png).

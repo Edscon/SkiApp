@@ -52,15 +52,15 @@ import kotlin.random.Random
  *   que mira al sol, pinceladas que siguen la ladera y destellos en la nieve.
  * - Los pinos, el velo de las zonas cerradas, la colina del primer plano y la plaza.
  *
- * Con la cámara quieta, todo menos la plaza se pinta una vez en un bitmap (un cuadro), y en cada
+ * Con la cámara quieta, todo se pinta una vez en un bitmap (un cuadro), también la plaza, y en cada
  * frame solo se dibuja el cuadro: se pinta otro si cambia el encuadre, el tamaño, la estación o la
  * zona. Mientras la cámara se mueve, el cielo y la luz van en directo (están quietos en la pantalla)
  * y la montaña son dos cuadros pintados al empezar (uno en cada uno de los primeros frames), el de
  * donde viene y el de donde se parará, movidos con la cámara y fundidos poco a poco; así no se pinta
  * nada en cada frame. Los dos llevan un margen de montaña alrededor, y el que queda encima y más
  * pequeño se desvanece en ese margen: no se ve el borde de ningún cuadro. Al parar, el cuadro entero
- * se hace con la montaña ya pintada, el cielo y la luz. La plaza va siempre en directo: es lo que
- * pisan las colas y no debe moverse.
+ * se hace con la montaña ya pintada, el cielo, la luz y la plaza. Mientras la cámara se mueve, la
+ * plaza va en directo, encima: es lo que pisan las colas y no debe moverse.
  */
 class Backdrop(private val density: Float) {
     private fun dp(v: Float) = v * density
@@ -84,10 +84,14 @@ class Backdrop(private val density: Float) {
     internal var fading: ImageBitmap? = null
         private set
 
+    /** Con la cámara quieta, el cuadro entero, lo único que se dibuja en cada frame: para los tests. */
+    internal var still: ImageBitmap? = null
+        private set
+
     /**
-     * Un cuadro del fondo (sin la plaza), pintado con un encuadre, una zona y con o sin velo: entero
-     * (con el cielo y la luz), del tamaño del lienzo; o solo la montaña, sobre transparente y con un
-     * margen alrededor, que se desvanece si es el de encima.
+     * Un cuadro del fondo, pintado con un encuadre, una zona y con o sin velo: entero (con el cielo, la
+     * luz y la plaza), del tamaño del lienzo; o solo la montaña, sobre transparente y con un margen
+     * alrededor, que se desvanece si es el de encima.
      */
     private class Layer {
         var bitmap: ImageBitmap? = null
@@ -214,7 +218,7 @@ class Backdrop(private val density: Float) {
      * mueve: el cielo; la montaña de donde viene y la de donde se parará, las dos con el velo de ahora
      * y donde las pone la cámara (primero la más abierta y encima la otra, con la parte que le toca);
      * en la llegada a una estación, encima, la montaña entera sin velo, que se apaga mientras baja la
-     * cámara, y así el velo vuelve poco a poco; y la luz. Luego, la plaza.
+     * cámara, y así el velo vuelve poco a poco; la luz y, encima, la plaza.
      */
     fun draw(ds: DrawScope, map: MountainMap, geos: Geo, cam: Camera, zone: Int) {
         val w = ds.size.width
@@ -231,6 +235,7 @@ class Backdrop(private val density: Float) {
             image(ds, rest, cam, 1f)
             for (l in layers) if (l !== rest) l.bitmap = null
             fading = null
+            still = rest.bitmap
         } else {
             cam.restView(w, h, density, restView)
             cam.startView(w, h, density, startView)
@@ -245,6 +250,7 @@ class Backdrop(private val density: Float) {
             val from = layer(ds, map, geos, startView, zone, revealed = false, whole = false, feathered = !closer)
             val to = layer(ds, map, geos, restView, zone, revealed = false, whole = false, feathered = closer)
             fading = (if (closer) to else from)?.bitmap
+            still = null
             val reveal = if (arriving) cam.reveal else 0f
             val e = cam.blend
             ds.sky()
@@ -259,8 +265,8 @@ class Backdrop(private val density: Float) {
             }
             image(ds, open, cam, reveal)
             ds.air()
+            ds.plaza()
         }
-        ds.plaza()
     }
 
     /** Pinta el fondo entero en [ds] con el encuadre de la cámara, sin guardarlo: para los tests. */
@@ -338,8 +344,10 @@ class Backdrop(private val density: Float) {
                 sky()
                 drawImage(ready, topLeft = Offset(-margin.toFloat(), -margin.toFloat()))
                 air()
+                plaza()
             } else if (whole) {
                 paint(map, zone, if (revealed) 1f else 0f)
+                plaza()
             } else {
                 drawRect(Color.Black, blendMode = BlendMode.Clear)
                 mountain(map, zone, if (revealed) 1f else 0f)

@@ -12,6 +12,7 @@ import com.skiapp.data.Stations
 import android.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,11 +28,12 @@ import kotlin.math.roundToInt
 
 /**
  * El fondo pintado (mejora visual 3) se guarda en cuadros (bitmaps): lo que se ve con la cámara
- * quieta es lo mismo que pintado en directo; no se pinta otro mientras nada cambia; se pinta uno al
- * cambiar la zona, el tamaño o la estación; mientras la cámara se mueve no se pinta ninguno (al
- * empezar, uno por frame: la montaña de donde viene y la de donde se parará y, al llegar a una
- * estación, también la montaña entera sin velo; al parar, el cuadro entero, con la montaña ya
- * pintada); y al moverse no se ve el borde de ningún cuadro. Solo con `./gradlew test -PuiTests`.
+ * quieta es lo mismo que pintado en directo, y es solo su cuadro, con la plaza dentro (nada en
+ * directo); no se pinta otro mientras nada cambia; se pinta uno al cambiar la zona, el tamaño o la
+ * estación; mientras la cámara se mueve no se pinta ninguno (al empezar, uno por frame: la montaña
+ * de donde viene y la de donde se parará y, al llegar a una estación, también la montaña entera sin
+ * velo; al parar, el cuadro entero, con la montaña ya pintada); y al moverse no se ve el borde de
+ * ningún cuadro. Solo con `./gradlew test -PuiTests`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -82,6 +84,24 @@ class BackdropTest {
         val firstCam = Camera(first, 1).apply { fit(W, H, DENSITY) }
         repeat(5) { paint(out) { backdrop.draw(this, first, Geo.of(first), firstCam, 1) } }
         assertEquals(4, backdrop.rebuilds)
+    }
+
+    @Test
+    fun `con la camara quieta cada frame es solo su cuadro, con la plaza dentro`() {
+        for (st in Stations.all) {
+            val map = st.map
+            val geos = Geo.of(map)
+            val cam = Camera(map, st.lastZone).apply { fit(W, H, DENSITY) }
+            val backdrop = Backdrop(DENSITY)
+            val frame = bitmap()
+            paint(frame) { backdrop.draw(this, map, geos, cam, st.lastZone) }
+            val still = backdrop.still
+            assertNotNull("estación ${st.id}: sin cuadro", still)
+            // El cuadro solo, sin nada encima: si algo (la plaza) se pintara en directo, cambiaría.
+            val only = bitmap()
+            paint(only) { drawImage(still!!) }
+            assertEquals("estación ${st.id}: píxeles distintos", 0, differing(frame, only, tolerance = 0))
+        }
     }
 
     @Test
