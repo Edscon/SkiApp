@@ -1344,6 +1344,36 @@ igual que antes y no encarece el dibujo: respecto a la versión de antes, 308 �
 el punto o su aro tienen al menos 3:1 sobre la cinta. Las capturas de después y la galería de
 arriba están rehechas con las pistas de antes.
 
+## Mejora visual 3
+
+Tercera ronda: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
+degradados suaves y una paleta corta, sin cambiar el juego. Va por fases, cada una en su commit; el
+detalle está en [docs/visual3.md](docs/visual3.md).
+
+**Fase 0, diagnóstico.** Sin tocar la app:
+
+- **Capturas de antes**, a 360 × 640 y a 392 × 850, en `docs/img/visual3/antes/`. Son el aspecto
+  de ahora: las mismas que las de después de la mejora visual 2.
+- **Hoja de paleta:** cada tono de ahora por su uso, junto a los de las tres direcciones, con su
+  contraste: [docs/img/visual3/paleta.png](docs/img/visual3/paleta.png).
+- **Coste de partida**, con `RenderCostTest` en la Gran Estación con los Picos: 175 µs grabado y
+  4,95 ms pintado por frame. El fondo fijo (cielo, montañas, pinos y plaza) es el 17 % del pintado.
+- **Lo más importante que se ha visto:**
+  - No hay luz: del cielo a la plaza, todo es del mismo gris azulado claro, y la nieve, blanco puro.
+  - El naranja de la cola es el de la Taquilla, y su rojo es casi el de las pistas rojas y el de la
+    franja del teleférico (ΔE 0,03).
+  - El icono blanco de la Taquilla tiene 2,4:1 (un icono pide 3:1).
+  - En la CPU, los degradados son caros: pintados en cada frame, el frame pasa de 5,3 a 21–22 ms.
+    El fondo fijo hay que pintarlo una vez en un bitmap.
+
+**Parada para elegir.** Tres direcciones completas, hechas con el renderer de verdad en una copia
+aparte (su código no está en la rama): A · Tarde dorada, B · Mañana fría y C · Pastel. Cada una
+tiene su imagen en `docs/img/visual3/parada/`, su coste medido y su riesgo: apartado 5 de
+[docs/visual3.md](docs/visual3.md). Recomiendo A, con la textura de pincel y la interfaz, y con el
+fondo fijo en un bitmap. Con la cámara quieta, el frame cuesta un 21 % menos que ahora. Mientras
+la cámara se mueve (unos segundos al abrir una zona o al llegar a una estación), el fondo se pinta
+en directo y, en esta medida, cuesta 4 veces más: está entre lo que falta decidir.
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render

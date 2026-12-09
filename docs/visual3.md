@@ -1,0 +1,295 @@
+# Mejora visual 3: estilo pintado
+
+**Estado:** fase 0 y parada hechas. Falta que elijas la dirección (apartado 5). La app no ha
+cambiado.
+
+Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
+degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
+y en todas las zonas, y el juego no cambia.
+
+Ya decidido (no se cambia sin preguntar):
+
+- Se cambia cómo se pinta, no qué se dibuja ni dónde.
+- Cada remonte tiene un cuadradito en cada punta, sin casetas.
+- La Taquilla y los servicios son rectángulos redondeados con su icono.
+- Los esquiadores son puntos con un aro blanco.
+- La cola va en zigzag y se pone naranja a los 8 s y roja a los 14 s.
+- Las pistas son cintas de su color con el borde blanco, como ahora.
+- La dificultad se lee por el color y por el símbolo (● ■ ▲ ◆ ★).
+
+Los rasgos del estilo, descritos (es un estilo propio, sin copiar a nadie):
+
+- **Luz de un lado, a una hora fija.**
+  - Lo iluminado es cálido: crema, melocotón, dorado.
+  - La sombra es fría: lavanda, azul violeta.
+  - No hay gris neutro.
+- **Las sombras cambian de tono**, no solo se oscurecen.
+- **Degradados suaves** en las superficies grandes. Los bordes se pierden donde dos tonos se
+  parecen y se marcan donde importa.
+- **Luz de borde** en las crestas y un resplandor suave del sol.
+- **Perspectiva aérea:** lo lejano, más azul y más claro.
+- **Paleta corta.** Lo importante va más saturado: los esquiadores, las colas, las pistas y la
+  Taquilla.
+- **Textura de pincel** muy suave, si sale barata.
+
+## 1. Capturas de antes
+
+Están en `docs/img/visual3/antes/`, en una carpeta por móvil: `360x640/` (pequeño) y `392x850/`.
+Son las mismas, píxel a píxel, que las de después de la mejora visual 2: es el aspecto de ahora.
+
+- `01_inicio.png` … `12_teleferico_cola.png`: las 12 situaciones de `MountainScreenshotTest`. Solo
+  la montaña, del tamaño que tiene en ese móvil entre el HUD y el panel: 360 × 278 dp y
+  392 × 425 dp. Van a 2x, así que se pueden ver al 200 %.
+- `zoom_12_teleferico_cola.png`: la entrada del teleférico del Valle con su cola, 150 dp de ancho.
+- `galeria/`: las 20 capturas de la galería del README, a 1x, con el HUD y el panel.
+
+Las sacan `PhoneShotsTest` (la montaña y la pantalla entera), `GameScreenTest` y `ShopScreenTest`
+(la galería). Con `-Pscreen=w360dp-h640dp`, a 360 × 640:
+
+```bash
+./gradlew :app:testDebugUnitTest -PuiTests --tests 'com.skiapp.ui.PhoneShotsTest' --tests 'com.skiapp.ui.GameScreenTest' --tests 'com.skiapp.ui.ShopScreenTest'
+```
+
+```bash
+./gradlew :app:testDebugUnitTest -PuiTests -Pscreen=w360dp-h640dp --tests 'com.skiapp.ui.PhoneShotsTest' --tests 'com.skiapp.ui.GameScreenTest' --tests 'com.skiapp.ui.ShopScreenTest'
+```
+
+Las de después irán a `docs/img/visual3/despues/`, con los mismos nombres.
+
+## 2. Rendimiento de partida
+
+Medido con `RenderCostTest`, como en la mejora visual 2: en la JVM, con la estación más grande (la
+Gran Estación con los Picos, 389 puntos), en el lienzo de la montaña de un móvil de 392 × 850
+(392 × 425 dp, a 2x). Es la mejor de cuatro tandas de 200 frames. En esta máquina la medida varía un
+5–15 % de una tanda a otra.
+
+| Medida | Ahora |
+|---|---|
+| `sim.step`, un paso de los puntos | 18 µs |
+| `renderer.draw` grabado: lo que hace el hilo principal, lo que mide su traza en el móvil | 175 µs |
+| `renderer.draw` pintado en la CPU (en el móvil lo pinta la GPU en otro hilo) | 4,95 ms |
+| Bytes creados en cada frame | `sim.step`: 0. `renderer.draw`: unos 200–240, de los iconos de los edificios (los crea el `VectorPainter` de Compose) |
+
+En las dos tandas de la parada (apartado 5), la misma rama dio 208 µs y 5,31 ms, y 235 µs y
+5,67 ms: por eso cada opción se compara con la rama medida en su misma tanda, en rondas alternas.
+
+Si una dirección sube el grabado o el pintado más de un 25 %, se pregunta antes.
+
+### Qué capas son fijas y cuáles cambian en cada frame
+
+Por orden de dibujo. «Fija» quiere decir que solo cambia si cambia la cámara (al abrir una zona o
+girar la pantalla), el tamaño o la estación: se puede pintar una vez en un bitmap y dibujar el
+bitmap en cada frame.
+
+| Capa | Cuándo cambia | ¿En un bitmap? |
+|---|---|---|
+| Cielo (14 franjas) | Al cambiar el tamaño | Sí |
+| Cordillera lejana | Con la cámara (su trazado ya se guarda) | Sí |
+| Montañas del fondo | Con la cámara | Sí |
+| Montaña, su sombra, el glaciar y el lago | Con la cámara | Sí |
+| Pinos de la montaña | Con la cámara (sus trazados ya se guardan) | Sí |
+| Velo de las zonas cerradas | Al abrir una zona; en la llegada a una estación, en cada frame (la cámara se mueve) | Sí, con la cámara quieta |
+| Colina de delante y sus pinos | Con la cámara | Sí |
+| Plaza, borde de nieve y paseo | Al cambiar el tamaño | Sí |
+| Caminos del final de las pistas al paseo | Al comprar una pista que acaba abajo | Mejor en directo: son líneas |
+| Cintas de las pistas | Sus trazados se guardan y se rehacen al comprar o mejorar; el halo de la saturada y el de la compra laten en cada frame | No: van entre capas que se mueven |
+| Cables y torres | Al comprar | No: van debajo de las sillas |
+| Sillas y cabinas | En cada frame | No |
+| Señales de salida e insignias «+k» | Al comprar | No: van encima de las cabinas |
+| Edificios | Al comprar; la Taquilla rebota al tocarla | No |
+| Esquiadores (hasta 400 puntos) | En cada frame | No |
+| Rótulo de la zona y leyenda | Al cambiar el dinero o la escala | No |
+| Destellos, «+5 €» y llegada | En cada frame mientras duran | No |
+
+Fuera de la montaña, la nevada (un velo y 70 copos) se dibuja en cada frame mientras nieva. La nube
+se mueve, pero su dibujo no cambia.
+
+Medido aparte, con la copia de la parada parando después de la plaza: las capas fijas cuestan
+26 µs de los 212 µs grabados (12 %) y 0,9 ms de los 5,3 ms pintados (17 %). Hoy son baratas porque
+son colores lisos. Con degradados, pintadas en cada frame en la CPU, pasan a 17,7 ms (apartado 5).
+
+## 3. Paleta: la de ahora y la de cada dirección
+
+[docs/img/visual3/paleta.png](img/visual3/paleta.png): cada tono por su uso, el de ahora y el de
+las tres direcciones del apartado 5, con su contraste donde importa (WCAG, entre colores lisos).
+Cuánto se parecen dos colores se mide con ΔE en Oklab: con 0,09 o menos, a 360 dp se confunden.
+
+Lo que dice la hoja de hoy:
+
+- **No hay luz.** Del cielo a la plaza, todos los tonos son el mismo azul grisáceo claro, con muy
+  poco color (tono 250° en Oklab), y la nieve es blanco puro. Nada es cálido y nada es frío: la
+  ladera en sombra es un gris algo más oscuro.
+- **El fondo se separa poco.** La nieve sobre el cielo de arriba, 1,40:1. La sombra sobre la nieve,
+  1,45:1. Las montañas del fondo sobre el cielo, 1,22:1.
+- **El naranja de la cola es el de la Taquilla** y el del destello de compra (ΔE 0). **Su rojo es
+  casi el de las pistas rojas y el de la franja del teleférico** (ΔE 0,03).
+- **El icono blanco de la Taquilla tiene 2,4:1**, y un icono pide 3:1.
+- El texto de la interfaz cumple AA: la tinta, 14,3:1, y el secundario, 6,0:1, sobre las tarjetas;
+  la tinta sobre el botón naranja, 6,0:1.
+
+En las tres direcciones:
+
+- Lo que está al sol es cálido (crema o melocotón) y la sombra es fría (lavanda o azul violeta).
+- La montaña se separa más del cielo: 1,70:1 en A, 1,91:1 en B y 1,53:1 en C.
+- Sobre cada pista, el punto o su aro tienen al menos 4,1:1 en A y B y 3,7:1 en C (hoy, 3,8:1).
+- La Taquilla es dorada y lleva el icono oscuro, a 7,8:1 o más.
+- Lo más parecido al naranja de la cola es la Taquilla dorada, a ΔE 0,10 en A y B y 0,13 en C. Lo
+  más parecido a su rojo es la pista roja, ahora carmesí: a ΔE 0,11 en A, 0,10 en B y 0,094 en C,
+  justo por encima del límite.
+- El texto de la interfaz sigue en AA: la tinta, 13,5:1 o más, y el secundario, 5,5:1 o más.
+
+## 4. Diagnóstico por área
+
+Mirado a 360 dp (a 1x, como en el móvil) y al 200 %. Coste: S, pequeño (colores y poco código); M,
+mediano (algo nuevo que dibujar o guardar); L, grande.
+
+| Área | Qué se ve hoy | Propuesta | Coste | Riesgo |
+|---|---|---|---|---|
+| **Cielo y luz** | 14 franjas lisas, de azul claro arriba a casi blanco abajo. No hay sol ni hora: la luz no viene de ningún sitio, salvo por la sombra de la ladera derecha y la de los edificios (abajo a la derecha). | Un degradado de verdad, con tres tonos: arriba, en medio y en el horizonte. Un resplandor suave del sol arriba a la izquierda, de donde ya viene la luz. A una hora fija: un ciclo lento de día cambiaría todos los colores y obligaría a repintar el fondo a menudo. | S | Bajo. En la CPU los degradados son caros: el fondo se pinta una vez en un bitmap (apartado 5). |
+| **Montañas y nieve** | Nieve blanca pura. La sombra es gris azulada (1,45:1 sobre la nieve). Las montañas del fondo y la cordillera lejana, del mismo gris azulado y casi del color del cielo (1,22:1). Todo tiene el mismo tono frío y claro: no hay luz cálida ni sombra fría, solo gris. | La cara al sol, crema, más melocotón arriba, como el sol de la tarde en las cimas. La cara en sombra, lavanda. Las montañas del fondo, más azules arriba y más claras abajo, con bruma. Una luz de borde dorada en la cresta y una textura de pincel muy suave. | M | Bajo: es fondo y no toca los puntos. La cresta y la textura son lo único que se dibuja de más, y van en el bitmap. |
+| **Pistas** | Cinta de su color al 88 % con el borde blanco. El rojo de las pistas rojas (#D64545) es casi el de la cola a los 14 s (#E53935): ΔE 0,03, se confunden. | Las mismas cintas y el mismo borde. Los colores, algo armonizados con la luz: la negra, azul noche en vez de negro neutro; la roja, carmesí, para que no se confunda con la cola. | S | Bajo. `SlopeLookTest` sigue: el punto o su aro, al menos 3:1 sobre cada cinta, ahora sobre la nieve crema y sobre la lavanda. |
+| **Remontes y cables** | Cable gris pizarra, sillas y cinta transportadora grises. Cabinas blancas con la ventana azul pálida. El teleférico, blanco con la franja roja de las pistas rojas. | El cable, de un morado muy oscuro, con un brillo fino del lado de la luz. Las ventanas, amarillas y cálidas. La franja del teleférico, verde azulado, sin rojo. | S | Bajo: ninguna forma cambia de sitio (`LiftLookTest`). El brillo es una línea más por remonte. |
+| **Pinos y decorado** | Pinos verdes lisos, con nieve blanca en la punta. Lago y glaciar azul pálido. | Pinos verde azulado a dos tonos: la mitad izquierda al sol y la derecha en sombra. Nieve crema. Lago y glaciar de un azul algo más violeta. | S | Ninguno: la forma y el sitio no cambian (`PineRules`). |
+| **Plaza y edificios** | Plaza gris muy clara, paseo gris azulado. Edificios gris pizarra con el icono blanco (5,4:1). La Taquilla es del mismo naranja que la cola a los 8 s, y su icono blanco se queda en 2,4:1: por debajo del 3:1 que pide un icono. | Plaza de nieve pisada cálida y paseo rosado. Edificios de madera cálida, con el borde de arriba al sol y la sombra que proyectan lavanda en vez de gris. La Taquilla, dorada y con el icono oscuro (8,2:1), así el naranja queda solo para la cola. | S | Bajo. La Taquilla cambia de color, y el texto del principio dice «la taquilla naranja»: pasaría a «dorada». |
+| **Esquiadores y colas** | Puntos azul marino con el aro blanco. La cola, naranja a los 8 s y roja a los 14 s. Ese naranja también es el de la Taquilla, el destello de compra y el anillo del primer toque. Ese rojo es casi el de las pistas rojas y la franja del teleférico. | Puntos azul noche con el aro blanco cálido. La cola, con su naranja y su rojo de siempre, que ya no usa nada más en la montaña: los destellos de compra pasan a dorado. | S | Bajo. Test nuevo: ningún color de la montaña a menos de ΔE 0,09 del naranja y del rojo de la cola. |
+| **Nevada y nube** | Velo gris (la tinta al 9 %) y copos blancos con el borde gris. Nube blanca con el borde y la sombra grises. | Velo azul violeta. Copos con un halo lavanda suave: los mismos dos círculos de ahora. Nube crema con la panza lavanda y el borde dorado, como iluminada por el sol. | S | Ninguno. |
+| **Interfaz** | Fondo azul muy pálido, tarjetas blancas, grises azulados y botones naranja con el texto en tinta (6,0:1). | Solo si la incluyes: fondo y tarjetas en blanco cálido, los grises mezclados con el tono de la paleta, y el naranja de los botones algo más suave, con el texto en tinta (6,0:1). | S–M: unas 15 tarjetas y hojas tienen el blanco puesto a mano | Bajo. Tests de contraste del texto (AA). |
+
+## 5. Parada: tres direcciones
+
+Cada dirección está hecha con el renderer de verdad, en una copia aparte: su código no está en la
+rama. Las tres cambian solo cómo se pinta. Las formas, los sitios, los puntos y la cola son los de
+ahora. Hay una imagen por dirección en `docs/img/visual3/parada/`:
+
+- Arriba, la pantalla entera a 360 × 640, antes y después, en la primera partida y en la Gran
+  Estación con los Picos.
+- En medio, dos detalles al doble: la cresta con el cielo, y la plaza con la cola y la Taquilla.
+- Abajo, su paleta.
+
+Las direcciones:
+
+- [A · Tarde dorada](img/visual3/parada/A_tarde_dorada.png): sol bajo a la izquierda, luz dorada y
+  melocotón, sombras lavanda y cielo de azul a albaricoque.
+- [B · Mañana fría](img/visual3/parada/B_manana_fria.png): luz limón pálida, sombras azul violeta y
+  cielo azul limpio. Es la más cercana a lo de ahora.
+- [C · Pastel](img/visual3/parada/C_pastel.png): luz rosada y melocotón, sombras lila, todo suave y
+  claro.
+
+Lo que tienen las tres (cambia la paleta, no la manera de pintar):
+
+- **Cielo:** un degradado de tres tonos con el resplandor del sol arriba a la izquierda.
+- **Montaña:**
+  - la cara al sol, en un degradado cálido, y la cara en sombra, en uno frío;
+  - las montañas del fondo, con bruma abajo;
+  - en la cresta, una luz de borde: un halo suave y una línea fina.
+- **Textura de pincel** muy suave sobre la montaña. Es un bitmap de 128 × 128 que hace el propio
+  código con una semilla fija: siempre sale igual y no usa imágenes de fuera.
+- **Lo demás:**
+  - pinos a dos tonos;
+  - edificios con el borde de arriba al sol y su sombra fría;
+  - cables con un brillo y ventanas cálidas.
+- **La cola, sola con su naranja y su rojo.** La Taquilla pasa a dorada, con el icono oscuro. La
+  pista roja, a carmesí. La franja del teleférico, a verde azulado. Los destellos de compra, a
+  dorado.
+- **La nevada y la nube**, con los tonos de cada dirección.
+- **La interfaz** (solo si la incluyes): el fondo y las tarjetas en blanco cálido, los grises de
+  la paleta y el naranja de los botones algo más suave.
+- **El fondo fijo se pinta una vez en un bitmap.** En cada frame solo se dibuja el bitmap (ver
+  «Coste medido»).
+
+### Lo que recomiendo
+
+| Dirección | Cómo se ve | Coste | Riesgo |
+|---|---|---|---|
+| **A · Tarde dorada** | La más pintada: la luz cálida y la sombra fría se ven a la primera. La montaña se separa del cielo (1,70:1; hoy, 1,40:1) y la sombra, de la nieve (1,82:1; hoy, 1,45:1). | M | Medio-bajo. Todo es más cálido, así que hay que vigilar que la cola siga destacando: lo más parecido a su naranja, la Taquilla dorada, queda a ΔE 0,10. |
+| **B · Mañana fría** | La más limpia y la más cercana a lo de ahora. Es la que más separa la montaña del cielo (1,91:1) y la sombra de la nieve (1,86:1). Pero la luz cálida casi no se nota: parece menos pintada. | M | Bajo. |
+| **C · Pastel** | La más suave. El fondo tiene poco contraste: la montaña sobre el cielo, 1,53:1, y la sombra sobre la nieve, 1,49:1. A 360 dp se ve algo lavado y los pinos se ven poco (2,6:1 sobre la nieve). | M | Medio. Es la que más se aleja de lo de ahora, y la que tiene el fondo más plano. Su pista roja queda justo por encima del límite con el rojo de la cola (ΔE 0,094). |
+
+**Recomiendo A, con la textura de pincel y con la interfaz.** Es la que mejor cumple el objetivo:
+luz cálida, sombras frías y brillos. Las tres siguen las mismas reglas para los colores de señal
+(puntos, colas, pistas y Taquilla) y pintan de la misma manera, así que el coste y el riesgo técnico
+son iguales. Sin la interfaz, el HUD y el panel azulados quedan fríos al lado de la montaña cálida.
+Con el fondo en un bitmap y la cámara quieta, A cuesta un 21 % menos que ahora.
+
+### Coste medido
+
+Con `RenderCostTest`, como en el apartado 2. Cada variante se mide en rondas alternas con la rama,
+y se compara con la rama de su misma tanda: de una tanda a otra, la medida varía un 5–15 %. Es lo
+mejor de tres rondas.
+
+**Con la cámara quieta, que es casi siempre.** El fondo fijo (cielo, montañas, pinos, colina y
+plaza) se pinta una vez en un bitmap, y en cada frame solo se dibuja el bitmap:
+
+| | Grabado | Pintado |
+|---|---|---|
+| La rama, ahora | 235 µs | 5,67 ms |
+| A · Tarde dorada | 178 µs (−24 %) | 4,50 ms (−21 %) |
+| A, sin el brillo de los cables | 199 µs (−15 %) | 4,43 ms (−22 %) |
+| B · Mañana fría | 202 µs (−14 %) | 4,91 ms (−13 %) |
+| C · Pastel | 183 µs (−22 %) | 4,48 ms (−21 %) |
+
+- Las tres cuestan menos que ahora. El bitmap sustituye a las capas del fondo, que hoy se pintan una
+  a una en cada frame: son el 17 % del pintado y el 12 % del grabado. En el grabado, el resto de la
+  diferencia es ruido de la medida.
+- La textura de pincel y la luz de la cresta van dentro del bitmap: en cada frame no cuestan nada.
+- El brillo de los cables se dibuja en cada frame. Es una línea fina por remonte y no se nota en la
+  medida.
+- En cada frame no se crea nada nuevo: los bytes son los de ahora, los de los iconos de los
+  edificios.
+
+**Al rehacer el bitmap.** Pasa al empezar, cuando la cámara acaba de moverse (al abrir una zona o al
+llegar a una estación) y si cambia el tamaño de la pantalla. Ese frame cuesta 18,5 ms grabado y
+23,2 ms pintado. Es un frame suelto cada vez.
+
+**Mientras la cámara se mueve** (1,6 s al abrir una zona y 2,6 s al llegar a una estación), el fondo
+cambia en cada frame y se pinta en directo, con los degradados. Medido en la primera tanda, en la
+que la rama dio 208 µs y 5,31 ms:
+
+| En directo | Grabado | Pintado |
+|---|---|---|
+| A · Tarde dorada | 229 µs (+10 %) | 21,4 ms (+302 %) |
+| A, sin la textura | 242 µs (+16 %) | 19,2 ms (+262 %) |
+| B · Mañana fría | 240 µs (+15 %) | 22,3 ms (+320 %) |
+| C · Pastel | 192 µs (−8 %) | 21,5 ms (+304 %) |
+
+El pintado es 4 veces el de ahora: pasa del 25 %, así que lo pregunto (punto 5 de «Lo que falta
+decidir»). Casi todo es el fondo fijo: pintado así, cuesta 17,7 ms, frente a 0,9 ms ahora.
+
+Ojo: esto es la CPU de la JVM. En el móvil, lo que se dibuja en cada frame lo pinta la GPU, y eso
+aquí no se puede medir. El bitmap, en cambio, se pinta en la CPU y en el hilo principal: en un móvil
+lento, ese frame suelto puede tardar más que aquí.
+
+### Lo que falta decidir
+
+1. **La dirección:** A, B o C. Vale mezclar, por ejemplo el cielo de B con la montaña de A, o pedir
+   retoques.
+2. **La interfaz:** si se incluye (fase 5).
+3. **La Taquilla:** dorada con el icono oscuro, como en las tres direcciones, o naranja como ahora.
+   - Dorada: el naranja solo lo usa la cola y el icono pasa de 2,4:1 a 7,8:1 o más. El texto del
+     principio («Toca la taquilla naranja…») pasaría a decir «dorada».
+   - Naranja: hay que aceptar que la Taquilla sea la excepción a «el naranja de la cola no se usa
+     para nada más».
+4. **La textura de pincel:** sí o no. Va en el bitmap, así que no cuesta en cada frame.
+5. **Los segundos en que se mueve la cámara**, que en esta medida pasan del 25 %:
+   - **En directo, con los degradados** (lo que recomiendo). Son unos segundos al abrir cada zona y
+     al llegar a cada estación, y en el móvil los pinta la GPU.
+   - **Con colores lisos mientras se mueve**, al coste de ahora. La luz aparecería de golpe al
+     parar: se vería un salto al final de cada movimiento.
+
+### Cómo seguiría
+
+- **Fase 1:** `Palette.kt` con los tonos elegidos y los tests de contraste:
+  - el punto o su aro sobre cada pista;
+  - el texto AA;
+  - nada a menos de ΔE 0,09 del naranja y del rojo de la cola;
+  - el icono de la Taquilla y de los servicios.
+- **Fase 2:** cielo, luz y montañas, con el fondo fijo en un bitmap. Se rehace al cambiar la
+  cámara, el tamaño, la estación o la zona. Mientras la cámara se mueve, se pinta en directo o con
+  colores lisos, según el punto 5.
+- **Fase 3:** nieve, pinos, plaza, edificios y remontes.
+- **Fase 4:** pistas, esquiadores, colas, nevada y nube.
+- **Fase 5:** la interfaz, si la incluyes.
+- **Fase 6:**
+  - repaso a 360 dp;
+  - capturas de después en `docs/img/visual3/despues/`;
+  - el apartado «Mejora visual 3» del README, con la tabla de antes y después.
