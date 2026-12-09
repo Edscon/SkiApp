@@ -70,9 +70,10 @@ object Palette {
     val BuildingTop = Color(0xFFC98A69)
     val BuildingShade = Color(0xFF74485A)
     val CastShadow = Color(0xFF5B4F9A)
-    /** La Taquilla, dorada (lo que se toca en la montaña), con el icono en [Ink], y su borde al sol. */
+    /** La Taquilla, dorada (lo que se toca en la montaña), con el icono en [Ink], su borde al sol y su lado en sombra. */
     val Taquilla = Color(0xFFF2B640)
     val TaquillaTop = Color(0xFFFFD98A)
+    val TaquillaShade = Color(0xFFBF8A4C)
 
     // --- Remontes ---
     val Cable = Color(0xFF463C5A)
@@ -177,7 +178,7 @@ object Palette {
             "Walkway" to Walkway, "Pine" to Pine, "PineShade" to PineShade, "Trunk" to Trunk, "PineSnow" to PineSnow,
             "PineSnowShade" to PineSnowShade, "Building" to Building, "BuildingTop" to BuildingTop,
             "BuildingShade" to BuildingShade, "CastShadow" to CastShadow, "Taquilla" to Taquilla,
-            "TaquillaTop" to TaquillaTop, "Cable" to Cable, "CableLight" to CableLight, "Chair" to Chair,
+            "TaquillaTop" to TaquillaTop, "TaquillaShade" to TaquillaShade, "Cable" to Cable, "CableLight" to CableLight, "Chair" to Chair,
             "Conveyor" to Conveyor, "Window" to Window, "Tram" to Tram, "Ice" to Ice, "Lake" to Lake,
             "LakeEdge" to LakeEdge, "Green" to Green, "Blue" to Blue, "Red" to Red, "Black" to Black, "Park" to Park,
             "ParkShadow" to ParkShadow, "Flash" to Flash, "Ink" to Ink, "Muted" to Muted, "Dashed" to Dashed,

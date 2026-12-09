@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isUnspecified
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
@@ -108,8 +109,21 @@ class MountainRenderer(private val density: Float) {
      */
     private val dotPaint = Paint().apply { color = Palette.Ink }
     private val ringPaint = Paint().apply { color = Palette.Snow }
-    /** La sombra que proyectan los edificios: lavanda, no gris. */
+    /** La sombra que proyectan los edificios y el lado en sombra de las cabinas: lavanda, no gris. */
     private val buildingShadow = Palette.CastShadow.copy(alpha = 0.3f)
+    private val cabinShadow = Palette.CastShadow.copy(alpha = CABIN_SHADE_ALPHA)
+    /**
+     * La luz cálida de las ventanas en la nieve de alrededor, y la de la Taquilla, más grande y dorada.
+     * Centradas en (0, 0): se dibujan trasladadas, así no se crea un degradado en cada frame.
+     */
+    private val serviceGlow = Brush.radialGradient(
+        0f to Palette.Window.copy(alpha = 0.65f), 0.55f to Palette.Window.copy(alpha = 0.3f), 1f to Palette.Window.copy(alpha = 0f),
+        center = Offset.Zero, radius = dp(SERVICE_GLOW_DP),
+    )
+    private val ticketGlow = Brush.radialGradient(
+        0f to Palette.Rim.copy(alpha = 0.8f), 0.55f to Palette.Rim.copy(alpha = 0.38f), 1f to Palette.Rim.copy(alpha = 0f),
+        center = Offset.Zero, radius = dp(TICKET_GLOW_DP),
+    )
     private val legendBack = Palette.Snow.copy(alpha = 0.85f)
 
     /** La leyenda de la escala de puntos en este frame: si sale, dónde (px) y su texto. */
@@ -217,6 +231,15 @@ class MountainRenderer(private val density: Float) {
             drawLine(Palette.Walkway, Offset(x, cam.sy(geo.py[end])), Offset(x, walk), dp(PATH_DP))
         }
         liftVisuals(s, geos)
+        // La luz de las ventanas de los edificios en la nieve, debajo de todo lo demás.
+        for (k in st.services.indices) {
+            val def = st.services[k]
+            if (s.serviceCount(def.id) <= 0) continue
+            val c = serviceCenter(cam, map, def.id)
+            if (!c.isUnspecified) translate(c.x, c.y) { drawCircle(serviceGlow, dp(SERVICE_GLOW_DP), Offset.Zero) }
+        }
+        val tc = ticketCenter(cam, map)
+        translate(tc.x, tc.y) { drawCircle(ticketGlow, dp(TICKET_GLOW_DP), Offset.Zero) }
 
         // --- Pistas ---
         val sel = ui.selection
@@ -280,11 +303,10 @@ class MountainRenderer(private val density: Float) {
             if (c.isUnspecified) continue
             val selected = sel is Selection.Service && sel.id == def.id
             building(
-                c, dp(Layout.BUILDING_W_DP), dp(Layout.BUILDING_H_DP), Palette.Building, icons.services[def.id],
-                dp(SERVICE_ICON_DP), selected,
+                c, dp(Layout.BUILDING_W_DP), dp(Layout.BUILDING_H_DP), Palette.Building, Palette.BuildingTop,
+                Palette.BuildingShade, icons.services[def.id], dp(SERVICE_ICON_DP), selected,
             )
         }
-        val tc = ticketCenter(cam, map)
         val sinceTap = time - ui.lastTapTime
         val bounce = if (sinceTap in 0f..0.22f) 1f + TICKET_BOUNCE * (1f - sinceTap / 0.22f) else 1f
         if (s.taps < 3) {
@@ -293,8 +315,8 @@ class MountainRenderer(private val density: Float) {
             drawCircle(Palette.Taquilla.copy(alpha = 0.85f * (1f - p)), dp(16f) + dp(16f) * p, tc, style = stroke(dp(2.5f)))
         }
         building(
-            tc, dp(Layout.TICKET_W_DP) * bounce, dp(Layout.TICKET_H_DP) * bounce, Palette.Taquilla, icons.ticket,
-            dp(TICKET_ICON_DP) * bounce, sel is Selection.TicketOffice, inkIcon,
+            tc, dp(Layout.TICKET_W_DP) * bounce, dp(Layout.TICKET_H_DP) * bounce, Palette.Taquilla, Palette.TaquillaTop,
+            Palette.TaquillaShade, icons.ticket, dp(TICKET_ICON_DP) * bounce, sel is Selection.TicketOffice, inkIcon,
         )
 
         // --- Esquiadores ---
@@ -586,6 +608,7 @@ class MountainRenderer(private val density: Float) {
                 // Telesquí: cable fino con perchas en T colgando.
                 towers(b, tp, TBAR_TOWER_DP)
                 drawLine(Palette.Cable, b, tp, dp(1.2f))
+                glint(b, tp, dp(0.6f))
                 val hang = dp(SkierSim.TBAR_HANG_DP)
                 val half = dp(1.8f)
                 for (k in 0 until count) {
@@ -601,6 +624,7 @@ class MountainRenderer(private val density: Float) {
                 val seats = type.seats
                 towers(b, tp, CHAIR_TOWER_DP)
                 drawLine(Palette.Cable, b, tp, dp(1.6f + 0.1f * seats))
+                glint(b, tp, dp(0.8f + 0.05f * seats))
                 val hang = dp(SkierSim.CHAIR_HANG_DP)
                 val half = dp(seats * SkierSim.CHAIR_SEAT_DP / 2f + 0.8f)
                 // Más finas y más claras que el cable: a 360 dp no parecen una escalera y los
@@ -618,6 +642,7 @@ class MountainRenderer(private val density: Float) {
                 // ventana, uno por punto.
                 towers(b, tp, CABIN_TOWER_DP)
                 drawLine(Palette.Cable, b, tp, dp(2.2f))
+                glint(b, tp, dp(1.1f))
                 val hang = dp(SkierSim.CABIN_HANG_DP)
                 val w = dp(SkierSim.CABIN_W_DP)
                 val h = dp(SkierSim.CABIN_H_DP)
@@ -630,6 +655,7 @@ class MountainRenderer(private val density: Float) {
                     val tl = Offset(cx - w / 2f, cy + hang)
                     drawRoundRect(Palette.Snow, tl, Size(w, h), corner)
                     windowBand(tl.x + dp(1.3f), tl.y + dp(1.3f), w - dp(2.6f), dp(2.6f), Palette.Window, sim.chairLoad(i, k), CABIN_HEADS)
+                    cabinShade(tl, w, h)
                     drawRoundRect(Palette.Cable, tl, Size(w, h), corner, style = stroke(dp(1.1f)))
                 }
             }
@@ -640,6 +666,7 @@ class MountainRenderer(private val density: Float) {
                 val off = Offset(geo.nx, geo.ny) * dp(1.4f)
                 drawLine(Palette.Cable, b - off, tp - off, dp(1.4f))
                 drawLine(Palette.Cable, b + off, tp + off, dp(1.4f))
+                glint(b, tp, dp(2.1f))
                 val hang = dp(SkierSim.TRAM_HANG_DP)
                 val w = dp(SkierSim.TRAM_W_DP)
                 val h = dp(SkierSim.TRAM_H_DP)
@@ -653,10 +680,43 @@ class MountainRenderer(private val density: Float) {
                     drawRoundRect(Palette.Snow, tl, Size(w, h), corner)
                     drawRoundRect(Palette.Tram, Offset(tl.x, tl.y + h * (1f - TRAM_BAND)), Size(w, h * TRAM_BAND), corner)
                     windowBand(tl.x + dp(1.6f), tl.y + dp(1.5f), w - dp(3.2f), h * 0.4f, Palette.Window, sim.chairLoad(i, k), TRAM_HEADS)
+                    cabinShade(tl, w, h)
                     drawRoundRect(Palette.Cable, tl, Size(w, h), corner, style = stroke(dp(1.1f)))
                 }
             }
         }
+    }
+
+    /**
+     * El lado en sombra de una cabina (el de la derecha; el sol está arriba a la izquierda): un velo
+     * lavanda sobre todo lo que tiene. Medio dp por dentro: sus esquinas las tapa el borde.
+     */
+    private fun DrawScope.cabinShade(tl: Offset, w: Float, h: Float) {
+        val inset = dp(0.5f)
+        drawRect(cabinShadow, Offset(tl.x + w * CABIN_LIT, tl.y + inset), Size(w * (1f - CABIN_LIT) - inset, h - 2f * inset))
+    }
+
+    /**
+     * El brillo del cable del lado del sol: un tramo fino y claro de su primer tercio a la mitad, a
+     * [off] del cable hacia el sol (arriba a la izquierda).
+     */
+    private fun DrawScope.glint(b: Offset, tp: Offset, off: Float) {
+        val dx = tp.x - b.x
+        val dy = tp.y - b.y
+        val len = sqrt(dx * dx + dy * dy)
+        if (len < 1f) return
+        var nx = -dy / len
+        var ny = dx / len
+        if (nx * Backdrop.LIGHT_X + ny * Backdrop.LIGHT_Y < 0f) {
+            nx = -nx
+            ny = -ny
+        }
+        val ox = nx * off
+        val oy = ny * off
+        drawLine(
+            Palette.CableLight, Offset(b.x + dx * GLINT_FROM + ox, b.y + dy * GLINT_FROM + oy),
+            Offset(b.x + dx * GLINT_TO + ox, b.y + dy * GLINT_TO + oy), dp(GLINT_DP), StrokeCap.Round,
+        )
     }
 
     /**
@@ -730,24 +790,41 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * Edificio, todo dentro de su rectángulo ([w] × [h] centrado en [c]): un rectángulo redondeado
-     * de su color con el icono de lo que es ([tint]: blanco cálido o, en la Taquilla, tinta), de
-     * [iconSize] de lado.
+     * Edificio, todo dentro de su rectángulo ([w] × [h] centrado en [c]) menos su sombra: un bloque
+     * redondeado de su color, con el lado de la derecha en sombra ([shade]) y el borde de la
+     * izquierda al sol ([top]), nieve en el tejado y el icono de lo que es ([tint]: blanco cálido o,
+     * en la Taquilla, tinta), de [iconSize] de lado. El sol está arriba a la izquierda.
      */
     private fun DrawScope.building(
-        c: Offset, w: Float, h: Float, color: Color, icon: Painter?, iconSize: Float, selected: Boolean,
-        tint: ColorFilter = white,
+        c: Offset, w: Float, h: Float, color: Color, top: Color, shade: Color, icon: Painter?, iconSize: Float,
+        selected: Boolean, tint: ColorFilter = white,
     ) {
         val l = c.x - w / 2f
         val t = c.y - h / 2f
-        // Una sombra corta abajo y algo a la derecha, como si el sol estuviera arriba a la izquierda.
-        drawRoundRect(buildingShadow, Offset(l + dp(0.8f), t + dp(1.8f)), Size(w, h), CornerRadius(dp(BUILDING_CORNER_DP)))
+        val snow = dp(ROOF_SNOW_DP)
+        val over = dp(ROOF_OVER_DP)
+        // Las paredes, bajo la nieve que sobresale un poco por los lados.
+        val bl = l + over
+        val bt = t + snow / 2f
+        val bw = w - 2f * over
+        val bh = h - snow / 2f
+        val corner = CornerRadius(dp(BUILDING_CORNER_DP))
+        // Su sombra en la nieve, abajo a la derecha.
+        drawRoundRect(buildingShadow, Offset(bl + dp(SHADOW_DX_DP), bt + dp(SHADOW_DY_DP)), Size(bw, bh), corner)
         if (selected) {
             drawRoundRect(selectHalo, Offset(l - dp(4f), t - dp(4f)), Size(w + dp(8f), h + dp(8f)), CornerRadius(dp(7f)))
         }
-        drawRoundRect(color, Offset(l, t), Size(w, h), CornerRadius(dp(BUILDING_CORNER_DP)))
+        drawRoundRect(shade, Offset(bl, bt), Size(bw, bh), corner)
+        drawRoundRect(color, Offset(bl, bt), Size(bw * BUILDING_LIT, bh), corner)
+        val edge = bl + dp(1.1f)
+        drawLine(top, Offset(edge, bt + snow), Offset(edge, bt + bh - corner.y), dp(1.2f), StrokeCap.Round)
+        // La nieve del tejado: blanca al sol y lavanda del lado de la sombra.
+        val roof = CornerRadius(snow / 2f)
+        drawRoundRect(Palette.PineSnowShade, Offset(l, t), Size(w, snow), roof)
+        drawRoundRect(Palette.Snow, Offset(l, t), Size(w * BUILDING_LIT, snow), roof)
         if (icon != null) {
-            translate(c.x - iconSize / 2f, c.y - iconSize / 2f) {
+            // En medio de lo que se ve de la pared, bajo la nieve.
+            translate(c.x - iconSize / 2f, c.y + snow / 2f - iconSize / 2f) {
                 with(icon) { draw(Size(iconSize, iconSize), colorFilter = tint) }
             }
         }
@@ -983,6 +1060,25 @@ class MountainRenderer(private val density: Float) {
         const val PATH_DP = 5f
         /** Edificios: radio de sus esquinas y lado del icono de los servicios y de la Taquilla (dp). */
         const val BUILDING_CORNER_DP = 4f
+        /**
+         * Edificios: el alto de la nieve del tejado, cuánto sobresale por los lados, la parte del
+         * ancho que da al sol y dónde cae su sombra, a la derecha y abajo (dp).
+         */
+        const val ROOF_SNOW_DP = 2.6f
+        const val ROOF_OVER_DP = 1f
+        const val BUILDING_LIT = 0.78f
+        const val SHADOW_DX_DP = 1.2f
+        const val SHADOW_DY_DP = 1.8f
+        /** El radio de la luz de las ventanas de un servicio en la nieve y el de la Taquilla (dp). */
+        const val SERVICE_GLOW_DP = 18f
+        const val TICKET_GLOW_DP = 28f
+        /** Cabinas: la parte del ancho que da al sol y lo opaco del velo lavanda del otro lado. */
+        const val CABIN_LIT = 0.74f
+        const val CABIN_SHADE_ALPHA = 0.26f
+        /** El brillo de los cables: de dónde a dónde va (partes del cable, desde abajo) y su grosor (dp). */
+        const val GLINT_FROM = 0.3f
+        const val GLINT_TO = 0.6f
+        const val GLINT_DP = 0.7f
         const val SERVICE_ICON_DP = 12f
         const val TICKET_ICON_DP = 15f
         /** Al tocarla, la Taquilla crece esta parte un momento y vuelve a su tamaño. */

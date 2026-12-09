@@ -33,6 +33,13 @@ class LiftLookTest {
         assertTrue("silla sobre la nieve a ${"%.2f".format(chair)}:1", chair >= 3f)
         val riders = contrast(Palette.Ink, Palette.Chair)
         assertTrue("pasajeros sobre la silla a ${"%.2f".format(riders)}:1", riders >= 3f)
+        // En las cabinas, también en la ventana del lado en sombra (con su velo lavanda encima).
+        val shaded = over(Palette.Window, Palette.CastShadow, MountainRenderer.CABIN_SHADE_ALPHA)
+        val inShade = contrast(Palette.Ink, shaded)
+        assertTrue("pasajeros en la ventana en sombra a ${"%.2f".format(inShade)}:1", inShade >= 4.5f)
+        // Y el lado en sombra se nota: el blanco de la cabina, algo más oscuro.
+        val side = contrast(Palette.Snow, over(Palette.Snow, Palette.CastShadow, MountainRenderer.CABIN_SHADE_ALPHA))
+        assertTrue("el lado en sombra de la cabina a ${"%.2f".format(side)}:1 del blanco", side >= 1.3f)
     }
 
     @Test

@@ -59,6 +59,16 @@ class SceneryLookTest {
     }
 
     @Test
+    fun `la sombra de un pino no sale de lo que ocupa ni llega a la plaza`() {
+        // Hacia la izquierda, dentro de su ancho; hacia abajo, menos que el margen con la plaza.
+        assertTrue(Layout.PINE_SHADOW_LEFT in 0f..1f)
+        val below = Layout.PINE_SHADOW_DOWN * Layout.PINE_H_DP * Layout.PINE_MAX_SCALE
+        assertTrue("la sombra baja $below dp", below < PineRules.PLAZA_GAP_DP)
+        // Y el lado al sol de la copa queda dentro de la copa.
+        assertTrue(Backdrop.PINE_LIT_SPLIT in -1f..1f)
+    }
+
+    @Test
     fun `el borde de nieve y el paseo se ven en la plaza`() {
         // El borde de nieve, sobre la sombra que deja en la plaza; y el paseo, más oscuro que ella.
         assertTrue(contrast(Palette.SnowLow, Palette.BankShadow) >= 1.4f)

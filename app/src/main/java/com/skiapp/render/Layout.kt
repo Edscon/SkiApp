@@ -28,7 +28,7 @@ object Layout {
      */
     const val ROW_DP = 40f
 
-    /** Edificios de los servicios y la Taquilla: todo su dibujo cabe aquí (dp). */
+    /** Edificios de los servicios y la Taquilla: todo su dibujo cabe aquí menos su sombra, que cae algo más abajo (dp). */
     const val BUILDING_W_DP = 20f
     const val BUILDING_H_DP = 16f
     const val TICKET_W_DP = 26f
@@ -219,6 +219,13 @@ object Layout {
     const val PINE_LOW_TOP = 0.68f
     const val PINE_UP_BASE = 0.45f
     const val PINE_UP_W = 0.75f
+    /**
+     * La sombra de un pino en la nieve: un óvalo del pie a la derecha (el sol está arriba a la
+     * izquierda), que empieza esta parte del medio ancho a la izquierda del pie y baja esta parte del
+     * alto por debajo de él.
+     */
+    const val PINE_SHADOW_LEFT = 0.3f
+    const val PINE_SHADOW_DOWN = 0.06f
 
     /**
      * La nieve del pino, dos triángulos blancos dentro de la copa: en la punta ([c] = 0, el 40 % de

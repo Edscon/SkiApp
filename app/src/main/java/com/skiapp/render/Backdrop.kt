@@ -2,7 +2,6 @@ package com.skiapp.render
 
 import android.graphics.Matrix
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -20,6 +19,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -119,6 +119,7 @@ class Backdrop(private val density: Float) {
     private var rayBrush: Brush = SolidColor(Color.Transparent)
     private var washBrush: Brush = SolidColor(Color.Transparent)
     private var plazaBrush: Brush = SolidColor(Palette.Plaza)
+    private var plazaLight: Brush = SolidColor(Color.Transparent)
     private var bankBrush: Brush = SolidColor(Palette.BankShadow)
     private val rays = Path()
     private val wisps = Array(WISP_TONES.size * 2) { Path() }
@@ -169,10 +170,18 @@ class Backdrop(private val density: Float) {
     private val sparkGlow = Path()
     /** Cuánto crecen las pinceladas con el zoom: con la cámara cerca, algo más grandes (no tanto como la montaña). */
     private var strokeZoom = 1f
-    /** Los pinos (troncos, copas y nieve): los de la colina del primer plano ([1]) y los demás ([0]). */
+    /**
+     * Los pinos, los de la colina del primer plano ([1]) y los demás ([0]): su sombra en la nieve, los
+     * troncos, las copas (enteras en sombra y su lado al sol encima), la luz de borde de las copas y la
+     * nieve (entera en sombra y su lado al sol).
+     */
+    private val pineShadows = arrayOf(Path(), Path())
     private val pineTrunks = arrayOf(Path(), Path())
     private val pineCrowns = arrayOf(Path(), Path())
+    private val pineLit = arrayOf(Path(), Path())
+    private val pineRims = arrayOf(Path(), Path())
     private val pineSnow = arrayOf(Path(), Path())
+    private val pineSnowLit = arrayOf(Path(), Path())
     private val pineAny = BooleanArray(2)
 
     // --- Trazos y colores, ya hechos ---
@@ -190,6 +199,7 @@ class Backdrop(private val density: Float) {
     private val terminatorGlow = Stroke(dp(16f), join = StrokeJoin.Round)
     private val terminatorWide = Stroke(dp(7f), join = StrokeJoin.Round)
     private val terminatorCore = Stroke(dp(2.4f), join = StrokeJoin.Round)
+    private val pineRim = Stroke(dp(0.8f), cap = StrokeCap.Round)
     private val lakeEdge = Stroke(dp(1.5f))
     private val iceEdge = Stroke(dp(1f))
     private val fog = Palette.SkyMid.copy(alpha = FOG_ALPHA)
@@ -451,11 +461,17 @@ class Backdrop(private val density: Float) {
         pines(1)
     }
 
-    /** La plaza, con el borde de nieve y su sombra suave, y el paseo. */
+    /**
+     * La plaza, más cálida del lado del sol, con el borde de nieve (y su filo al sol) y su sombra suave,
+     * y el paseo.
+     */
     private fun DrawScope.plaza() {
-        drawRect(plazaBrush, Offset(0f, plazaY), Size(size.width, size.height - plazaY))
+        val below = Size(size.width, size.height - plazaY)
+        drawRect(plazaBrush, Offset(0f, plazaY), below)
+        drawRect(plazaLight, Offset(0f, plazaY), below)
         drawRect(bankBrush, Offset(0f, plazaY + dp(1f)), Size(size.width, dp(BANK_SHADOW_DP)))
         drawRect(Palette.SnowLow, Offset(0f, plazaY - dp(2f)), Size(size.width, dp(4f)))
+        drawLine(Palette.Rim, Offset(0f, plazaY - dp(1.5f)), Offset(size.width, plazaY - dp(1.5f)), dp(1f), alpha = BANK_RIM_ALPHA)
         val walk = plazaY + dp(Layout.WALK_DP)
         drawLine(Palette.Walkway, Offset(0f, walk), Offset(size.width, walk), dp(MountainRenderer.WALKWAY_DP))
     }
@@ -540,12 +556,19 @@ class Backdrop(private val density: Float) {
         }
     }
 
-    /** Los pinos de la colina ([f] 1) o los demás (0). */
+    /**
+     * Los pinos de la colina ([f] 1) o los demás (0), a dos tonos: el lado del sol (a la izquierda)
+     * más claro, con luz de borde, y su sombra en la nieve, abajo a la derecha.
+     */
     private fun DrawScope.pines(f: Int) {
         if (!pineAny[f]) return
+        drawPath(pineShadows[f], Palette.CastShadow, alpha = PINE_SHADOW_ALPHA)
         drawPath(pineTrunks[f], Palette.Trunk)
-        drawPath(pineCrowns[f], Palette.Pine)
-        drawPath(pineSnow[f], Palette.PineSnow)
+        drawPath(pineCrowns[f], Palette.PineShade)
+        drawPath(pineLit[f], Palette.Pine)
+        drawPath(pineRims[f], Palette.Rim, alpha = PINE_RIM_ALPHA, style = pineRim)
+        drawPath(pineSnow[f], Palette.PineSnowShade)
+        drawPath(pineSnowLit[f], Palette.PineSnow)
     }
 
     /** Lo que solo depende del tamaño del lienzo: el cielo, el sol, sus rayos y motas, y la plaza. */
@@ -618,6 +641,9 @@ class Backdrop(private val density: Float) {
         }
         plazaBrush = Brush.verticalGradient(
             listOf(Palette.SnowLow, Palette.Plaza), startY = plazaTop, endY = plazaTop + dp(Layout.WALK_DP),
+        )
+        plazaLight = Brush.horizontalGradient(
+            0f to Palette.Rim.copy(alpha = PLAZA_LIGHT_ALPHA), 0.7f to Palette.Rim.copy(alpha = 0f), startX = 0f, endX = w,
         )
         val m = margin.toFloat()
         val fw = ceil(w) + 2f * m
@@ -762,7 +788,7 @@ class Backdrop(private val density: Float) {
             val cy = sy(w.sparkY[i])
             val s = w.sparkSize[i] * dp(1f)
             val r = 2.2f * s
-            sparkGlow.addOval(Rect(cx - r, cy - r, cx + r, cy + r))
+            sparkGlow.asAndroidPath().addOval(cx - r, cy - r, cx + r, cy + r, android.graphics.Path.Direction.CW)
             val waist = 0.55f * s
             sparkStar.moveTo(cx, cy - 4.2f * s)
             sparkStar.lineTo(cx + waist, cy - waist)
@@ -778,13 +804,17 @@ class Backdrop(private val density: Float) {
 
     /**
      * Los pinos: un tronco corto, dos pisos de copa y nieve en la punta y bajo el piso de arriba, con
-     * el pie en su punto. En tres trazados por grupo: troncos, copas y nieve.
+     * el pie en su punto, y su sombra. En siete trazados por grupo (ver [pines]).
      */
     private fun pinePaths(map: MountainMap, geos: Geo) {
         for (f in 0..1) {
+            pineShadows[f].reset()
             pineTrunks[f].reset()
             pineCrowns[f].reset()
+            pineLit[f].reset()
+            pineRims[f].reset()
             pineSnow[f].reset()
+            pineSnowLit[f].reset()
             pineAny[f] = false
         }
         val pines = map.pines
@@ -799,6 +829,11 @@ class Backdrop(private val density: Float) {
             val trunk = h * Layout.PINE_TRUNK
             val tw = dp(0.7f) * sc
             val trunkTop = y - trunk - dp(0.5f)
+            // La sombra, en la nieve: el sol está arriba a la izquierda. No sale de lo que ocupa el pino.
+            pineShadows[f].asAndroidPath().addOval(
+                x - hw * Layout.PINE_SHADOW_LEFT, y - h * Layout.PINE_SHADOW_DOWN, x + hw, y + h * Layout.PINE_SHADOW_DOWN,
+                android.graphics.Path.Direction.CW,
+            )
             pineTrunks[f].apply {
                 moveTo(x - tw, trunkTop)
                 lineTo(x + tw, trunkTop)
@@ -806,13 +841,35 @@ class Backdrop(private val density: Float) {
                 lineTo(x - tw, y)
                 close()
             }
-            triangle(pineCrowns[f], x, y - h * Layout.PINE_LOW_TOP, hw, y - trunk)
-            triangle(pineCrowns[f], x, y - h, hw * Layout.PINE_UP_W, y - h * Layout.PINE_UP_BASE)
+            crown(f, x, y - h * Layout.PINE_LOW_TOP, hw, y - trunk)
+            crown(f, x, y - h, hw * Layout.PINE_UP_W, y - h * Layout.PINE_UP_BASE)
             for (c in 0..1) {
                 val top = y - h * Layout.pineSnowTop(c)
-                triangle(pineSnow[f], x, top, hw * Layout.pineSnowHalf(c), top + h * Layout.pineSnowHeight(c))
+                val half = hw * Layout.pineSnowHalf(c)
+                val base = top + h * Layout.pineSnowHeight(c)
+                triangle(pineSnow[f], x, top, half, base)
+                litSide(pineSnowLit[f], x, top, half, base)
             }
         }
+    }
+
+    /**
+     * Un piso de copa: el triángulo entero (en sombra), su lado al sol y, en el borde de la izquierda,
+     * de un tercio de la altura a la punta, la luz de borde.
+     */
+    private fun crown(f: Int, x: Float, top: Float, half: Float, baseY: Float) {
+        triangle(pineCrowns[f], x, top, half, baseY)
+        litSide(pineLit[f], x, top, half, baseY)
+        pineRims[f].moveTo(x - half * 0.67f, baseY - (baseY - top) * 0.33f)
+        pineRims[f].lineTo(x - half * 0.06f, top + (baseY - top) * 0.06f)
+    }
+
+    /** El lado al sol de un triángulo como el de [triangle]: de la punta a la base, algo más de la mitad. */
+    private fun litSide(p: Path, x: Float, top: Float, half: Float, baseY: Float) {
+        p.moveTo(x - half, baseY)
+        p.lineTo(x + half * PINE_LIT_SPLIT, baseY)
+        p.lineTo(x, top)
+        p.close()
     }
 
     /** Un triángulo con la punta en ([x], [top]) y la base horizontal en [baseY], de medio ancho [half]. */
@@ -840,12 +897,15 @@ class Backdrop(private val density: Float) {
         const val FOG_ALPHA = 0.62f
         /** Alto de la sombra suave del borde de nieve sobre la plaza (dp). */
         const val BANK_SHADOW_DP = 9f
+        /** Lo que se ve el filo al sol del borde de nieve y la luz cálida de la plaza, del lado del sol. */
+        private const val BANK_RIM_ALPHA = 0.6f
+        private const val PLAZA_LIGHT_ALPHA = 0.2f
         /** El sol, arriba a la izquierda y algo por encima del lienzo (partes del ancho y del alto). */
         const val SUN_X = 0.08f
         const val SUN_Y = 0.04f
         /** De dónde viene la luz (hacia el sol): arriba a la izquierda. */
-        private const val LIGHT_X = -0.6f
-        private const val LIGHT_Y = -0.8f
+        const val LIGHT_X = -0.6f
+        const val LIGHT_Y = -0.8f
         /** Un tramo de cresta mira al sol si su normal se acerca a él más que esto. */
         const val LIT_FACING = 0.3f
         /** Rayos de luz: su dirección (grados desde la horizontal, hacia abajo) y su medio ancho. */
@@ -855,10 +915,14 @@ class Backdrop(private val density: Float) {
         private const val WISPS = 9
         private val WISP_TONES = arrayOf(Palette.SunGlow, Palette.Snow, Palette.SkyLow)
         private val WISP_ALPHA = floatArrayOf(0.32f, 0.22f, 0.35f)
-        /** Lo más que crecen las pinceladas con el zoom. */
         /** El margen de montaña alrededor de los cuadros de la cámara en marcha, en dp. */
         const val MARGIN_DP = 32f
+        /** Lo más que crecen las pinceladas con el zoom. */
         const val MAX_STROKE_ZOOM = 1.6f
+        /** Los pinos: hasta dónde llega su lado al sol en la base (de -1 a 1), su luz de borde y su sombra. */
+        const val PINE_LIT_SPLIT = 0.12f
+        private const val PINE_RIM_ALPHA = 0.8f
+        private const val PINE_SHADOW_ALPHA = 0.26f
         /** Motas de luz cerca del sol. */
         const val BOKEH = 10
 

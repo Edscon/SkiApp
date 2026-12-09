@@ -1,6 +1,7 @@
 package com.skiapp.render
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.skiapp.data.Difficulty
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -76,6 +77,23 @@ class PaletteTest {
     }
 
     @Test
+    fun `lo pequeno tiene volumen, con su lado al sol mas claro que el de la sombra`() {
+        val pairs = listOf(
+            Triple("los pinos", Palette.Pine, Palette.PineShade),
+            Triple("la nieve de los pinos y de los tejados", Palette.PineSnow, Palette.PineSnowShade),
+            Triple("los edificios", Palette.Building, Palette.BuildingShade),
+            Triple("el borde al sol de los edificios", Palette.BuildingTop, Palette.Building),
+            Triple("la Taquilla", Palette.Taquilla, Palette.TaquillaShade),
+            Triple("el borde al sol de la Taquilla", Palette.TaquillaTop, Palette.Taquilla),
+            Triple("el brillo del cable", Palette.CableLight, Palette.Cable),
+        )
+        for ((name, lit, shade) in pairs) {
+            val c = contrast(lit, shade)
+            assertTrue("$name: el lado al sol, a ${"%.2f".format(c)}:1 del de la sombra", lit.luminance() > shade.luminance() && c >= 1.3f)
+        }
+    }
+
+    @Test
     fun `las dificultades se distinguen entre si`() {
         // Además van con su símbolo (● ■ ▲ ◆ ★).
         val all = Difficulty.entries
@@ -91,6 +109,9 @@ class PaletteTest {
         // cartel de la zona que ya se puede pagar (que lleva también texto: ≥ 4,5:1).
         assertTrue(contrast(Palette.Snow, Palette.Building) >= 3f)
         assertTrue(contrast(Palette.Ink, Palette.Taquilla) >= 4.5f)
+        // El icono pisa también el lado en sombra del edificio y de la Taquilla.
+        assertTrue(contrast(Palette.Snow, Palette.BuildingShade) >= 3f)
+        assertTrue(contrast(Palette.Ink, Palette.TaquillaShade) >= 3f)
         // El texto de los carteles, las insignias y la leyenda, sobre su pastilla de blanco cálido.
         assertTrue(contrast(Palette.Ink, Palette.Snow) >= 4.5f)
         assertTrue(contrast(Palette.Muted, Palette.Snow) >= 4.5f)

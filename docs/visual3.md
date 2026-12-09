@@ -1,8 +1,8 @@
 # Mejora visual 3: estilo pintado
 
 **Estado:** elegida la dirección A, llevada más lejos que el color (apartado 6). Hechas la fase 1
-(la paleta pintada y sus tests) y la fase 2 (el cielo, la luz y las montañas, con el fondo guardado
-en cuadros: apartado 8).
+(la paleta pintada y sus tests), la fase 2 (el cielo, la luz y las montañas, con el fondo guardado
+en cuadros: apartado 8) y la fase 3 (los pinos, la plaza, los edificios y los remontes: apartado 9).
 
 Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
 degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
@@ -376,7 +376,7 @@ Lo que se ve:
 - **La colina de delante**, con su textura, su borde coral y sus pinceladas.
 - **La plaza**, con el borde de nieve y una sombra suave debajo.
 
-Los pinos, los edificios y los remontes siguen como en la fase 1: son de la fase 3.
+Los pinos, los edificios y los remontes siguen como en la fase 1: son de la fase 3 (apartado 9).
 
 ### Cómo se dibuja: cuadros
 
@@ -462,3 +462,65 @@ veces cada una:
 
 Pasan todos los tests (JVM y `-PuiTests`). Antes y después, a 360 dp:
 [docs/img/visual3/fases/2_cielo_luz_montanas.png](img/visual3/fases/2_cielo_luz_montanas.png).
+
+## 9. Fase 3: los pinos, la plaza, los edificios y los remontes
+
+Más volumen en lo pequeño, con la misma luz que la montaña: el sol arriba a la izquierda, el lado
+de la sombra frío y las sombras en la nieve, lavanda. Nada cambia de sitio ni de tamaño.
+
+- **Los pinos**, a dos tonos: el lado del sol (algo más de la mitad, a la izquierda) en verde y el
+  otro en verde azulado oscuro, con una luz de borde dorada en el lado del sol. La nieve de la copa
+  también va a dos tonos, y cada pino deja su sombra en la nieve, abajo a la derecha, sin salir de
+  lo que ocupa. Van en el cuadro del fondo: no cuestan en cada frame.
+- **La plaza**, algo más cálida del lado del sol, con un filo dorado en el borde de nieve.
+- **Los edificios**: un bloque con su lado en sombra (a la derecha), el borde de la izquierda al
+  sol, nieve en el tejado (blanca al sol y lavanda en sombra) y su sombra en la nieve. Alrededor,
+  la luz cálida de sus ventanas en la nieve, debajo de las pistas y los remontes; la de la Taquilla
+  es más grande y dorada. Todo cabe en el mismo rectángulo que antes, menos la sombra, y el icono
+  va en medio de la pared, bajo la nieve.
+- **La Taquilla**, dorada, con su lado en sombra ocre (`TaquillaShade`, #BF8A4C, a ΔE 0,11 del
+  naranja de la cola) y el icono en tinta (5:1 también sobre el lado en sombra).
+- **Los remontes**: un brillo claro en el cable, del lado del sol, y las cabinas con su lado en
+  sombra: un velo lavanda sobre la cabina, sus ventanas y su franja. Los pasajeros se siguen viendo
+  en las ventanas en sombra (8:1).
+
+### Coste
+
+Con `RenderCostTest`, alternando la fase 2 (61c7392) y esta, dos veces cada una:
+
+| Por frame | Fase 2 | Fase 3 |
+|---|---|---|
+| Cámara quieta: grabado, de media | 184–245 µs | 180–186 µs |
+| Cámara quieta: grabado, el frame típico | 173–240 µs | 170–178 µs |
+| Cámara quieta: pintado | 4,8–6,1 ms | 5,6–5,8 ms |
+| Cámara en marcha: grabado, el frame típico | 550–559 µs | 556–574 µs |
+| Cámara en marcha: el peor frame grabado | 29–31 ms | 29–30 ms |
+| Cámara en marcha: pintado | 30,8–31,2 ms | 31,5–31,7 ms |
+
+- La primera ronda de la fase 2 salió con ruido (245 µs y 6,1 ms). En la segunda, la más limpia,
+  el grabado es el mismo (180 µs frente a 184) y el pintado en la CPU sube un 16 % (5,6 ms frente a
+  4,8): son los degradados de la luz de las ventanas y de la plaza. Respecto al principio de la
+  mejora visual 3 (4,95 ms), un 13 % más: dentro del 25 %.
+- Los pinos van en el cuadro del fondo, así que no cuestan en cada frame. Lo demás son unos pocos
+  trazos por edificio, uno por cabina y uno por remonte.
+- En el frame típico se siguen creando 64 bytes. Los óvalos de las sombras de los pinos y de los
+  destellos se hacen sin crear objetos.
+
+### Tests
+
+- **`PaletteTest`**:
+  - lo pequeño tiene volumen: en los pinos, su nieve, los edificios, la Taquilla y el cable, el
+    lado al sol es más claro que el de la sombra, a 1,3:1 o más;
+  - el icono se lee también sobre el lado en sombra: blanco sobre la madera en sombra (7,3:1) y
+    tinta sobre el ocre de la Taquilla (5:1);
+  - `TaquillaShade` está en la lista de la montaña, así que se mira que quede lejos de la cola.
+- **`LiftLookTest`**: los pasajeros se ven en la ventana del lado en sombra de una cabina (8,2:1) y
+  ese lado se nota (1,5:1 del blanco).
+- **`BaseLookTest`**: el icono de cada edificio cabe en su pared, bajo la nieve del tejado, y la
+  sombra de cada edificio del pueblo queda dentro de la plaza.
+- **`SceneryLookTest`**: la sombra de un pino no sale de lo que ocupa ni llega a la plaza, y su
+  lado al sol queda dentro de la copa.
+- Siguen pasando `PineRules` (en `BaseLookTest`), `LiftLookTest`, `SlopeLookTest` y `DotRules`.
+
+Pasan todos los tests (JVM y `-PuiTests`). Antes y después, a 360 dp:
+[docs/img/visual3/fases/3_pinos_plaza_edificios_remontes.png](img/visual3/fases/3_pinos_plaza_edificios_remontes.png).

@@ -76,6 +76,8 @@ class BaseLookTest {
                 for ((id, r) in boxes) {
                     if (r[1] < walk + WALK_GAP_DP * wpd) fails += "${st.id}: $id no deja margen con el paseo"
                     if (r[3] > bottom - BOTTOM_GAP_DP * wpd) fails += "${st.id}: $id no deja margen con el borde de la plaza"
+                    // Su sombra cae algo más abajo, pero en la plaza.
+                    if (r[3] + MountainRenderer.SHADOW_DY_DP * wpd > bottom) fails += "${st.id}: la sombra de $id se sale de la plaza"
                 }
                 for (a in boxes.indices) for (b in a + 1 until boxes.size) {
                     val (ia, ra) = boxes[a]
@@ -95,6 +97,21 @@ class BaseLookTest {
             }
         }
         assertTrue(fails.distinct().joinToString("\n"), fails.isEmpty())
+    }
+
+    @Test
+    fun `el icono de cada edificio cabe en su pared, bajo la nieve del tejado`() {
+        val r = MountainRenderer
+        // Lo que se ve de la pared: bajo la nieve y entre sus lados (la nieve sobresale un poco).
+        val houses = listOf(
+            Triple("un servicio", Layout.BUILDING_W_DP to Layout.BUILDING_H_DP, r.SERVICE_ICON_DP),
+            Triple("la Taquilla", Layout.TICKET_W_DP to Layout.TICKET_H_DP, r.TICKET_ICON_DP),
+        )
+        for ((name, size, icon) in houses) {
+            val (w, h) = size
+            assertTrue("$name: el icono no cabe de alto", icon <= h - r.ROOF_SNOW_DP)
+            assertTrue("$name: el icono no cabe de ancho", icon <= w - 2f * r.ROOF_OVER_DP)
+        }
     }
 
     @Test

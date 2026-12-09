@@ -510,7 +510,7 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   «Ingresos ahora» cuesta 3–5 µs por tarjeta, y leerlo de la caché, 0,2–0,3 µs.
 - **El dibujo, medido en la JVM** (`RenderCostTest`, con `-PuiTests`), con la misma estación en el
   lienzo de la montaña de un móvil de 392 × 850: con la cámara quieta, `renderer.draw` graba el
-  frame en unos 160–180 µs (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 4,7 ms
+  frame en unos 170–190 µs (lo que mide su traza en el móvil) y lo pinta en la CPU en unos 5,6 ms
   (en el móvil lo pinta la GPU, en otro hilo). Mientras se mueve la cámara, el frame típico se graba
   en unos 0,5 ms, y los dos o tres primeros, en unos 27 ms: pintan los cuadros del fondo (ver
   [Mejora visual 3](#mejora-visual-3)). `sim.step` no crea ningún objeto. `renderer.draw` crea unos
@@ -1404,6 +1404,20 @@ entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre se
   se desvanece y que no se vea el borde de ningún cuadro), `CameraTest` (la cámara se para justo
   donde el fondo pintó su cuadro) y `BrushworkTest`.
 - **Antes y después:** [docs/img/visual3/fases/2_cielo_luz_montanas.png](docs/img/visual3/fases/2_cielo_luz_montanas.png).
+
+**Fase 3, lo pequeño** (pinos, plaza, edificios y remontes):
+
+- **Lo que se ve:** pinos a dos tonos, con luz de borde y su sombra en la nieve; la plaza más cálida
+  del lado del sol; edificios con su lado en sombra, el borde al sol, nieve en el tejado y la luz
+  cálida de sus ventanas en la nieve (la de la Taquilla, dorada); un brillo en los cables, y las
+  cabinas con su lado en sombra. Nada cambia de sitio ni de tamaño.
+- **Coste:** con la cámara quieta, el grabado igual que en la fase 2 (180–186 µs) y el pintado en
+  la CPU, un 16 % más (5,6 ms frente a 4,8): los degradados de la luz de las ventanas y de la
+  plaza. Un 13 % más que al empezar la mejora visual 3. Los pinos van en el cuadro del fondo.
+- **Tests nuevos:** el volumen y los iconos sobre el lado en sombra (`PaletteTest`), los pasajeros
+  en la ventana en sombra (`LiftLookTest`), el icono bajo la nieve del tejado y la sombra dentro de
+  la plaza (`BaseLookTest`) y la sombra de los pinos (`SceneryLookTest`).
+- **Antes y después:** [docs/img/visual3/fases/3_pinos_plaza_edificios_remontes.png](docs/img/visual3/fases/3_pinos_plaza_edificios_remontes.png).
 
 ## Limitaciones conocidas
 

@@ -15,6 +15,13 @@ fun contrast(a: Color, b: Color): Float {
     return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
 }
 
+/** [top] con opacidad [alpha] sobre [base], como lo mezcla el lienzo (en sRGB). */
+fun over(base: Color, top: Color, alpha: Float): Color = Color(
+    red = base.red + (top.red - base.red) * alpha,
+    green = base.green + (top.green - base.green) * alpha,
+    blue = base.blue + (top.blue - base.blue) * alpha,
+)
+
 private fun linear(v: Float): Double = if (v <= 0.04045f) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
 
 /** El color en Oklab: luminosidad L (0–1) y los dos ejes de color a y b. */
