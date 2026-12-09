@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +48,7 @@ fun HudInfoDialog(info: HudInfo, state: GameState, eco: Economy, onDismiss: () -
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = Palette.Card,
         icon = { Icon(icon, contentDescription = null, tint = if (info == HudInfo.REPUTATION) Palette.Accent else Palette.Muted) },
         title = { Text(stringResource(title), color = Palette.Ink) },
         text = {

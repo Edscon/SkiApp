@@ -2,8 +2,9 @@
 
 **Estado:** elegida la dirección A, llevada más lejos que el color (apartado 6). Hechas la fase 1
 (la paleta pintada y sus tests), la fase 2 (el cielo, la luz y las montañas, con el fondo guardado
-en cuadros: apartado 8), la fase 3 (los pinos, la plaza, los edificios y los remontes: apartado 9)
-y la fase 4 (las pistas, la nevada, la nube y el «+5 €»: apartado 10).
+en cuadros: apartado 8), la fase 3 (los pinos, la plaza, los edificios y los remontes: apartado 9),
+la fase 4 (las pistas, la nevada, la nube y el «+5 €»: apartado 10) y la fase 5 (la interfaz:
+apartado 11).
 
 Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
 degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
@@ -585,3 +586,43 @@ Con `RenderCostTest`, alternando la fase 3 (b4772a8) y esta, dos veces cada una:
 
 Pasan todos los tests (JVM y `-PuiTests`). Antes y después, a 360 dp:
 [docs/img/visual3/fases/4_pistas_nevada_nube.png](img/visual3/fases/4_pistas_nevada_nube.png).
+
+## 11. Fase 5: la interfaz
+
+La interfaz pasa a la luz de la tarde, como la montaña: sin blanco puro ni el azul pálido de antes.
+
+- **El fondo**, crema (`Palette.Background`, #F7F0E8; antes, azul muy pálido), y **las tarjetas,
+  las hojas, los diálogos, los avisos y el panel de compras**, en blanco cálido (`Palette.Card`,
+  #FFFBF6; antes, blanco).
+- **Los grises del tema** (pestañas, chips, botones apagados, el fondo de las barras y los
+  separadores): el blanco cálido mezclado en Oklab con el rosado del paseo de la plaza, del 12 al
+  62 %. El borde lleva un 38 % del gris lavanda del texto secundario.
+- **El naranja de los botones**, algo más suave (#F28A24 en vez de #FF8A00), con el texto en tinta
+  (6:1).
+- **El naranja oscuro del texto** (`AccentText`), algo más oscuro (#A14D0A en vez de #B45309): así
+  llega a 4,5:1 también sobre el naranja suave (el ×2 de la tienda y el turbo, que se quedaban en
+  4,2:1) y sobre el fondo crema (5,2:1). Es también el del «+5 €» de la montaña (5,7:1 sobre su
+  contorno).
+- **El texto de los botones azules**, en blanco cálido (5,1:1).
+- **El texto del principio** dice «Toca la taquilla dorada…»: la Taquilla es dorada desde la fase 1.
+
+### Coste
+
+El renderer no cambia, así que la montaña cuesta lo mismo que en la fase 4. La interfaz dibuja lo
+mismo, con otros colores.
+
+### Tests
+
+- **`ThemeTest`** (nuevo):
+  - el texto del tema se lee sobre su fondo: la tinta y el secundario, sobre las tarjetas, cada uno
+    de sus grises y el fondo; el de los botones azules y naranja, y el de los contenedores
+    (≥ 4,5:1);
+  - el texto de color (la tinta, el secundario, el naranja oscuro, el verde, el rojo y el azul), sobre
+    las tarjetas y el fondo, y el naranja oscuro también sobre el naranja suave (≥ 4,5:1); la
+    estrella de la mejor opción, sobre su círculo (≥ 3:1);
+  - la interfaz es cálida (ni blanco puro ni azul) y las tarjetas se despegan del fondo;
+  - el texto del principio habla de la taquilla dorada, sin «naranja».
+- Siguen pasando todos los demás, también los de la interfaz con Robolectric (`GameScreenTest`).
+
+Pasan todos los tests (JVM y `-PuiTests`). Antes y después, a 360 dp:
+[docs/img/visual3/fases/5_interfaz.png](img/visual3/fases/5_interfaz.png).

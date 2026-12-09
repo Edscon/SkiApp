@@ -66,7 +66,7 @@ fun IntroCard(visible: Boolean, onDone: () -> Unit, modifier: Modifier = Modifie
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
+            color = Palette.Card,
             shadowElevation = 6.dp,
             border = BorderStroke(1.dp, Palette.Blue.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth(),
@@ -106,7 +106,7 @@ fun IntroCard(visible: Boolean, onDone: () -> Unit, modifier: Modifier = Modifie
 fun SummitTipDialog(crystals: Long, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = Palette.Card,
         icon = { Icon(Icons.Filled.Flag, contentDescription = null, tint = Palette.Blue) },
         title = { Text(stringResource(R.string.summit_tip_title), color = Palette.Ink, textAlign = TextAlign.Center) },
         text = {

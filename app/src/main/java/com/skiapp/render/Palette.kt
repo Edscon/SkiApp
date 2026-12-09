@@ -126,20 +126,25 @@ object Palette {
     val CloudUnder = Color(0xFFCBC1E6)
     val CloudRim = Color(0xFFFFD49A)
 
-    // --- Interfaz (la fase 5 la pasa a la paleta pintada) ---
-    val Sky = Color(0xFFEAF2FB)
-    val Shadow = Color(0xFFD9E3EE)
-    /** Verde oscurecido para texto pequeño: contraste ≥ 4,5:1 sobre blanco. */
+    // --- Interfaz: el blanco cálido de la tarde ---
+    /** El fondo de la pantalla: crema, como la nieve al sol (antes, azul muy pálido). */
+    val Background = Color(0xFFF7F0E8)
+    /** Tarjetas, hojas, diálogos, avisos y el panel de compras: blanco cálido (antes, blanco). */
+    val Card = Color(0xFFFFFBF6)
+    /** Verde oscurecido para texto pequeño: contraste ≥ 4,5:1 sobre las tarjetas y el fondo. */
     val GreenText = Color(0xFF1E7A44)
-    /** Rojo para texto sobre blanco (contraste 6,5:1, AA): las bajadas de «Ingresos ahora». */
+    /** Rojo para texto sobre las tarjetas (6,3:1, AA): las bajadas de «Ingresos ahora». */
     val RedText = Color(0xFFB3261E)
-    /** Botones y dinero. */
-    val Accent = Color(0xFFFF8A00)
-    /** Acento oscurecido para texto sobre fondo claro (contraste suficiente). */
-    val AccentText = Color(0xFFB45309)
+    /** Botones y dinero: el naranja de la tarde, algo más suave que antes; el texto, en tinta (6:1). */
+    val Accent = Color(0xFFF28A24)
+    /**
+     * El acento oscurecido para texto e iconos: ≥ 4,5:1 sobre las tarjetas, el fondo y el naranja
+     * suave de [AccentSoft]. Es también el del «+5 €» en la montaña.
+     */
+    val AccentText = Color(0xFFA14D0A)
     /** Fondo naranja suave (lo que ya se puede pagar). */
-    val AccentSoft = Color(0xFFFFE6C7)
-    /** La estrella de la mejor opción: algo más oscura que [Accent], contraste ≥ 3:1 sobre blanco. */
+    val AccentSoft = Color(0xFFFCE4C8)
+    /** La estrella de la mejor opción: algo más oscura que [Accent], contraste ≥ 3:1 sobre las tarjetas. */
     val Star = Color(0xFFDE7300)
     /** Avisos de la interfaz y el halo de una pista saturada, que también es un atasco: el rojo de la cola. */
     val Alert = QueueAngry

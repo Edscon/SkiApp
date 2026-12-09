@@ -205,6 +205,7 @@ Son 196 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `render/FlashesTest` | **Destello al comprar:** comprar o mejorar un remonte o una pista destella 0,8 s y se apaga; lo que ya había al abrir, bajar de nivel o cambiar de estación no destellan |
 | `ui/PreviewCacheTest` | «Ingresos ahora» y la estrella no se calculan en cada tick: sin comprar, nada en 600 ticks. «Ingresos ahora», al comprar o cambiar de modo, como mucho una vez por segundo; la estrella, en cuanto cambia lo comprado; en Máx, los dos siguen al dinero una vez por segundo. Y lo que cuesta, medido (ver [Rendimiento](#rendimiento)) |
 | `ui/GameViewModelTest` | Cada test para el bucle de ticks al acabar, también si falla (`vmTest`): si no, se quedaría colgado. Ciclo de vida: cargar, cerrar, volver 2 h después con aviso offline, no pisar la partida antes de cargarla, una partida ilegible empieza una nueva y avisa, reiniciar, avisos de zona, cierre de temporada, estreno de la Gran Estación, avisos de logros (varios a la vez van en uno), la nevada al tocar la nube, «Doblar» una sola vez, el Turbo hasta 4 h, el +25 % de Cristales, los ajustes del aviso de estación a tope y el dinero infinito (lo gastado vuelve al momento; al apagarlo, vuelve el dinero de antes). La tienda con dinero real, con la tienda de pruebas: el ×2 vuelve al abrir, lo pendiente se da al pagarse, sin guardar no se consume nada, «Restaurar compras» (también sin conexión), reiniciar conserva las compras y la oferta sale como mucho una vez al día, nunca sin precio ni justo después de una compra |
+| `ui/theme/ThemeTest` | **Interfaz pintada:** el texto del tema (la tinta y el secundario sobre las tarjetas, cada uno de sus grises y el fondo crema; el de los botones y los contenedores) y el texto de color (el naranja oscuro, el verde, el rojo y el azul; el naranja oscuro, también sobre el naranja suave) cumplen AA (≥ 4,5:1), y la estrella de la mejor opción, 3:1. La interfaz es cálida (ni blanco puro ni azul) y el texto del principio habla de la taquilla dorada |
 
 ```bash
 ./gradlew test -Ppacing
@@ -1434,6 +1435,19 @@ entre sí y los iconos legibles. `SlopeLookTest` mira el punto y su aro sobre se
   su contorno (`PaletteTest`). Y una captura nueva, `montana_13_toque_taquilla.png`
   (`PhoneShotsTest`).
 - **Antes y después:** [docs/img/visual3/fases/4_pistas_nevada_nube.png](docs/img/visual3/fases/4_pistas_nevada_nube.png).
+
+**Fase 5, la interfaz:**
+
+- **Lo que se ve:** el fondo crema y, en blanco cálido, las tarjetas, las hojas, los diálogos, los
+  avisos y el panel de compras; los grises, mezclados con el rosado del paseo de la plaza; el
+  naranja de los botones, algo más suave, y el del texto, algo más oscuro, para que llegue a 4,5:1
+  también sobre el naranja suave (el ×2 y el turbo se quedaban en 4,2:1). El texto del principio
+  dice «Toca la taquilla dorada…».
+- **Coste:** el renderer no cambia, así que la montaña cuesta lo mismo que en la fase 4. La
+  interfaz dibuja lo mismo, con otros colores.
+- **Tests nuevos:** `ThemeTest` (el texto del tema y el de color, en AA sobre las tarjetas, sus
+  grises, el fondo y el naranja suave; la interfaz, cálida; el texto del principio, con «dorada»).
+- **Antes y después:** [docs/img/visual3/fases/5_interfaz.png](docs/img/visual3/fases/5_interfaz.png).
 
 ## Limitaciones conocidas
 

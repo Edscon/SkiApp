@@ -144,7 +144,7 @@ fun ShopPanel(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        color = Color.White,
+        color = Palette.Card,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.navigationBarsPadding().animateContentSize(tween(250))) {

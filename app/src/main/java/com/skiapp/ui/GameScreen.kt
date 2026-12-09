@@ -102,7 +102,7 @@ import kotlinx.coroutines.delay
 fun GameRoute(vm: GameViewModel, ads: AdService = NoAds, store: Store = NoStore) {
     val ready by vm.ready.collectAsStateWithLifecycle()
     if (!ready) {
-        Box(Modifier.fillMaxSize().background(Palette.Sky))
+        Box(Modifier.fillMaxSize().background(Palette.Background))
         return
     }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -196,7 +196,7 @@ fun GameScreen(
         actions.setNotify(granted)
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Sky)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Background)) {
         // La lista ocupa una altura fija: cambiar de pestaña no mueve la montaña. Un 30 % de la
         // pantalla: se ven dos o tres tarjetas y la montaña se queda con la mitad.
         val contentHeight = (maxHeight * 0.30f).coerceIn(170.dp, 280.dp)
@@ -472,7 +472,7 @@ private fun NoticeBanner(
         }
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
+            color = Palette.Card,
             shadowElevation = 3.dp,
             border = BorderStroke(1.dp, Palette.Blue.copy(alpha = 0.35f)),
         ) {
@@ -502,7 +502,7 @@ private fun OfferBanner(price: String?, onView: () -> Unit, onClose: () -> Unit)
     val crystals = Fmt.whole(Products.offer.crystals.toDouble())
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = Color.White,
+        color = Palette.Card,
         shadowElevation = 3.dp,
         border = BorderStroke(1.dp, Palette.Accent.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth(),
@@ -569,7 +569,7 @@ private fun BottleneckChip(bottleneck: Bottleneck, onOpen: (ShopTab) -> Unit, mo
                     )
                 },
                 shape = CircleShape,
-                colors = AssistChipDefaults.assistChipColors(containerColor = Color.White, labelColor = Palette.Ink),
+                colors = AssistChipDefaults.assistChipColors(containerColor = Palette.Card, labelColor = Palette.Ink),
                 border = BorderStroke(1.dp, Palette.Alert.copy(alpha = 0.55f)),
                 elevation = AssistChipDefaults.assistChipElevation(elevation = 2.dp),
             )

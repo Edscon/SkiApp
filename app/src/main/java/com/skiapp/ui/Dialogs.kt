@@ -34,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -56,7 +55,7 @@ import com.skiapp.ui.theme.Tabular
 fun OfflineDialog(report: OfflineReport, onDouble: (() -> Unit)?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = Palette.Card,
         icon = { Icon(Icons.Filled.NightsStay, contentDescription = null, tint = Palette.Blue) },
         title = { Text(stringResource(R.string.offline_title), color = Palette.Ink) },
         text = {
@@ -130,7 +129,7 @@ fun SettingsDialog(
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = Palette.Card,
         icon = { Icon(Icons.Filled.Settings, contentDescription = null, tint = Palette.Muted) },
         title = { Text(stringResource(R.string.settings_title), color = Palette.Ink) },
         text = {
@@ -189,7 +188,7 @@ fun SettingsDialog(
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
-            containerColor = Color.White,
+            containerColor = Palette.Card,
             title = { Text(stringResource(R.string.reset_title), color = Palette.Ink) },
             // Lo comprado con dinero real se queda: el ×2, y los Cristales comprados vuelven todos.
             text = {

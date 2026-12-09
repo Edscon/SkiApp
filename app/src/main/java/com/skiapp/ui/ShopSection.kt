@@ -151,12 +151,12 @@ private fun DailyOfferCard(offer: StoreProduct, onBuy: () -> Unit) {
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
-                // Blanco: el azul claro de los packs se ve gris sobre el naranja.
-                CrystalBadge(background = Color.White)
+                // Blanco cálido: el azul claro de los packs se ve gris sobre el naranja.
+                CrystalBadge(background = Palette.Card)
                 Icon(
                     Icons.Filled.LocalOffer, contentDescription = null, tint = Palette.AccentText,
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp).size(18.dp)
-                        .background(Color.White, CircleShape).padding(2.dp),
+                        .background(Palette.Card, CircleShape).padding(2.dp),
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -286,7 +286,7 @@ fun FakeStoreDialog(store: FakeStore) {
     }
     AlertDialog(
         onDismissRequest = { store.answer(FakeOutcome.CANCELLED) },
-        containerColor = Color.White,
+        containerColor = Palette.Card,
         title = { Text(stringResource(R.string.fake_title), color = Palette.Ink) },
         text = {
             Column {

@@ -26,7 +26,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -89,7 +88,7 @@ fun TurboDialog(state: GameState, adReady: Boolean, onWatch: () -> Unit, onDismi
     val canWatch = adReady && canGrant
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = Palette.Card,
         icon = { Icon(Icons.Filled.Bolt, contentDescription = null, tint = Palette.Accent) },
         title = { Text(stringResource(R.string.turbo_title, mult), color = Palette.Ink) },
         text = {

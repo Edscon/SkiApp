@@ -201,10 +201,10 @@ private fun IncomeLine(change: Double) {
     )
 }
 
-/** La estrella de la mejor opción, sobre un círculo blanco que la despega del icono. */
+/** La estrella de la mejor opción, sobre un círculo blanco cálido que la despega del icono. */
 @Composable
 private fun BestStar(modifier: Modifier = Modifier) {
-    Box(modifier.size(20.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+    Box(modifier.size(20.dp).clip(CircleShape).background(Palette.Card), contentAlignment = Alignment.Center) {
         Icon(
             Icons.Filled.Star, contentDescription = stringResource(R.string.card_best),
             tint = Palette.Star, modifier = Modifier.size(17.dp),

@@ -116,7 +116,7 @@ fun ProgressSheet(
             focused = true
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Palette.Card) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -286,7 +286,7 @@ private fun NextStationSection(state: GameState, next: StationDef, onMove: () ->
         Button(
             onClick = onMove,
             shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Palette.Blue, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = Palette.Blue, contentColor = Palette.Card),
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 52.dp),
         ) {
             Icon(Icons.Filled.Landscape, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -501,7 +501,7 @@ private fun Records(p: Progress) {
 private fun CloseSeasonDialog(crystals: Long, adCrystals: Long?, onConfirm: () -> Unit, onAd: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = Palette.Card,
         icon = { Icon(SkiIcons.Crystal, contentDescription = null, tint = Color.Unspecified) },
         title = { Text(stringResource(R.string.season_close_title), color = Palette.Ink) },
         text = { DialogBodyWithAd(stringResource(R.string.season_close_body), adCrystals, onAd) },
@@ -529,14 +529,14 @@ private fun CloseSeasonDialog(crystals: Long, adCrystals: Long?, onConfirm: () -
 private fun MoveDialog(crystals: Long, adCrystals: Long?, onConfirm: () -> Unit, onAd: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = Palette.Card,
         icon = { Icon(Icons.Filled.Landscape, contentDescription = null, tint = Palette.Blue) },
         title = { Text(stringResource(R.string.great_open_title), color = Palette.Ink) },
         text = { DialogBodyWithAd(stringResource(R.string.great_open_body), adCrystals, onAd) },
         confirmButton = {
             Button(
                 onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.Blue, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Blue, contentColor = Palette.Card),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Text(
