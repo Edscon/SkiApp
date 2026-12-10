@@ -1802,10 +1802,11 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
   - una sola capa que decide qué suena y qué vibra;
   - foco de audio, pausa en segundo plano y durante los anuncios.
 - **De dónde salen los sonidos:** la propuesta era generarlos con un script del repo (Python,
-  numpy y ffmpeg), sin licencias de terceros. Tras la parada 2 son grabaciones CC0 (ver debajo).
-  - Desde este entorno, opengameart.org y archive.org responden.
+  numpy y ffmpeg), sin licencias de terceros. En la parada 2 fueron grabaciones CC0, y en la
+  parada 3, música compuesta por script con instrumentos alpinos y efectos de esquí (ver debajo).
+  - Desde este entorno, opengameart.org, archive.org y freemusicarchive.org responden.
   - Otras webs de sonidos (pixabay.com, por ejemplo) rechazan las descargas automáticas.
-  - freesound.org pide cuenta.
+  - freesound.org pide cuenta, y sus condiciones prohíben bajar sonidos con robots.
 - **Tamaño:** con las paletas del script, la APK crecería ~1,0–1,1 MB con ambiente y
   ~0,8–0,95 MB sin él (el tope es 1,5 MB). Las grabaciones de la parada 2 ocupan algo más: cabe
   una música larga o dos cortas.
@@ -1825,6 +1826,19 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
   - y 20 s de viento.
 
   Cada una tiene su página y su licencia en [docs/audio.md](docs/audio.md), sin nombres de autor.
+- **Parada 3:** tampoco convencieron; faltaba que sonara a esquí. En las webs abiertas no hay
+  música alpina CC0 ni efectos de remontes, así que:
+  - **tres músicas compuestas aquí, nota a nota, por script:** una polka con acordeón y tuba, un
+    ländler (vals de montaña) con salterio y guitarra, y un pop de invierno con glockenspiel y
+    cascabeles. Se renderizan con fluidsynth y un banco de sonidos con licencia MIT;
+  - **efectos de esquí:** el «pi-pip» del torno del forfait en la Taquilla, la telecabina pasando
+    por una torre al mejorar un remonte, cencerros de carrera en los logros y un cuerno alpino en
+    las zonas;
+  - **ambiente:** viento, cencerros a lo lejos y gente en la base, de grabaciones CC0 de estaciones
+    del Pirineo (archive.org);
+  - **una prueba «en juego»** de 45 s, con todo mezclado a su volumen.
+
+  Dos músicas, los efectos y el ambiente ocupan unos 1,2 MB: caben en el tope de 1,5 MB.
 
 ## Limitaciones conocidas
 

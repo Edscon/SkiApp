@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada: hay que elegir una
-de las tres paletas sonoras y contestar tres preguntas (apartado 7).
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 3: hay que escuchar
+la música y los efectos de estación de esquí y elegir (apartado 9).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -171,7 +171,8 @@ Lo que se puede descargar desde este entorno (petición automática, sin cuenta)
 - **opengameart.org y archive.org** responden. Tienen sonidos CC0, cada uno con su licencia en la
   página.
 - **freesound.org** responde, pero para bajar los archivos originales hace falta cuenta y clave de
-  la API.
+  la API. Además, sus condiciones prohíben bajar sonidos con robots, así que desde aquí no se usa.
+- **freemusicarchive.org** responde y tiene un filtro de dominio público.
 - Una web conocida de packs CC0 para juegos contesta 403 a las descargas automáticas desde aquí.
   Muchos de sus packs de sonido también están en opengameart.org, con la misma licencia.
 - **pixabay.com** también contesta 403 (lo bloquea su cortafuegos). Además, su licencia no es CC0.
@@ -181,6 +182,9 @@ viento grabados de verdad (de opengameart.org, con la ficha de cada archivo).
 
 Esto cambió en la parada 2: no gustó ninguna paleta del script, así que ahora las opciones son
 grabaciones CC0, la opción b) (ver el apartado 8).
+
+Y otra vez en la parada 3: tenía que sonar a esquí. La música vuelve a ser a), compuesta por script
+con instrumentos alpinos, y los efectos mezclan a) y b) (ver el apartado 9).
 
 ## 5. Presupuesto y formatos
 
@@ -397,3 +401,125 @@ Las preguntas:
 2. ¿Qué familia de efectos: E1, E2 o E3? Se pueden mezclar.
 3. Siguen abiertas las de antes: si la música empieza encendida, si quieres ambiente y si Ajustes
    lleva solo interruptores. Si no dices nada, haré lo que propuse en el apartado 7.
+
+## 9. Parada 3: sonidos de estación de esquí
+
+La parada 2 tampoco convenció: faltaba que sonara a esquí. Esta vez todo gira alrededor de la
+estación: música alpina y efectos de remontes, forfaits y cencerros.
+
+**Qué hay en las webs abiertas:**
+
+- **opengameart.org (solo CC0):** he buscado más de 30 palabras de esquí y montaña (esquí, telesilla,
+  telecabina, cencerro, alpino, polka, acordeón, yodel, trineo, chalet…). No sale ninguna música
+  alpina, ni un solo efecto de esquí o de remonte. Lo más cercano: un drum and bass «para
+  snowboard», pisadas en la nieve y viento.
+- **freemusicarchive.org,** con el filtro de dominio público: nada de acordeón, alpino ni esquí.
+  Con «polka» sale una sola pista, de 4,5 minutos y etiquetada también como vanguardia.
+- **freesound.org** sí tiene grabaciones de remontes y de esquís, pero desde aquí no se puede usar
+  (apartado 4).
+- **archive.org** sí tiene grabaciones CC0 de estaciones del Pirineo: la telecabina de La Molina,
+  trineos en Lles y cencerros en un valle.
+
+**Así que:**
+
+- **La música está compuesta aquí, nota a nota, en un script.** Son tres piezas originales con
+  instrumentos alpinos, renderizadas con fluidsynth y el banco de sonidos MuseScore_General
+  (licencia MIT). Es la opción a) del apartado 4.
+  - Si entra en el juego, se suben el script y las partituras.
+  - Se puede retocar (tempo, instrumentos, largo) y volver a generar.
+- **Los efectos mezclan tres cosas:**
+  - frases cortas con los mismos instrumentos;
+  - el pitido del torno del forfait, hecho con numpy;
+  - trozos de las grabaciones CC0.
+
+**Tres archivos para escuchar:**
+
+1. `parada3_musica.ogg` (3:24): las tres piezas enteras, a −18 LUFS para compararlas bien.
+2. `parada3_efectos.ogg` (1:06): cada efecto a su volumen del juego (apartado 6) y, al final,
+   25 s de ambiente.
+3. `parada3_en_juego.ogg` (0:45): cómo sonaría jugando.
+   - La polka va a −23 LUFS, su volumen en el juego, y debajo el ambiente.
+   - Encima: toques en la Taquilla, compras, un remonte, un logro, una nevada y una zona.
+   - Con el logro y la zona, la música baja 6 dB.
+
+Los picos se quedan en −2,4 dBTP o menos.
+
+Música (minutos de `parada3_musica.ogg`):
+
+| | Minuto | Estilo | Instrumentos | Tempo | Dura |
+|---|---|---|---|---|---|
+| M1 | 0:00 | Polka alpina, animada | Acordeón musette, tuba, clarinete, glockenspiel, escobillas y cascabeles | 108, en 2/4 | 1:02 |
+| M2 | 1:04 | Ländler (vals de montaña), tranquilo | Salterio, guitarra, arpa, contrabajo y acordeón suave | 88, en 3/4 | 1:16 |
+| M3 | 2:21 | Pop de invierno, ligero | Glockenspiel, pizzicato, bajo, cascabeles, acordeón y flauta | 112, en 4/4 | 1:01 |
+
+- Cada una tiene su escena:
+  - **M1:** un día de sol con la estación llena;
+  - **M2:** la cabaña con la chimenea;
+  - **M3:** un estilo de juego de móvil más actual.
+- Para el juego irían en bucle: se quita el final y la última frase empalma con la primera.
+- Las melodías son nuevas, escritas aquí, y no copian ninguna canción. Si alguna te recuerda a algo
+  conocido, se cambia.
+
+Efectos (minutos de `parada3_efectos.ogg`):
+
+| Minuto | Momento | Cómo suena | De dónde sale |
+|---|---|---|---|
+| 0:01 | Taquilla (8 toques, 2 por segundo) | «Pi-pip» del torno del forfait: dos notas cortas, 4 variantes | Script (numpy) |
+| 0:05 | Taquilla en ráfaga (6 por segundo) | Igual, más rápido | Script (numpy) |
+| 0:08 | Comprar (3 seguidas, cada una más aguda) | Glockenspiel que sube y cascabeles | Script |
+| 0:11 | Compra con hito ×2 | La de comprar con un brillo encima | Script |
+| 0:13 | Mejorar remonte | La telecabina pasando por una torre: «ta-dum, ta-dum» | Telecabina La Molina |
+| 0:15 | Mejorar remonte (otra variante) | Otra torre, más corta | Telecabina La Molina |
+| 0:17 | Logro | Glockenspiel, acordeón y cencerros de carrera | Script |
+| 0:20 | Zona nueva | Llamada de cuerno alpino con eco de valle | Script |
+| 0:24 | Temporada nueva | Escala de acordeón, tuba, cencerros y cascabeles | Script |
+| 0:26 | Estación nueva | Cuerno alpino, acordeón, tuba y cencerros | Script |
+| 0:30 | Nevada | Soplo de viento y copos de celesta | Script y wind1 |
+| 0:33 | Turbo | Un trineo que pasa rozando la nieve, y un brillo | Trineo En Lles y script |
+| 0:35 | Resumen al volver | Acorde suave de acordeón y cajita de música | Script |
+| 0:38 | Oferta del día | Cajita de música | Script |
+| 0:41 | Ambiente (25 s) | Viento, cencerros a lo lejos, gente en la base y la telecabina | Las cuatro grabaciones |
+
+«Script» quiere decir compuesto aquí y renderizado con fluidsynth, salvo donde pone numpy. Cada
+efecto respeta su duración del apartado 2 (los grandes, 2 s como mucho).
+
+El ambiente lleva el viento a −32 LUFS, los cencerros a −34 y la gente a −37. Es muy bajito, para
+que no canse.
+
+Grabaciones usadas (todas CC0):
+
+- [Telecabina La Molina](https://archive.org/details/telecabinalamolina) (archive.org): grabada
+  dentro de la telecabina de esa estación. Se oye el roce al pasar por las torres y, al final, el
+  mecanismo de la estación.
+- [Trineo En Lles](https://archive.org/details/trineoenlles) (archive.org): trineos de plástico
+  bajando por una pista de la estación de Lles, y la gente abajo.
+- [Vacas Valle De Ollo](https://archive.org/details/vacasvalledeollo) (archive.org): cencerros en
+  un valle.
+- [wind1](https://opengameart.org/content/wind1) (opengameart.org): el viento de la parada 2.
+
+**Tamaño,** medido pasando cada archivo a Ogg como iría en el juego:
+
+- Las piezas: 420–464 KB cada una en estéreo (unos 410 KB por minuto) y 320–355 KB en mono.
+- Los 16 efectos (mono, calidad 3): 189 KB.
+- 30 s de ambiente (mono, 22 kHz, calidad 0): 107 KB.
+- Dos piezas en estéreo, los efectos y el ambiente suman unos 1,2 MB: caben en el tope de 1,5 MB.
+  Las tres caben si van en mono (unos 1,3 MB).
+
+**Ficha.** Cuando un archivo entre en la app, aquí irán:
+
+- de las grabaciones: su título, su página, la licencia, la fecha de descarga y su SHA-256;
+- de lo hecho por script: el script, las partituras y el banco de sonidos con su licencia (MIT).
+
+Las preguntas:
+
+1. ¿Te gusta alguna música: M1, M2 o M3? Pueden ser dos, por ejemplo M2 de fondo y M1 para la Gran
+   Estación. Si no, dime qué falla (más lenta, otros instrumentos, más o menos alpina): al ser de
+   script, cambiarla es rápido.
+2. ¿Y los efectos? Sobre todo los tres que más suenan: el «pi-pip» del forfait en la Taquilla, el
+   glockenspiel con cascabeles al comprar y la telecabina al mejorar un remonte.
+3. ¿Quieres el ambiente?
+4. Si quieres grabaciones de freesound.org (hay muchas de remontes y de esquís), tendrías que
+   bajarlas tú con tu cuenta y pasármelas. También se puede comprar un pack de efectos de esquí.
+   Con lo de ahora no hace falta.
+5. Siguen abiertas las de antes: si la música empieza encendida y si Ajustes lleva solo
+   interruptores. Si no dices nada, haré lo que propuse en el apartado 7.
