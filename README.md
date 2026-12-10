@@ -1859,6 +1859,11 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
   va unos 5 LU por debajo de la mezcla, con bombo y bajo suaves y poco agudo. Detalles y medidas en
   [docs/audio.md](docs/audio.md), apartado 12.
 
+  De esas gustó la 1, con un cambio: «para un juego, música de fondo; no tan electrónica, déjalo
+  en pop». Hay tres versiones pop de la 1, con la misma composición y hechas como bucle de 1:25:
+  1a pop acústico, 1b pop con guitarra eléctrica y 1c a medio camino (con los sintetizadores de la
+  1 más bajos). Ver [docs/audio.md](docs/audio.md), apartado 13.
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render

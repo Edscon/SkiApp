@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 4b: hay que
-escuchar tres muestras de pop electrónico de fondo, sintetizadas por script, y elegir (apartado 12).
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 4c: hay que
+escuchar tres versiones pop de la muestra 1, hechas como bucle de fondo, y elegir (apartado 13).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -725,3 +725,76 @@ Las preguntas:
 2. ¿Está bien de fondo, o la melodía tiene que oírse más (o menos)?
 3. Con la música elegida, los efectos se harán con los mismos sintetizadores, para que suenen a la
    misma familia.
+
+## 13. Parada 4c: versiones pop de la 1
+
+De las tres muestras electrónicas gustó la 1 (E1), con un cambio: «para un juego, música de fondo;
+no tan electrónica, déjalo en pop». Hay tres versiones de la 1. La composición es la misma (Mi
+mayor, 90 ppm, los mismos acordes y melodías), pero con instrumentos de pop.
+
+**Hechas como bucle de juego.** Cada versión es un bucle de 32 compases (1:25):
+
+| Parte | Compases | Qué pasa |
+|---|---|---|
+| A1 | 8 | Sin melodía: solo el acompañamiento, más ligero |
+| B1 | 8 | Entra la melodía |
+| A2 | 8 | La otra melodía |
+| B2 | 8 | La melodía y una capa más |
+
+Después vuelve a A1. El archivo para escuchar añade los dos primeros compases de la vuelta
+siguiente, con un fundido, para oír cómo empalma. En el juego el bucle se cortaría al final de B2, y
+la cola de la reverb pasaría al principio para que no se note el corte.
+
+| | Archivo | Qué suena |
+|---|---|---|
+| 1a | `parada4c_1a_pop_acustico.ogg` | Guitarra acústica de dedos, bajo eléctrico, escobillas y shaker, cuerdas suaves y la melodía en vibráfono. En B2, un glockenspiel muy suave dobla la melodía |
+| 1b | `parada4c_1b_pop_guitarra_electrica.ogg` | Guitarra eléctrica limpia con eco (el mismo arpegio de la 1), piano eléctrico, bajo y batería suave a medio tiempo. La melodía va en piano eléctrico con glockenspiel, y en B2 entran cuerdas |
+| 1c | `parada4c_1c_a_medio_camino.ogg` | La más parecida a la 1: su colchón, su arpegio y su campana, más bajos, con bajo eléctrico, batería, guitarra acústica rasgueada y vibráfono junto a la campana |
+
+**Cómo están hechas:**
+
+- La composición es la de la 1, nota a nota. Lo nuevo son las partes de acompañamiento, escritas
+  en el script: guitarra en posturas reales de primera posición, bajo con notas de paso y batería.
+- Los instrumentos de pop (guitarras, bajo, batería, piano eléctrico, cuerdas, vibráfono y
+  glockenspiel) se tocan con fluidsynth y el banco MuseScore_General (licencia MIT). En la 1c, lo
+  que viene de la 1 son los mismos sintetizadores de numpy.
+- Pequeñas variaciones de tiempo y de fuerza, para que no suene a máquina.
+- Reverb por convolución (de 1,8 a 2,4 s). Solo llevan eco la guitarra eléctrica de la 1b y el
+  arpegio de la 1c.
+
+**Comprobado:**
+
+- Ninguna nota larga en tiempo fuerte cae fuera del acorde, salvo las tensiones habituales.
+- Volumen de cada parte respecto a la mezcla, en LU:
+
+  | | Melodía | Acompañamiento | Bajo | Batería | Fondo |
+  |---|---|---|---|---|---|
+  | 1a | vibráfono −5,9 | guitarra −5,4 | −5,9 | −8,4 | cuerdas −11,4 |
+  | 1b | piano eléctrico −6,4 y glockenspiel −10,9 | guitarra −6,4 y piano eléctrico −8,4 | −5,9 | −7,9 | cuerdas −11,9 (solo en B2) |
+  | 1c | campana −8,5 y vibráfono −9,0 | arpegio −8,0 y guitarra −8,5 | −6,0 | −8,0 | colchón −10,0 |
+
+- Con ffmpeg (`ebur128`): −18,0 LUFS (la 1a, −18,1), picos de −3,2 a −1,7 dBTP y LRA de 3,0 a
+  4,0 LU.
+- Agudo (3–8 kHz respecto a 300–3000 Hz): de −18 a −15 dB, como en la 1 (−16). Queda sitio para
+  los efectos.
+- En el altavoz de un móvil (simulado con un paso alto fuerte en 400 Hz):
+  - el bajo eléctrico se oye algo, de −12 a −15 LU (el bajo sintético de la 1 se quedaba en −20);
+  - la melodía queda, como mucho, unos 3 dB por encima del acompañamiento.
+
+**Tamaño en el juego** (el bucle de 1:25, Ogg calidad 0):
+
+| | Estéreo | Mono |
+|---|---|---|
+| 1a | 614 KB | 478 KB |
+| 1b | 575 KB | 444 KB |
+| 1c | 584 KB | 454 KB |
+
+Con los efectos (unos 190 KB) caben dos bucles en estéreo, por ejemplo uno para el juego normal y
+otro para la Gran Estación: unos 1,4 MB de los 1,5 MB.
+
+Las preguntas:
+
+1. ¿Cuál te gusta: 1a, 1b o 1c?
+2. ¿Algo que cambiar? Por ejemplo, el instrumento de la melodía (vibráfono, piano eléctrico o la
+   campana), más o menos batería, o el tempo.
+3. ¿Una sola música para todo el juego, o una segunda versión de la 1 para la Gran Estación?
