@@ -172,11 +172,15 @@ Lo que se puede descargar desde este entorno (petición automática, sin cuenta)
   página.
 - **freesound.org** responde, pero para bajar los archivos originales hace falta cuenta y clave de
   la API.
-- **kenney.nl** contesta 403 a las descargas automáticas desde aquí, aunque sus packs son CC0.
+- Una web conocida de packs CC0 para juegos contesta 403 a las descargas automáticas desde aquí.
+  Muchos de sus packs de sonido también están en opengameart.org, con la misma licencia.
 - **pixabay.com** también contesta 403 (lo bloquea su cortafuegos). Además, su licencia no es CC0.
 
 **Propuesta: a)** para los efectos y la música. **b)** solo si quieres un ambiente con gente y
 viento grabados de verdad (de opengameart.org, con la ficha de cada archivo).
+
+Esto cambió en la parada 2: no gustó ninguna paleta del script, así que ahora las opciones son
+grabaciones CC0, la opción b) (ver el apartado 8).
 
 ## 5. Presupuesto y formatos
 
@@ -279,3 +283,117 @@ Lo que yo haría:
 - **Música encendida.** Es suave y no arranca si ya suena otra app.
 - **Ambiente sí, pero bajo el interruptor de «Música».** Así son dos interruptores y no tres.
 - **Solo interruptores.** El volumen ya lo llevan las teclas del móvil.
+
+## 8. Parada 2: música y efectos grabados (CC0)
+
+No gustó ninguna de las tres paletas del script. Así que ahora las opciones son grabaciones de
+verdad, de opengameart.org, con licencia CC0 (dominio público), y en estilos más variados.
+
+**Cómo las he elegido:**
+
+- En opengameart.org, solo CC0: unas 700 páginas de música y 300 de efectos, buscando palabras como
+  invierno, nieve, tranquila, alegre, acústica, jazz, folk o country.
+- No las puedo escuchar aquí. Las he elegido por su página (licencia, descripción, etiquetas y
+  favoritos) y por medidas con ffmpeg (volumen, tempo, graves y agudos).
+- Descartadas:
+  - las que se etiquetan o se describen con un juego conocido, o como su clon;
+  - las versiones de canciones conocidas (villancicos, piezas clásicas);
+  - las montadas con bucles de una librería comercial, cuya licencia no es CC0;
+  - las que solo son CC-BY (obligan a dar créditos) y los archivos enormes.
+- Si alguna te suena a algo conocido (un villancico, por ejemplo), se descarta.
+
+**Tres archivos para escuchar:**
+
+1. `musica_tranquila.ogg` (2:28): siete trozos de 20 s, con 1,2 s de silencio entre ellos.
+2. `musica_animada.ogg` (2:28): otros siete.
+3. `efectos_y_viento.ogg` (1:18): tres familias de efectos y, al final, 20 s de viento.
+
+La música va a −18 LUFS para compararla bien (en el juego iría a −23). Los efectos van a su volumen
+del juego (apartado 6) y el viento, a −28 LUFS. Los picos se quedan en −1,4 dBTP o menos.
+
+Música tranquila:
+
+| | Minuto | Estilo | Pista | ¿Bucle? | Dura |
+|---|---|---|---|---|---|
+| T1 | 0:00 | Guitarra española (nailon) sola, lenta | [Etirwer](https://opengameart.org/content/etirwer) | Sí | 2:10 |
+| T2 | 0:21 | Piano, piano de juguete, maderas y cascabel | [Wintery loop](https://opengameart.org/content/wintery-loop) | Sí | 0:44 |
+| T3 | 0:42 | Vals de piano | [Snowfall](https://opengameart.org/content/snowfall) | Sí | 0:50 |
+| T4 | 1:04 | Campanas y cuerdas | [Winter Wind](https://opengameart.org/content/winter-wind) | Sí | 1:22 |
+| T5 | 1:25 | Arpa y flautas de pueblo | [Town Theme RPG](https://opengameart.org/content/town-theme-rpg) | No dice | 1:37 |
+| T6 | 1:46 | Piano lofi con batería suave | [Chill lofi inspired](https://opengameart.org/content/chill-lofi-inspired) | Hay [versión en bucle](https://opengameart.org/content/chill-lofi-inspired-loop-edit) | 2:05 |
+| T7 | 2:07 | Jazz suave de cafetería | [Coffee House Bump](https://opengameart.org/content/coffee-house-bump) | Sí | 2:36 |
+
+Música animada:
+
+| | Minuto | Estilo | Pista | ¿Bucle? | Dura |
+|---|---|---|---|---|---|
+| A1 | 0:00 | Bossa nova de ascensor, sonido retro | [Bossa Nova](https://opengameart.org/content/bossa-nova) | Sí | 1:00 |
+| A2 | 0:21 | Banjo country | [Gone Fishin'](https://opengameart.org/content/gone-fishin) | Sí | 1:48 |
+| A3 | 0:42 | Taberna medieval | [Medieval: The Old Tower Inn](https://opengameart.org/content/medieval-the-old-tower-inn) | Sí | 0:50 |
+| A4 | 1:04 | Marcha alegre con trombón, de dibujos | [Children's March Theme](https://opengameart.org/content/childrens-march-theme) | Sí | 1:04 |
+| A5 | 1:25 | Sintetizadores navideños, rápida | [Happy synths loop with slight christmas feeling](https://opengameart.org/content/happy-synths-loop-with-slight-christmas-feeling) | Sí | 1:24 |
+| A6 | 1:46 | Jazz con piano y violín | [Red Heels (piano ver)](https://opengameart.org/content/red-heels-piano-ver) | Sí | 1:27 |
+| A7 | 2:07 | Electrónica alegre | [Summers](https://opengameart.org/content/summers) | No dice | 2:55 |
+
+- «No dice» quiere decir que su página no promete que empalme; el bucle lo haría el script, con un
+  fundido cruzado.
+- Gone Fishin' se ofrece con tres licencias; se usaría la CC0.
+- Town Theme RPG y Bossa Nova son de las más descargadas: suenan en muchos juegos pequeños.
+- T4, T5, A1, A2 y A7 solo están en MP3. Al pasarlas a Ogg se pierde algo de calidad, aunque en el
+  altavoz de un móvil apenas se nota.
+
+Efectos (los minutos son de `efectos_y_viento.ogg`):
+
+| Momento | E1: monedas y cuerda pulsada | E2: interfaz limpia y vibráfono | E3: burbujas y steel drum |
+|---|---|---|---|
+| Taquilla (8 toques, 2 por segundo) | 0:00 fichas de casino | 0:19 gotas | 0:39 burbujas |
+| Comprar (3 seguidas, cada una más aguda) | 0:05 monedas en la mano | 0:24 confirmación | 0:44 pellizco de cuerda |
+| Mejorar remonte | 0:08 pestillo de metal y pizzicato | 0:26 botón y confirmación | 0:46 subida de sintetizador |
+| Logro | 0:10 pizzicato que sube | 0:28 arpegio de vibráfono | 0:48 steel drum que sube |
+| Zona nueva (2 s como mucho) | 0:11 jingle de pizzicato | 0:31 jingle de vibráfono | 0:50 jingle de steel drum |
+| Nevada | 0:14 hechizo de hielo | 0:34 destello mágico | 0:53 otro destello mágico |
+
+El viento empieza en el 0:58.
+
+De dónde sale cada uno (todos CC0):
+
+- **E1:** [54 Casino sound effects](https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips),
+  [50 RPG sound effects](https://opengameart.org/content/50-rpg-sound-effects),
+  [85 Short music jingles](https://opengameart.org/content/85-short-music-jingles),
+  [Win Jingle](https://opengameart.org/content/win-jingle) y
+  [Freeze Spell](https://opengameart.org/content/freeze-spell-0).
+- **E2:** [Interface Sounds](https://opengameart.org/content/interface-sounds),
+  [Bell Arpeggio 24](https://opengameart.org/content/bell-arpeggio-24),
+  [Win Jingle](https://opengameart.org/content/win-jingle) y
+  [Magic Spell SFX](https://opengameart.org/content/magic-spell-sfx).
+- **E3:** [3 Pop Sounds](https://opengameart.org/content/3-pop-sounds),
+  [Interface Sounds](https://opengameart.org/content/interface-sounds),
+  [Level up, power up, Coin get (13 Sounds)](https://opengameart.org/content/level-up-power-up-coin-get-13-sounds),
+  [85 Short music jingles](https://opengameart.org/content/85-short-music-jingles),
+  [Win Jingle](https://opengameart.org/content/win-jingle) y
+  [Magic Spell SFX](https://opengameart.org/content/magic-spell-sfx).
+- **Viento:** [wind1](https://opengameart.org/content/wind1).
+
+**Qué se les ha hecho:** quitar el silencio del principio, cortar a 2 s con fundido los que eran
+más largos, e igualar el volumen. Las familias se pueden mezclar (por ejemplo, la Taquilla de E2
+con los jingles de E1).
+
+**Tamaño,** medido pasando cada pista entera a Ogg en calidad 0 (estéreo):
+
+- Ocupan de 280 a 470 KB por minuto, algo más que las sintéticas.
+- Las cortas (T2, T3, A1, A3 y A4) se quedan en 0,27–0,47 MB.
+- Las más largas llegan a 1,1 MB (T7) y 1,2 MB (A7).
+- Con los efectos (~0,2 MB) todas caben en el tope de 1,5 MB, salvo A7 con ambiente: habría que
+  acortarla.
+- Dos músicas, una por estación, solo si son de las cortas.
+
+**Ficha.** Cuando un archivo entre en la app, aquí irán su título, su página, la licencia, la
+fecha de descarga y su SHA-256. Además, se le cambia el nombre para que no lleve el de nadie.
+
+Las preguntas:
+
+1. ¿Qué música te gusta? Una, o dos (por ejemplo, una para la primera estación y otra para la Gran
+   Estación). Si no te gusta ninguna, dime qué falla (lenta, triste, sintética…) y busco por ahí.
+2. ¿Qué familia de efectos: E1, E2 o E3? Se pueden mezclar.
+3. Siguen abiertas las de antes: si la música empieza encendida, si quieres ambiente y si Ajustes
+   lleva solo interruptores. Si no dices nada, haré lo que propuse en el apartado 7.

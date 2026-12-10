@@ -1801,18 +1801,30 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
     empalmar sin corte;
   - una sola capa que decide qué suena y qué vibra;
   - foco de audio, pausa en segundo plano y durante los anuncios.
-- **De dónde salen los sonidos:** generados con un script del repo (Python, numpy y ffmpeg), sin
-  licencias de terceros.
+- **De dónde salen los sonidos:** la propuesta era generarlos con un script del repo (Python,
+  numpy y ffmpeg), sin licencias de terceros. Tras la parada 2 son grabaciones CC0 (ver debajo).
   - Desde este entorno, opengameart.org y archive.org responden.
-  - kenney.nl y pixabay.com rechazan las descargas automáticas.
+  - Otras webs de sonidos (pixabay.com, por ejemplo) rechazan las descargas automáticas.
   - freesound.org pide cuenta.
-- **Tamaño:** la APK crecería ~1,0–1,1 MB con ambiente y ~0,8–0,95 MB sin él (el tope es 1,5 MB).
+- **Tamaño:** con las paletas del script, la APK crecería ~1,0–1,1 MB con ambiente y
+  ~0,8–0,95 MB sin él (el tope es 1,5 MB). Las grabaciones de la parada 2 ocupan algo más: cabe
+  una música larga o dos cortas.
 - **Parada:** tres paletas para escuchar (caja de música y campanillas; madera y cuerda pulsada;
   teclas cálidas) y una demo de ambiente, todas generadas con el script y medidas con ffmpeg
   (`ebur128`):
   - la música a −23 LUFS;
   - los efectos de −24 a −16 LUFS según lo a menudo que suenan;
   - los picos por debajo de −6 dBTP.
+- **Parada 2:** no gustó ninguna, así que ahora son grabaciones de opengameart.org con licencia
+  CC0:
+  - catorce músicas en dos muestras de 20 s por pista: una tranquila (guitarra, piano de
+    invierno, vals, lofi, jazz suave…) y otra animada (bossa nova, banjo, taberna, marcha,
+    electrónica…);
+  - tres familias de efectos (monedas y cuerda pulsada; interfaz limpia y vibráfono; burbujas y
+    steel drum);
+  - y 20 s de viento.
+
+  Cada una tiene su página y su licencia en [docs/audio.md](docs/audio.md), sin nombres de autor.
 
 ## Limitaciones conocidas
 
