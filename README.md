@@ -1776,6 +1776,44 @@ capturas, en `docs/img/panel/parada/`:
   en Pistas (como ahora; el verde, 3,0:1), marrón en Servicios (como ahora) y morado en Mejoras
   (`Palette.Park`, 4,6:1).
 
+## Sonido y música
+
+El juego aún no suena: solo vibra al tocar la Taquilla y al comprar. El objetivo es añadir efectos,
+música tranquila en bucle y, si encaja, ambiente de montaña, todo con interruptores en Ajustes y
+sin cambiar la economía. Va por fases, cada una en su commit. La propuesta entera está en
+[docs/audio.md](docs/audio.md).
+
+**Fase 0, propuesta (sin tocar la app).**
+
+- **Cuántas veces pasa cada momento,** medido con el bot de ritmo en una partida entera (18 h de
+  juego):
+  - la Taquilla suena 120 veces por minuto (el bot toca 2 por segundo);
+  - comprar, en 3 a 6 segundos de cada minuto;
+  - mejorar un remonte, de 0,4 veces por minuto al principio a 2 de media;
+  - la nevada, una vez cada 8–10 minutos;
+  - los logros, sobre todo en la primera hora (11);
+  - las zonas, una por hora más o menos.
+
+  Así que la Taquilla y comprar tienen que ser lo más corto y suave, con tope por segundo.
+- **El aviso de cuello de botella** llega a aparecer 6 veces en un minuto: mejor que no suene.
+- **Cómo se monta,** sin librerías nuevas:
+  - SoundPool para los efectos y MediaPlayer con Ogg Vorbis para la música, en un bucle hecho para
+    empalmar sin corte;
+  - una sola capa que decide qué suena y qué vibra;
+  - foco de audio, pausa en segundo plano y durante los anuncios.
+- **De dónde salen los sonidos:** generados con un script del repo (Python, numpy y ffmpeg), sin
+  licencias de terceros.
+  - Desde este entorno, opengameart.org y archive.org responden.
+  - kenney.nl y pixabay.com rechazan las descargas automáticas.
+  - freesound.org pide cuenta.
+- **Tamaño:** la APK crecería ~1,0–1,1 MB con ambiente y ~0,8–0,95 MB sin él (el tope es 1,5 MB).
+- **Parada:** tres paletas para escuchar (caja de música y campanillas; madera y cuerda pulsada;
+  teclas cálidas) y una demo de ambiente, todas generadas con el script y medidas con ffmpeg
+  (`ebur128`):
+  - la música a −23 LUFS;
+  - los efectos de −24 a −16 LUFS según lo a menudo que suenan;
+  - los picos por debajo de −6 dBTP.
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render

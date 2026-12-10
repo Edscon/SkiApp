@@ -1,0 +1,281 @@
+# Sonido y música
+
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada: hay que elegir una
+de las tres paletas sonoras y contestar tres preguntas (apartado 7).
+
+Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
+bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
+estación, no cansar nunca y poder apagarse.
+
+Las reglas:
+
+- La economía no cambia.
+- El sonido nunca es la única señal: todo se sigue viendo, y la vibración va por su lado.
+- La APK crece como mucho 1,5 MB.
+- Solo sonidos generados por un script del repo, o con licencia CC0 o comprada, cada uno con su
+  ficha.
+- Nada que imite canciones, bandas sonoras ni juegos conocidos.
+
+## 1. Lo que hay ahora
+
+Comprobado en el código (a1308c8):
+
+- **No hay audio.** No hay `res/raw` ni nada que use SoundPool, MediaPlayer o AudioManager.
+- **Vibración en dos sitios.** Las dos dependen de `GameState.vibration`, el interruptor
+  «Vibración» de Ajustes (`SettingsDialog` en `ui/Dialogs.kt`).
+  - Al tocar la Taquilla: `sell()` en `ui/MountainView.kt` (`KEYBOARD_TAP`).
+  - `onBought` en `ui/GameScreen.kt` (`CONFIRM`; `VIRTUAL_KEY` antes de Android 11). Lo llaman más
+    sitios de lo que dice su nombre:
+    - las compras del panel y de las fichas (remonte, pista, servicio y zona);
+    - atrapar la nube;
+    - el Turbo y doblar lo ganado fuera;
+    - las ventajas de Progreso;
+    - cerrar la temporada y estrenar estación.
+- **Los ajustes se conservan al reiniciar.** `GameEngine.withSettingsOf` (hacia la línea 85) copia
+  la vibración y los avisos a la partida nueva. Ahí irán también los ajustes de sonido.
+- **Los avisos** (`Notice`, en `ui/GameActions.kt`) los lanza `ui/GameViewModel.kt`:
+  ZoneOpened, SeasonStarted, StationOpened, AchievementsEarned, SnowStarted, Offer, Purchased y
+  SaveUnreadable.
+  - Salen de uno en uno, en cola.
+  - El sonido tiene que ir cuando el aviso aparece, no cuando entra en la cola.
+- **Otros momentos:**
+  - el resumen al volver (`OfflineDialog`);
+  - el destello al subir de nivel un remonte o una pista (`render/Flashes.kt`);
+  - los hitos «×2 al llegar a N» de Afluencia (`Balance.MILESTONES` en `data/Balance.kt`: 10, 25,
+    50 y 100).
+- **Anuncios.** `AdService.show(activity, onReward)`. En `ads/AdMobAds.kt` ya se sabe cuándo acaba
+  el anuncio (`onAdDismissedFullScreenContent` y `onAdFailedToShowFullScreenContent`). Falta
+  saber cuándo empieza (`onAdShowedFullScreenContent`).
+- **Tamaño.** La APK optimizada mide 4,16 MB (a1308c8, firmada).
+- **Herramientas.** En este entorno hay ffmpeg 6.1 (con libvorbis y libopus) y Python con numpy.
+  No hay emulador: aquí no se puede oír la app en un Android.
+
+## 2. Los momentos y cuántas veces pasan
+
+Medido con el bot de ritmo (`PacingBot` del test de ritmo, el de `-Ppacing`) en una partida
+entera. El bot:
+
+- toca la Taquilla 2 veces por segundo;
+- atrapa cada nube en cuanto sale;
+- compra siempre lo que antes se amortiza, de una en una.
+
+La partida entera le dura 18,1 h de juego (la primera temporada, 170 min).
+
+La medida se hizo con un test provisional, que no se ha subido. Miraba la partida segundo a segundo
+y contaba los cambios.
+
+- «Segundos con compra» es un mínimo de toques en «Comprar».
+- «Unidades» es un máximo: el bot compra paquetes que una persona haría con ×10 o Máx.
+
+Ordenado de lo que más suena a lo que menos (veces por minuto):
+
+| Momento | Dónde está | Primeros 10 min | Media | Pico en 1 min | Sonido propuesto | Duración |
+|---|---|---|---|---|---|---|
+| Toque en la Taquilla | `sell()` en `ui/MountainView.kt` | 120 | 120 | 120 | Una nota corta y suave; 4 variantes y el tono un poco al azar | 0,1 s (0,4 con la cola) |
+| Comprar (Afluencia, Pistas, Servicios, Mejoras, fichas, ventajas) | `onBought` | 3,1 s con compra (4,6 unidades) | 5,3 s (17 unidades) | 36 s (222 unidades) | Dos notas que suben, la misma familia en todas las pestañas, con un matiz por pestaña | 0,3 s (0,8 con la cola) |
+| Subir o construir un remonte (con el destello) | `buyLift` + `render/Flashes.kt` | 0,4 | 2,0 niveles (en 1,5 s distintos) | 15 s | «Clonc» suave de mecanismo y arpegio que sube | 0,6 s (1,5 con la cola) |
+| Aparece el aviso de cuello de botella | `BottleneckChip` en `ui/GameScreen.kt` | 0,6 | 0,35 (más 0,13 cambios remontes ↔ pistas) | 6 | Mejor ninguno. Si suena: solo al aparecer, uno suave, como mucho uno cada 2 min | 0,3 s |
+| Hito ×2 (10, 25, 50, 100 unidades) | `Generators.milestoneMult` (`engine/Economy.kt`) | 0,1 | 0,24 | 4 | Un brillo encima del de comprar | 0,5 s |
+| Nevada (nube atrapada) | `catchCloud` → `Notice.SnowStarted` | 0,1 | 0,12 | 1 | Brillos que caen como copos y un soplo de viento | 2 s como mucho |
+| Logro | `Notice.AchievementsEarned` | 0,6 (11 en la primera hora) | 0,03 | 2 | Arpegio hasta la octava y un acorde que florece; baja la música | 2 s como mucho |
+| Zona nueva | `Notice.ZoneOpened` | — | 0,03 (una por hora, más o menos) | 1 | Cadencia de dos acordes con una frase corta; baja la música | 2 s como mucho |
+| Temporada nueva | `Notice.SeasonStarted` | — | una cada 1–3 h | 1 | Como la zona, un poco más grande | 2 s como mucho |
+| Estación nueva | `Notice.StationOpened` | — | una en toda la partida (a las 6,6 h) | 1 | La más grande | 2 s como mucho |
+| Turbo (tras el anuncio) | `grantTurbo` | — | como mucho una por hora (cada anuncio da 1 h, hasta 4 h) | — | Subida rápida con brillo | 1 s |
+| Resumen al volver | `OfflineDialog` | — | una por sesión | — | Acorde suave de bienvenida | 1,5 s |
+| Oferta del día | `Notice.Offer` | — | como mucho una al día | — | Campanilla suave, o nada | 1 s |
+| Partida ilegible | `Notice.SaveUnreadable` | — | casi nunca | — | Nada | — |
+
+Lo que sale de la tabla:
+
+- **La Taquilla es lo que más suena, con diferencia.** El bot toca 2 veces por segundo, pero una
+  persona llega a 6–8 en ráfagas. Tiene que ser lo más corto y suave, y llevar tope:
+  - como mucho 8 sonidos por segundo y 3 a la vez;
+  - las variantes van rotando;
+  - el tono varía un poco con la velocidad de SoundPool, entre 0,5 y 2,0 (aquí, ±3 %).
+- **Comprar va justo detrás.** Con ×1 una persona encadena varias compras por segundo.
+  - Con el mismo tope, cada compra seguida (menos de 1,5 s después) sube un grado de la escala,
+    hasta 4, y después vuelve a empezar.
+  - Abrir zona, temporada o estación suena solo con su sonido, no con el de comprar encima.
+- **En Remontes cada compra es una mejora**, así que suena «mejorar remonte» en vez de «comprar»,
+  a la vez que el destello.
+- **El cuello de botella aparece y desaparece mucho** cuando la estación va justa (hasta 6 veces en
+  un minuto). Con sonido cansaría: propongo que no suene.
+- **Los momentos grandes son raros** (logros, zonas, temporadas): pueden ser más largos y bajar la
+  música mientras suenan.
+
+## 3. Cómo se monta
+
+Sin librerías nuevas. Todo lo que hace falta viene con Android desde la API 26 (la mínima de la
+app).
+
+- **Una interfaz pequeña, `AudioOut`.** Tiene la versión real y una falsa para los tests, que
+  apunta qué ha sonado.
+- **Efectos con SoundPool.** Lo que dice su documentación:
+  - Descodifica cada sonido a PCM de 16 bits en memoria al cargarlo.
+  - Cada sonido tiene como mucho 1 MB descodificado (unos 5,6 s a 44,1 kHz en estéreo; en mono, el
+    doble). Si se pasa, lo corta.
+  - `maxStreams` es cuántos suenan a la vez. Si se pasa, para el más viejo de menos prioridad.
+  - La velocidad va de 0,5 a 2,0. Sirve para variar el tono de la Taquilla sin más archivos.
+
+  Se cargan todos al arrancar, en segundo plano (`load` avisa al acabar). Nada se crea en cada
+  toque.
+- **Música con MediaPlayer y `setLooping(true)`.** No se descodifica entera: va leyendo del
+  archivo.
+  - ¿Empalma sin corte? Con Ogg Vorbis debería, porque guarda la longitud exacta y el bucle está
+    hecho para dar la vuelta (las colas de las notas y la reverberación del final caen al
+    principio). MP3 y AAC meten silencio de relleno y dejarían un hueco.
+  - Aquí no lo puedo oír en un móvil, así que se comprueba en la fase 3 con la APK.
+  - Si algún móvil dejara un hueco, el plan B son dos MediaPlayer encadenados con
+    `setNextMediaPlayer`.
+  - Los fundidos, con `VolumeShaper` (desde la API 26).
+- **Ambiente (si se elige): bucles cortos en SoundPool,** con `loop = -1`. Doce segundos en mono a
+  22 kHz son 530 KB descodificados, por debajo del límite.
+- **Una sola capa de respuesta, `Feedback`.** Recibe el momento (`Moment.TAP`, `BUY(pestaña)`,
+  `LIFT`, `MILESTONE`, `ACHIEVEMENT`, `ZONE`, `SEASON`, `STATION`, `SNOW`, `TURBO`, `OFFLINE`,
+  `OFFER`) y decide:
+  - si suena (con «Efectos» encendido, aplicando los topes);
+  - si vibra (con «Vibración» encendido, como ahora).
+
+  `sell()` y `onBought` la llaman en vez de `performHapticFeedback`. Los avisos la llaman cuando
+  aparecen en pantalla.
+- **Ciclo de vida:**
+  - En segundo plano no suena nada: se pausa la música y SoundPool hace `autoPause`.
+  - Al volver, la música sigue con un fundido.
+  - Al cerrar se libera todo.
+- **Foco de audio.**
+  - La música lo pide con `AudioFocusRequest`.
+  - Si lo pierde (una llamada, otra app), se pausa. Si la pérdida es breve, se pausa y sigue
+    después. Si basta con bajar el volumen, lo baja.
+  - Al abrir, si ya suena música de otra app (`isMusicActive`), la del juego no arranca.
+  - Los efectos no piden el foco.
+- **Teclas de volumen.** Mueven el volumen multimedia dentro de la app:
+  `setVolumeControlStream(STREAM_MUSIC)` en `MainActivity`.
+- **Anuncios.**
+  - `AdService` avisa cuando el anuncio empieza y cuando acaba (también si falla). Mientras dura,
+    música y efectos se pausan.
+  - El volumen del anuncio no se toca: silenciarlo puede dejar menos anuncios de vídeo.
+- **Ajustes.** «Efectos» y «Música» van en `GameState`, encendidos por defecto, así que las
+  partidas guardadas sin ellos se leen bien. Se conservan al reiniciar, como la vibración.
+
+## 4. De dónde salen los sonidos
+
+| | A favor | En contra |
+|---|---|---|
+| **a) Generados por un script del repo** (Python + numpy + ffmpeg) | Todos de la misma familia. Se pueden repetir y retocar (tono, largo, volumen) y volver a generar. Sin licencias de terceros. Es como están hechas las demos de la parada. | El timbre es sintético. Campanas, marimba, cuerda pulsada y piano eléctrico salen bien; la voz de la gente y el viento, menos naturales. Lleva tiempo de diseño. |
+| **b) Bancos CC0** | Grabaciones reales: viento, gente, el traqueteo de un remonte de verdad. | Calidad y volumen desiguales. Hay que comprobar la licencia de cada archivo y guardar su ficha. Es difícil que suenen a una misma familia. Desde aquí se descarga poco (ver debajo). |
+| **c) Comprados o encargados** | Acabado profesional. | Cuesta dinero (packs sin royalties o un encargo a un diseñador de sonido) y tiempo. La licencia tiene que permitir el uso en una app de pago y retocar los sonidos, y hay que guardarla. |
+
+Lo que se puede descargar desde este entorno (petición automática, sin cuenta):
+
+- **opengameart.org y archive.org** responden. Tienen sonidos CC0, cada uno con su licencia en la
+  página.
+- **freesound.org** responde, pero para bajar los archivos originales hace falta cuenta y clave de
+  la API.
+- **kenney.nl** contesta 403 a las descargas automáticas desde aquí, aunque sus packs son CC0.
+- **pixabay.com** también contesta 403 (lo bloquea su cortafuegos). Además, su licencia no es CC0.
+
+**Propuesta: a)** para los efectos y la música. **b)** solo si quieres un ambiente con gente y
+viento grabados de verdad (de opengameart.org, con la ficha de cada archivo).
+
+## 5. Presupuesto y formatos
+
+**Formato: Ogg Vorbis.**
+
+- La tabla oficial de formatos de Android da Vorbis en `.ogg` sin versión mínima. Sirve en todos
+  los móviles de la app (API 26).
+- Opus suele dar la misma calidad con menos bits. La tabla da su descodificador desde Android 5.0
+  y lista `.ogg`, pero no lo puedo probar aquí en un Android 8 o 9. Lo dejaría solo para si el
+  presupuesto aprieta, y comprobándolo antes en un móvil.
+- Nada de MP3 ni AAC para los bucles, por el hueco.
+
+**Calidad de cada parte:**
+
+- Efectos: mono, 44,1 kHz.
+- Música: estéreo, 44,1 kHz.
+- Ambiente: mono, 22 kHz (el viento y la gente no necesitan más).
+
+Tamaños medidos con las demos:
+
+| Pieza | Medido | En la app |
+|---|---|---|
+| Efectos (mono, calidad 3) | Los 9 de una paleta: 84–95 KB | Unos 20 (con las variantes y los matices por pestaña): ~200 KB |
+| Música (estéreo) | Calidad 0: 300–370 KB por minuto. Calidad 1: 370–450 | Un bucle de 2 min en calidad 0: 0,6–0,75 MB |
+| Ambiente (mono, 22 kHz, calidad 0) | 12 s: 48 KB | Viento, gente y nevada: ~150 KB |
+| **Total** | | **~1,0–1,1 MB** (sin ambiente, ~0,8–0,95 MB) |
+
+- Dos bucles de música (uno por estación) solo caben si son más cortos, de unos 75–90 s cada uno.
+- **Memoria.** Los efectos descodificados ocupan 874 KB para los 9 de las demos, y unos 2 MB para
+  los 20 de la app. La música no se descodifica entera. El ambiente, si va, suma ~1,6 MB.
+
+## 6. Mezcla
+
+Medida con ffmpeg (`ebur128`, con pico verdadero). En los efectos cortos se mide el máximo
+momentáneo (ventana de 400 ms). La cifra integrada no sirve para un sonido de una décima de
+segundo.
+
+Los objetivos:
+
+- **Picos:** como mucho −1 dBTP en todo.
+- **Música:** −23 LUFS integrados, unos 7 dB por debajo de los efectos grandes.
+- **Efectos grandes** (logro, zona, temporada y estación): −16 LUFS.
+- **Mejorar remonte y nevada:** −18.
+- **Comprar:** −20.
+- **Taquilla:** −24. Es lo que más suena, así que es lo más suave.
+- **Al sonar un efecto largo,** la música baja 6 dB.
+
+Lo medido en las demos, igual en las tres paletas:
+
+- todo está en su objetivo (±0,1 dB), medido antes de codificar;
+- los picos de los efectos van de −14,8 a −6,6 dBTP;
+- los de la música, de −11,2 a −9,9 dBTP.
+
+## 7. Parada: tres paletas para escuchar
+
+Las tres tienen los mismos gestos (las mismas notas suben y bajan en el mismo momento). Cambian el
+timbre y la tonalidad. La música está escrita para esto: melodía y acordes propios, sin parecerse a
+nada conocido. Todo está generado con el script (opción a).
+
+- **A, caja de música y campanillas.**
+  - Fa mayor, 3/4 a 90 pulsos, bucle de 24 s.
+  - Caja de música, celesta, campanillas, un colchón suave y bajo.
+  - Dulce, de nieve y de noche.
+- **B, madera y cuerda pulsada.**
+  - Sol mayor, 4/4 a 82 pulsos, bucle de 23,4 s.
+  - Marimba con redobles, guitarra de nailon punteada, bajo y escobillas.
+  - Cálida, de refugio.
+- **C, teclas cálidas.**
+  - Re mayor, 4/4 a 72 pulsos, bucle de 26,7 s.
+  - Piano eléctrico suave, colchón, bajo y campanilla.
+  - La más tranquila.
+
+Cada demo dura algo más de un minuto, siempre en el mismo orden. Los minutos de cada parte:
+
+| Parte | A | B | C |
+|---|---|---|---|
+| Música (el bucle entero y 6 s más, para oír el empalme) | 0:00 (empalma a 0:24) | 0:00 (a 0:23) | 0:00 (a 0:26) |
+| Taquilla: las 4 variantes, y luego toques rápidos | 0:31 | 0:30 | 0:33 |
+| Comprar | 0:35 | 0:34 | 0:38 |
+| Mejorar remonte | 0:37 | 0:36 | 0:40 |
+| Logro | 0:40 | 0:39 | 0:42 |
+| Zona nueva | 0:43 | 0:42 | 0:45 |
+| Nevada | 0:46 | 0:46 | 0:49 |
+| En juego: música con toques, una compra, un remonte y un logro (la música baja mientras suena) | 0:50 | 0:49 | 0:52 |
+
+Además, una demo de **ambiente** de 24 s. Al principio suenan el viento, el remonte a lo lejos,
+esquís que pasan y el rumor de la gente, que va creciendo. A los 12 s cambia al ambiente de
+nevada: más apagado, con un siseo suave. Todo es sintético; la gente es lo menos natural, y con
+grabaciones CC0 sonaría mejor.
+
+Las preguntas:
+
+1. ¿Qué paleta: A, B o C?
+2. ¿La música empieza encendida o apagada?
+3. ¿Quieres ambiente?
+4. ¿Ajustes lleva solo interruptores, o también volumen?
+
+Lo que yo haría:
+
+- **Música encendida.** Es suave y no arranca si ya suena otra app.
+- **Ambiente sí, pero bajo el interruptor de «Música».** Así son dos interruptores y no tres.
+- **Solo interruptores.** El volumen ya lo llevan las teclas del móvil.
