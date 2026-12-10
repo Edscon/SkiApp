@@ -57,8 +57,9 @@ class SceneUi {
     /** Texto de la leyenda para una escala de puntos dada. */
     var legend: (Double) -> String = { "" }
     /**
-     * Lo que la leyenda no debe pisar, en px del lienzo: el chip de cuello de botella (vacío si no
-     * está). Con letra grande en una pantalla estrecha no caben los dos arriba: la leyenda baja.
+     * El chip de cuello de botella, en px del lienzo, con su zona de toque (vacío si no está). La
+     * leyenda y el cartel de la zona no lo pisan (con letra grande en una pantalla estrecha no caben
+     * arriba: bajan), y las insignias «+k» se apartan de lo que se ve de él.
      */
     var avoid: Rect = Rect.Zero
     /** Momento (tiempo de la simulación) del último toque en la Taquilla, para el rebote. */
@@ -144,8 +145,11 @@ class MountainRenderer(private val density: Float) {
     private val legendRect = FloatArray(4)
     private var legendX = 0f
     private var legendY = 0f
-    /** El cartel de la zona siguiente tal y como se dibujó (px), sin la zona de toque. */
+    /** El cartel de la zona siguiente tal y como se dibuja (px), sin la zona de toque. */
     private val zoneDrawn = FloatArray(4)
+    /** El aviso de cuello de botella en este frame: si está y dónde se ve (px), sin la zona de toque. */
+    private var noticeShown = false
+    private val noticeRect = FloatArray(4)
     /** Las insignias «+k» tal y como se dibujaron (px), de cuatro en cuatro, y cuántas. */
     private var badgeDrawn = FloatArray(0)
     private var badgeCount = 0
@@ -302,8 +306,11 @@ class MountainRenderer(private val density: Float) {
         }
         // Las insignias «+k» (mejoras por encima del mejor tipo de remonte), discretas, al lado del
         // cuadrado de arriba. Van en una segunda pasada para que ninguna cabina vecina las tape, y
-        // después de colocar la leyenda de los puntos, para que no queden debajo de ella.
+        // después de colocar la leyenda de los puntos, el aviso de cuello de botella y el cartel de
+        // la zona, para que no queden debajo de ninguno de los tres.
         placeLegend(sim, ui, text)
+        placeNotice(ui)
+        placeZoneLabel(s, cam, ui, text)
         if (badgeDrawn.size < 4 * geos.lifts.size) badgeDrawn = FloatArray(4 * geos.lifts.size)
         badgeCount = 0
         for (i in geos.lifts.indices) {
@@ -343,9 +350,8 @@ class MountainRenderer(private val density: Float) {
         drawSkiers(sim, cam, time)
 
         // --- Rótulo de la zona siguiente y leyenda de la escala de puntos ---
-        // La leyenda ya está colocada (antes de las insignias), así que el rótulo no la pisa; se
-        // dibuja encima, como antes.
-        drawZoneLabel(s, cam, ui, icons, text)
+        // Los dos ya están colocados (antes de las insignias): se dibujan encima de todo, como antes.
+        drawZoneLabel(s, icons)
         drawLegend()
 
         // --- Destello de la llegada a una estación ---
@@ -516,11 +522,25 @@ class MountainRenderer(private val density: Float) {
     }
 
     /**
-     * El cartel de la zona siguiente, en su sitio de la montaña; pero nunca cortado por arriba ni
-     * debajo del aviso de cuello de botella o de la leyenda: si los pisaría, baja justo debajo
-     * ([below]). Se toca donde se dibuja.
+     * El aviso de cuello de botella tal y como se ve: [SceneUi.avoid] es su zona de toque, 48 dp de
+     * alto, y la pastilla que se ve mide 32 ([NOTICE_TOUCH_PAD_DP] menos por arriba y por abajo).
      */
-    private fun DrawScope.drawZoneLabel(s: GameState, cam: Camera, ui: SceneUi, icons: SceneIcons, text: TextMeasurer) {
+    private fun placeNotice(ui: SceneUi) {
+        val a = ui.avoid
+        noticeShown = !a.isEmpty
+        if (!noticeShown) return
+        noticeRect[0] = a.left
+        noticeRect[1] = a.top + dp(NOTICE_TOUCH_PAD_DP)
+        noticeRect[2] = a.right
+        noticeRect[3] = a.bottom - dp(NOTICE_TOUCH_PAD_DP)
+    }
+
+    /**
+     * Coloca el cartel de la zona siguiente, sin dibujarlo: en su sitio de la montaña, pero nunca
+     * cortado por arriba ni debajo del aviso de cuello de botella o de la leyenda: si los pisaría,
+     * baja justo debajo ([below]). Se toca donde se dibuja.
+     */
+    private fun DrawScope.placeZoneLabel(s: GameState, cam: Camera, ui: SceneUi, text: TextMeasurer) {
         zoneRectValid = false
         val st = s.station
         val label = ui.zoneLabel
@@ -531,10 +551,8 @@ class MountainRenderer(private val density: Float) {
             labelLayout = text.measure(label, labelStyle)
         }
         val lay = labelLayout!!
-        val icon = dp(14f)
-        val padH = dp(10f)
-        val w = lay.size.width + icon + dp(6f) + padH * 2
-        val h = max(lay.size.height.toFloat(), icon) + dp(10f)
+        val w = lay.size.width + dp(LABEL_ICON_DP) + dp(LABEL_ICON_GAP_DP) + dp(LABEL_PAD_DP) * 2
+        val h = max(lay.size.height.toFloat(), dp(LABEL_ICON_DP)) + dp(10f)
         val left = cam.sx(pos.x) - w / 2f
         val gap = dp(LABEL_GAP_DP)
         var top = max(cam.sy(pos.y) - h / 2f, dp(LABEL_MARGIN_DP))
@@ -542,19 +560,6 @@ class MountainRenderer(private val density: Float) {
         if (!a.isEmpty) top = below(top, left, w, h, a.left, a.top, a.right, a.bottom, gap)
         if (legendShown) top = below(top, left, w, h, legendRect[0], legendRect[1], legendRect[2], legendRect[3], gap)
         if (top >= size.height) return
-        val cy = top + h / 2f
-        // Si ya se puede pagar, el cartel invita a tocarlo: dorado como la Taquilla (en la montaña,
-        // el dorado es lo que se toca) y con el candado abierto.
-        val ready = s.money >= st.zone(s.zone + 1).unlockCost
-        val fill = if (ready) Palette.Taquilla else Palette.Snow.copy(alpha = 0.92f)
-        val edge = if (ready) Palette.Snow else Palette.Dashed
-        drawRoundRect(fill, Offset(left, top), Size(w, h), CornerRadius(h / 2f))
-        drawRoundRect(edge, Offset(left, top), Size(w, h), CornerRadius(h / 2f), style = stroke(dp(if (ready) 2f else 1f)))
-        translate(left + padH, cy - icon / 2f) {
-            val painter = if (ready) icons.unlock else icons.lock
-            with(painter) { draw(Size(icon, icon), colorFilter = if (ready) tintReady else tintLocked) }
-        }
-        drawText(lay, topLeft = Offset(left + padH + icon + dp(6f), cy - lay.size.height / 2f))
         zoneDrawn[0] = left; zoneDrawn[1] = top
         zoneDrawn[2] = left + w; zoneDrawn[3] = top + h
         // El cartel mide menos de 48 dp de alto: la zona de toque se amplía, el dibujo no.
@@ -565,6 +570,31 @@ class MountainRenderer(private val density: Float) {
         zoneRectValid = true
     }
 
+    /** Dibuja el cartel de la zona siguiente donde lo dejó [placeZoneLabel], si sale. */
+    private fun DrawScope.drawZoneLabel(s: GameState, icons: SceneIcons) {
+        if (!zoneRectValid) return
+        val lay = labelLayout!!
+        val left = zoneDrawn[0]
+        val top = zoneDrawn[1]
+        val w = zoneDrawn[2] - left
+        val h = zoneDrawn[3] - top
+        val icon = dp(LABEL_ICON_DP)
+        val padH = dp(LABEL_PAD_DP)
+        val cy = top + h / 2f
+        // Si ya se puede pagar, el cartel invita a tocarlo: dorado como la Taquilla (en la montaña,
+        // el dorado es lo que se toca) y con el candado abierto.
+        val ready = s.money >= s.station.zone(s.zone + 1).unlockCost
+        val fill = if (ready) Palette.Taquilla else Palette.Snow.copy(alpha = 0.92f)
+        val edge = if (ready) Palette.Snow else Palette.Dashed
+        drawRoundRect(fill, Offset(left, top), Size(w, h), CornerRadius(h / 2f))
+        drawRoundRect(edge, Offset(left, top), Size(w, h), CornerRadius(h / 2f), style = stroke(dp(if (ready) 2f else 1f)))
+        translate(left + padH, cy - icon / 2f) {
+            val painter = if (ready) icons.unlock else icons.lock
+            with(painter) { draw(Size(icon, icon), colorFilter = if (ready) tintReady else tintLocked) }
+        }
+        drawText(lay, topLeft = Offset(left + padH + icon + dp(LABEL_ICON_GAP_DP), cy - lay.size.height / 2f))
+    }
+
     /** El cartel de la zona siguiente tal y como se dibujó en el último frame (px), o null. Para los tests. */
     fun zoneLabelBounds(): Rect? =
         if (zoneRectValid) Rect(zoneDrawn[0], zoneDrawn[1], zoneDrawn[2], zoneDrawn[3]) else null
@@ -572,9 +602,30 @@ class MountainRenderer(private val density: Float) {
     /** Si algo de [w] px de ancho que empieza en [x] cabe a lo ancho del lienzo. */
     private fun DrawScope.fits(x: Float, w: Float) = x >= 0f && x + w <= size.width
 
-    /** Si la leyenda de los puntos, ya colocada en este frame, tapa este rectángulo (px). */
-    private fun underLegend(x: Float, y: Float, w: Float, h: Float) = legendShown &&
-        x < legendRect[2] && x + w > legendRect[0] && y < legendRect[3] && y + h > legendRect[1]
+    /** Si el rectángulo [r] (izquierda, arriba, derecha, abajo) pisa el de [w]×[h] que empieza en ([x], [y]) (px). */
+    private fun hits(r: FloatArray, x: Float, y: Float, w: Float, h: Float) =
+        x < r[2] && x + w > r[0] && y < r[3] && y + h > r[1]
+
+    /**
+     * Qué tapa este rectángulo (px) de lo que ya está colocado en este frame: la leyenda de los
+     * puntos, el aviso de cuello de botella o el cartel de la zona (su rectángulo); o null si nada.
+     */
+    private fun coverOf(x: Float, y: Float, w: Float, h: Float): FloatArray? = when {
+        legendShown && hits(legendRect, x, y, w, h) -> legendRect
+        noticeShown && hits(noticeRect, x, y, w, h) -> noticeRect
+        zoneRectValid && hits(zoneDrawn, x, y, w, h) -> zoneDrawn
+        else -> null
+    }
+
+    /** Si una insignia de [w]×[h] px cabe en ([x], [y]): a lo ancho del lienzo y sin nada encima. */
+    private fun DrawScope.free(x: Float, y: Float, w: Float, h: Float) = fits(x, w) && coverOf(x, y, w, h) == null
+
+    /** La x de una insignia con el borde de arriba en [y]: en su lado si cabe, si no en el otro; NaN si en ninguno. */
+    private fun DrawScope.sideFor(mine: Float, other: Float, y: Float, w: Float, h: Float) = when {
+        free(mine, y, w, h) -> mine
+        free(other, y, w, h) -> other
+        else -> Float.NaN
+    }
 
     /** La leyenda de la escala de puntos en el último frame (px), o null si no salió. Para los tests. */
     fun legendBounds(): Rect? =
@@ -868,38 +919,54 @@ class MountainRenderer(private val density: Float) {
 
     /**
      * Insignia «+k» de un remonte: texto pequeño y gris sobre una pastilla blanca suave, a un lado de
-     * su punta de arriba ([side]; al otro si en ese no cabe en la pantalla o la tapa la leyenda de los
-     * puntos) y por encima de ella: algo apartada del cuadrado, para no tapar los cables y las pistas
-     * que salen de él, y sobre la fila de la cola que sale del nodo. Si la leyenda la tapa en los dos
-     * lados, va justo a la derecha de la leyenda.
+     * su punta de arriba ([side]) y por encima de ella: algo apartada del cuadrado, para no tapar los
+     * cables y las pistas que salen de él, y sobre la fila de la cola que sale del nodo. Se aparta de
+     * la leyenda de los puntos, del aviso de cuello de botella y del cartel de la zona: si en su lado
+     * no cabe en la pantalla o la tapa uno de ellos, va al otro. Si la leyenda la tapa en los dos
+     * lados, va justo a su derecha; si es el aviso o el cartel, justo encima o debajo de él, lo que
+     * quede más cerca de su sitio.
      */
     private fun DrawScope.badge(text: TextMeasurer, extra: Int, geo: Geo.LiftGeo, side: Int, cam: Camera) {
         val lay = badgeLayouts.get(extra) ?: text.measure("+$extra", badgeStyle).also { badgeLayouts.put(extra, it) }
         val w = lay.size.width + 2f * dp(BADGE_PAD_DP)
         val h = lay.size.height.toFloat()
         val half = dp(BADGE_SIDE_DP)
-        val up = dp(BADGE_UP_DP)
+        val gap = dp(BADGE_GAP_DP)
         val cx = cam.sx(geo.tx)
-        val top = cam.sy(geo.ty) - up
-        val right = cx + half + dp(BADGE_GAP_DP)
-        val left = cx - half - dp(BADGE_GAP_DP) - w
+        val top = cam.sy(geo.ty) - dp(BADGE_UP_DP)
+        val right = cx + half + gap
+        val left = cx - half - gap - w
         val mine = if (side > 0) right else left
         val other = if (side > 0) left else right
+        var y = top
+        var x = sideFor(mine, other, top, w, h)
         // Si la leyenda (arriba a la izquierda) la tapa en los dos lados, va justo a su derecha, a la
-        // misma altura: más abajo, la taparía el cartel de la zona, que también baja por la leyenda.
-        val pastLegend = legendRect[2] + dp(BADGE_GAP_DP)
-        val x = when {
-            fits(mine, w) && !underLegend(mine, top, w, h) -> mine
-            fits(other, w) && !underLegend(other, top, w, h) -> other
-            legendShown && fits(pastLegend, w) && underLegend(right, top, w, h) -> pastLegend
-            fits(mine, w) -> mine
-            else -> other
+        // misma altura: debajo de la leyenda suele estar el cartel de la zona, que también baja por ella.
+        val pastLegend = legendRect[2] + gap
+        if (x.isNaN() && legendShown && hits(legendRect, right, top, w, h) && free(pastLegend, top, w, h)) {
+            x = pastLegend
         }
-        drawRoundRect(badgeBack, Offset(x, top), Size(w, h), CornerRadius(h / 2f))
-        drawText(lay, topLeft = Offset(x + dp(BADGE_PAD_DP), top))
+        // Si en un lado la tapa el aviso (arriba a la derecha) o el cartel, justo encima o justo
+        // debajo de él, lo que quede más cerca de su sitio; encima, como mucho hasta el borde.
+        if (x.isNaN()) {
+            val c = coverOf(mine, top, w, h).takeIf { it !== legendRect }
+                ?: coverOf(other, top, w, h).takeIf { it !== legendRect }
+            if (c != null) {
+                val above = max(0f, c[1] - gap - h)
+                val below = c[3] + gap
+                y = if (top - above <= below - top) above else below
+                x = sideFor(mine, other, y, w, h)
+            }
+        }
+        if (x.isNaN()) {
+            y = top
+            x = if (fits(mine, w)) mine else other
+        }
+        drawRoundRect(badgeBack, Offset(x, y), Size(w, h), CornerRadius(h / 2f))
+        drawText(lay, topLeft = Offset(x + dp(BADGE_PAD_DP), y))
         val k = 4 * badgeCount++
-        badgeDrawn[k] = x; badgeDrawn[k + 1] = top
-        badgeDrawn[k + 2] = x + w; badgeDrawn[k + 3] = top + h
+        badgeDrawn[k] = x; badgeDrawn[k + 1] = y
+        badgeDrawn[k + 2] = x + w; badgeDrawn[k + 3] = y + h
     }
 
     /**
@@ -1088,6 +1155,15 @@ class MountainRenderer(private val density: Float) {
         /** El cartel de la zona: margen con el borde de arriba y hueco con el aviso y la leyenda (dp). */
         const val LABEL_MARGIN_DP = 6f
         const val LABEL_GAP_DP = 6f
+        /** El cartel de la zona: lado del candado, hueco hasta el texto y margen a los lados (dp). */
+        const val LABEL_ICON_DP = 14f
+        const val LABEL_ICON_GAP_DP = 6f
+        const val LABEL_PAD_DP = 10f
+        /**
+         * El aviso de cuello de botella es una pastilla de 32 dp de alto en una zona de toque de 48
+         * ([SceneUi.avoid]): lo que sobra por arriba y por abajo (dp).
+         */
+        const val NOTICE_TOUCH_PAD_DP = 8f
 
         /**
          * El borde de arriba del cartel ([left], [top], [w]×[h]) tras apartarlo del rectángulo

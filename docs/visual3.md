@@ -5,8 +5,9 @@
 en cuadros: apartado 8), la fase 3 (los pinos, la plaza, los edificios y los remontes: apartado 9),
 la fase 4 (las pistas, la nevada, la nube y el «+5 €»: apartado 10), la fase 5 (la interfaz:
 apartado 11) y la fase 6 (el repaso final: apartado 12). La mejora visual 3 está acabada. Después,
-la leyenda de los puntos ya no tapa insignias (apartado 13), y los textos de la montaña tienen el
-mismo tope de letra que el HUD (apartado 14).
+la leyenda de los puntos ya no tapa insignias (apartado 13), los textos de la montaña tienen el
+mismo tope de letra que el HUD (apartado 14), y ni el aviso de cuello de botella ni el cartel de la
+zona tapan insignias (apartado 15).
 
 Objetivo: que la estación parezca una ilustración pintada, con luz cálida, sombras frías,
 degradados suaves, brillos y una paleta corta y armónica. Tiene que verse así en las dos estaciones
@@ -757,7 +758,8 @@ arriba. Ya pasaba antes de la mejora visual 3.
 
 En las capturas solo cambian las de los Picos a 360 dp (la montaña, la pantalla entera y la entrada
 del teleférico): la «+11» va al otro lado de su remonte y se ve entera. Con el aviso de cuello de
-botella, queda justo encima de él y roza su borde, pero se lee entera. A 392 × 850 no cambia ninguna.
+botella, queda justo encima de él y roza su borde, pero se lee entera *(ya no lo roza: apartado
+15)*. A 392 × 850 no cambia ninguna.
 Las capturas de después de `docs/img/visual3/despues/` están rehechas; la hoja de la fase 6 se queda
 como estaba. Antes y después:
 [docs/img/visual3/leyenda_insignia.png](img/visual3/leyenda_insignia.png).
@@ -834,7 +836,7 @@ tamaños.
 Lo que no cambia: en la Cumbre a 360 dp, el aviso de cuello de botella tapa casi entera la insignia
 «+1» del remonte de arriba a la derecha, también con la letra al 100 %. Al 200 %, la insignia, al
 doble, asomaba por debajo del aviso; ahora se ve como al 100 %. Las insignias se apartan de la
-leyenda, pero no del aviso.
+leyenda, pero no del aviso. *(Arreglado después: apartado 15.)*
 
 ### Coste
 
@@ -852,5 +854,87 @@ El mismo: lo que se dibuja en cada frame no cambia, y el medidor se crea una vez
 - **`ZoneLabelTest`** mira también la letra de la montaña en su tope (1,15×): el cartel de la zona
   no sale cortado ni pisa el aviso ni la leyenda, la leyenda no tapa ninguna insignia y las
   insignias no tapan cables, colas ni señales.
+
+Pasan todos los tests (JVM y `-PuiTests`), también a 360 dp.
+
+## 15. Después: ni el aviso ni el cartel tapan insignias
+
+En el apartado 14 se vio que, en la Cumbre a 360 dp, el aviso de cuello de botella (arriba a la
+derecha) tapaba más de media insignia «+1». Mirando todas las situaciones de las capturas con
+`ZoneLabelTest`, a 360 dp el aviso también tapaba dos «+7» del Glaciar (una entera y otra casi) y
+rozaba la «+11» de los Picos. Y, sin aviso, el cartel de la zona siguiente tapaba casi entera una
+«+7» del Glaciar. Ya pasaba antes de la mejora visual 3. A 392 dp no pasaba.
+
+### Lo que cambia
+
+- **Las insignias se apartan del aviso y del cartel de la zona**, como ya se apartaban de la
+  leyenda: si en su lado las tapa uno de ellos, pasan al otro lado de su remonte.
+- **Si las tapa en los dos lados**, van justo encima o justo debajo de lo que las tapa, a un lado
+  de su remonte: lo que quede más cerca de su sitio. Encima, como mucho hasta el borde de arriba de
+  la montaña. Si lo que las tapa en los dos lados es la leyenda, como antes: justo a su derecha.
+- **Del aviso cuenta lo que se ve**: una pastilla de 32 dp de alto en medio de su zona de toque de
+  48 dp (`NOTICE_TOUCH_PAD_DP`: 8 dp por arriba y por abajo). Con la zona de toque entera, la «+11»
+  de los Picos tendría que bajar hasta debajo del aviso, lejos de su remonte; así sube 2,5 dp.
+- **El cartel de la zona se coloca antes de dibujar las insignias** (`placeZoneLabel`), como la
+  leyenda. Se sigue dibujando encima de todo, y se toca donde se dibuja.
+- No se crea nada en cada frame.
+
+Lo que se ha descartado:
+
+- Mirar la zona de toque del aviso, no lo que se ve: es más simple (sin el margen de 8 dp), pero
+  aparta insignias que no se tapan, y alguna, lejos de su remonte.
+- Mover el aviso: es de la pantalla, no de la montaña, y en otro sitio taparía otras cosas.
+- Esconder la insignia tapada: se pierde lo que dice.
+- Dibujar la insignia encima del aviso: no se puede, el aviso va en otra capa, encima de la montaña.
+
+En las capturas solo cambian las de 360 dp:
+
+- **La Cumbre** (la montaña, la pantalla entera y las tres de la letra grande): la «+1» se ve
+  entera, justo debajo del aviso y al lado de su remonte.
+- **El Glaciar**: una «+7» pasa al otro lado de su remonte, a la izquierda del aviso. La otra, la de
+  un remonte que acaba debajo del aviso, sube justo encima de él.
+- **Los Picos** (la montaña, la pantalla entera, la entrada del teleférico y la pantalla de la Gran
+  Estación): la «+11» sube 2,5 dp y ya no roza el aviso.
+
+En ninguna captura sale el Glaciar a 360 dp sin aviso. Ahí, la «+7» que tapaba el cartel sale ahora
+justo debajo de él, al lado de su remonte; está en la hoja de antes y después, dibujado aparte.
+
+A 392 dp no cambia ninguna. De las capturas de después de `docs/img/visual3/despues/` cambian, a
+360 × 640, la Cumbre, el Glaciar, los Picos y la entrada del teleférico, y en la galería, la Cumbre,
+la Gran Estación y la letra al 200 %. Antes y después:
+[docs/img/visual3/aviso_insignia.png](img/visual3/aviso_insignia.png).
+
+### Coste
+
+Con `RenderCostTest`, en la Gran Estación con los Picos y con la cámara quieta. Ahí no hay aviso ni
+cartel, y no se mueve ninguna insignia: lo nuevo es colocar el cartel antes (el mismo trabajo, en
+otro momento) y unas comparaciones más por insignia.
+
+En la misma carpeta, alternando el código de antes y el de ahora, una vuelta para calentar y tres
+más:
+
+| Cámara quieta | Antes | Ahora |
+|---|---|---|
+| Grabado, de media | 299–379 µs | 334–370 µs |
+| Grabado, el frame típico | 292–348 µs | 307–329 µs |
+| Pintado | 7,31–8,29 ms | 7,68–8,90 ms |
+
+Vuelta a vuelta, el grabado de media va de un 4 % menos a un 12 % más, y el del frame típico, de un
+5 % menos a un 5 % más (de media, igual). El pintado sale de un 3 a un 7 % más, aunque se dibuja lo
+mismo: es ruido. La máquina iba más lenta que en el apartado 13, y con el mismo código los números
+cambiaban hasta un 27 % de una vuelta a otra. Dentro del 25 %. En el frame típico se siguen creando
+64 bytes.
+
+### Tests
+
+- **`ZoneLabelTest`**: el test de las insignias se llama ahora «ni la leyenda ni el aviso ni el
+  cartel tapan ninguna insignia». Mira también el aviso tal y como se ve y el cartel de la zona,
+  también en los frames sin leyenda. Y, como antes, que ninguna insignia, se haya movido o no, tape
+  un cable, la fila de una cola o la señal de una pista. Las situaciones, los dos móviles, las dos
+  densidades, los tres avisos (ninguno, uno normal y uno muy ancho) y las dos letras son los de los
+  apartados 13 y 14.
+  - Con el código de antes, falla en 42 casos, todos a 360 dp: 30 del aviso (8 en la Cumbre, 6 en
+    los Picos y 16 en el Glaciar) y 12 del cartel (en el Glaciar). Ninguno de la leyenda, ni de
+    cables, colas o señales.
 
 Pasan todos los tests (JVM y `-PuiTests`), también a 360 dp.

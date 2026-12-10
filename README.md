@@ -263,12 +263,12 @@ pinta cada cuadro, y que al mover la cámara no se ve el borde de ninguno.
 `BuildingPlacementTest` comprueba que el renderer dibuja los edificios donde los vigilan `DotRules`
 y `BaseLookTest` (con las mismas funciones de `Layout`). `ZoneLabelTest`, que el cartel de la zona
 siguiente no sale cortado ni pisa el aviso de cuello de botella ni la leyenda de los puntos, en el
-lienzo de la montaña de un móvil pequeño y de uno grande; y que la leyenda, con su texto de verdad,
-no tapa ninguna insignia «+k», y que las insignias, donde queden, no tapan cables, colas ni señales.
-Lo mira con la letra de la montaña normal y en su tope (1,15×). `MountainFontTest`, que con la
-letra del sistema al 130 y al 200 % la montaña se ve igual que al 115 %. `ManifestTest` comprueba
-que Android ve la app como juego (`CATEGORY_GAME`). `RenderCostTest` mide lo que cuesta un frame
-de la montaña (ver
+lienzo de la montaña de un móvil pequeño y de uno grande; y que ni la leyenda (con su texto de
+verdad), ni el aviso, ni el cartel tapan ninguna insignia «+k», y que las insignias, donde queden,
+no tapan cables, colas ni señales. Lo mira con la letra de la montaña normal y en su tope (1,15×).
+`MountainFontTest`, que con la letra del sistema al 130 y al 200 % la montaña se ve igual que al
+115 %. `ManifestTest` comprueba que Android ve la app como juego (`CATEGORY_GAME`).
+`RenderCostTest` mide lo que cuesta un frame de la montaña (ver
 [Rendimiento](#rendimiento)). `PhoneShotsTest` saca las 12 situaciones de la montaña y un toque en
 la Taquilla (con el «+5 €» subiendo) en la pantalla entera, al tamaño de un móvil. Con `-Pscreen=w360dp-h640dp` (`ScreenSizeRule`), esas capturas y las
 de la galería salen a otro tamaño, en `app/screenshots/w360dp-h640dp/`. También guardan capturas en
@@ -1557,6 +1557,27 @@ rozaba el icono del restaurante.
 - **Coste:** el mismo. Lo que se dibuja en cada frame no cambia.
 - **Antes y después:** [docs/img/visual3/letra_montana.png](docs/img/visual3/letra_montana.png).
   El detalle, en el apartado 14 de [docs/visual3.md](docs/visual3.md).
+
+**Después: ni el aviso ni el cartel tapan insignias.** A 360 dp, el aviso de cuello de botella
+tapaba más de media insignia «+1» en la Cumbre y dos «+7» en el Glaciar (una entera y otra casi), y
+rozaba la «+11» de los Picos. Sin aviso, el cartel de la zona siguiente tapaba casi entera una «+7»
+del Glaciar.
+
+- **Lo que cambia:** las insignias se apartan del aviso y del cartel como ya se apartaban de la
+  leyenda: pasan al otro lado de su remonte y, si las tapan en los dos lados, van justo encima o
+  justo debajo, lo que quede más cerca de su sitio. Del aviso cuenta lo que se ve (una pastilla de
+  32 dp de alto), no su zona de toque (48 dp). El cartel se coloca antes de las insignias y se
+  sigue dibujando encima. En las capturas solo cambian la Cumbre, el Glaciar y los Picos a 360 dp.
+- **Test:** en `ZoneLabelTest`, el de las insignias mira también el aviso tal y como se ve y el
+  cartel: ni la leyenda, ni el aviso, ni el cartel tapan ninguna insignia, y las insignias no tapan
+  cables, colas ni señales. Con el código de antes, falla en 42 casos, todos a 360 dp: 30 del aviso
+  y 12 del cartel.
+- **Coste:** el mismo. Con `RenderCostTest`, alternando el código de antes y el de ahora, el frame
+  típico se graba igual (de un 5 % menos a un 5 % más) y el pintado sale de un 3 a un 7 % más,
+  aunque se dibuja lo mismo: es ruido. Nada nuevo en cada frame (64 bytes en el frame típico, como
+  antes).
+- **Antes y después:** [docs/img/visual3/aviso_insignia.png](docs/img/visual3/aviso_insignia.png).
+  El detalle, en el apartado 15 de [docs/visual3.md](docs/visual3.md).
 
 ## Limitaciones conocidas
 

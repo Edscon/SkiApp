@@ -54,8 +54,9 @@ import com.skiapp.render.SkierSim
  * La montaña: Canvas redibujado en cada frame (withFrameNanos). La simulación de puntos avanza
  * en el bucle de frames; Compose solo se recompone cuando cambia el estado del juego.
  * [sim] puede crearse fuera para que otras piezas (la ficha de un remonte) lean su cola.
- * Con [intro], la cámara hace la llegada a una estación recién estrenada. La leyenda de los puntos
- * no pisa [legendAvoid] (el chip de cuello de botella, en px de la montaña).
+ * Con [intro], la cámara hace la llegada a una estación recién estrenada. La leyenda de los puntos,
+ * el cartel de la zona y las insignias «+k» no pisan [legendAvoid] (el chip de cuello de botella, en
+ * px de la montaña).
  */
 @Composable
 fun MountainView(

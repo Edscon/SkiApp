@@ -31,10 +31,10 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * El cartel de la zona siguiente (fase 4 de la mejora visual 2): nunca sale cortado por arriba ni
  * debajo del aviso de cuello de botella o de la leyenda de los puntos. A 360 × 640 salía cortado y
- * medio tapado por el aviso. Y la leyenda no tapa ninguna insignia «+k» de los remontes. Se mira en
- * las situaciones de las capturas, en el lienzo que tiene la montaña en un móvil pequeño y en uno
- * grande, sin aviso y con uno normal o muy ancho (letra grande), y con la letra de la montaña normal
- * y en su tope (1,15×). Solo con `./gradlew test -PuiTests`.
+ * medio tapado por el aviso. Y ni la leyenda, ni el aviso, ni el cartel tapan ninguna insignia «+k»
+ * de los remontes. Se mira en las situaciones de las capturas, en el lienzo que tiene la montaña en
+ * un móvil pequeño y en uno grande, sin aviso y con uno normal o muy ancho (letra grande), y con la
+ * letra de la montaña normal y en su tope (1,15×). Solo con `./gradlew test -PuiTests`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -76,31 +76,43 @@ class ZoneLabelTest {
     }
 
     /**
-     * La leyenda de los puntos, con su texto de verdad, no tapa ninguna insignia «+k» de los
-     * remontes. A 360 dp, en los Picos, tapaba en parte la «+11» del remonte de arriba a la
-     * izquierda: ahora pasa al otro lado. Y, donde quede, la insignia no tapa cables, colas ni
-     * señales, como pide `LiftLookTest` en el lado que elige `Geo.badgeSide`.
+     * Ni la leyenda de los puntos (con su texto de verdad), ni el aviso de cuello de botella tal y
+     * como se ve, ni el cartel de la zona tapan ninguna insignia «+k» de los remontes. A 360 dp, la
+     * leyenda tapaba en parte la «+11» de los Picos; el aviso, más de media «+1» de la Cumbre y dos
+     * «+7» del Glaciar, y rozaba la «+11»; y el cartel, sin aviso, casi entera otra «+7» del
+     * Glaciar. Ahora pasan al otro lado, o justo encima o debajo de lo que las tapaba. Y, donde
+     * queden, no tapan cables, colas ni señales, como pide `LiftLookTest` en el lado que elige
+     * `Geo.badgeSide`.
      */
     @Test
-    fun `la leyenda no tapa ninguna insignia`() {
+    fun `ni la leyenda ni el aviso ni el cartel tapan ninguna insignia`() {
         val situations = with(MountainSituations) {
             listOf(inicio, cola, zonaMedia, cumbre, granValle, granLagos, granPicos, pistasLlenas, granGlaciar)
                 .map { it.name to it.state } + (mejoraAMitad.name to mejoraAMitad.then!!)
         }
         val covered = ArrayList<String>()
-        var badges = 0
+        var withLegend = 0
+        var withNotice = 0
+        var withLabel = 0
         for ((name, s) in situations) for (density in DENSITIES) for ((wDp, hDp) in CANVASES) for (chipDp in CHIPS) for (font in FONT_SCALES) {
-            val (renderer, _, cam) = render(s, density, wDp, hDp, chipDp, font, ::legendText)
-            val legend = renderer.legendBounds() ?: continue
+            val (renderer, chip, cam) = render(s, density, wDp, hDp, chipDp, font, ::legendText)
+            val legend = renderer.legendBounds()
+            // El aviso tal y como se ve: una pastilla de 32 dp de alto en medio de su zona de toque de 48.
+            val notice = if (chip.isEmpty) null else Rect(chip.left, chip.top + 8f * density, chip.right, chip.bottom - 8f * density)
+            val label = renderer.zoneLabelBounds()
             val where = "$name, $wDp×$hDp dp a ${density}x, aviso de $chipDp dp, letra a ${font}x"
             for (badge in renderer.badgeBounds()) {
-                badges++
-                if (badge.overlaps(legend)) covered += "$where: $badge bajo $legend"
+                if (legend != null) withLegend++
+                if (notice != null) withNotice++
+                if (label != null) withLabel++
+                if (legend != null && badge.overlaps(legend)) covered += "$where: $badge bajo la leyenda $legend"
+                if (notice != null && badge.overlaps(notice)) covered += "$where: $badge bajo el aviso $notice"
+                if (label != null && badge.overlaps(label)) covered += "$where: $badge bajo el cartel $label"
                 under(badge, s, cam, density)?.let { covered += "$where: $badge tapa $it" }
             }
         }
-        // Que de verdad se hayan mirado insignias con la leyenda puesta.
-        assertTrue(badges > 0)
+        // Que de verdad se hayan mirado insignias con la leyenda, con el aviso y con el cartel puestos.
+        assertTrue(withLegend > 0 && withNotice > 0 && withLabel > 0)
         assertTrue("${covered.size} insignias mal puestas:\n" + covered.joinToString("\n"), covered.isEmpty())
     }
 
