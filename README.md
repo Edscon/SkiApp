@@ -1849,6 +1849,11 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
   Las opciones para seguir (elegir de oído y pasarme los archivos, componer por script con
   instrumentos sampleados, comprar un pack) están en [docs/audio.md](docs/audio.md).
 
+  Después se escucharon ocho referencias de juegos conocidos, solo para orientarse (no se copia
+  nada de ellas). Salieron tres direcciones, más pensadas para un juego incremental: piano tranquilo
+  de invierno, nieve alegre con algo de jazz y calma de montaña. Hay tres muestras propias,
+  compuestas por script, para escuchar: A piano de invierno, B plaza alegre y C cumbre en calma.
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render

@@ -1,8 +1,7 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). La parada 3 no gustó. La búsqueda de la
-parada 4 se ha detenido: desde aquí ya no se bajan sonidos de opengameart.org ni de
-freemusicarchive.org. Hay que decidir cómo seguir (apartado 10).
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 4: hay que escuchar
+tres muestras propias, compuestas por script, y elegir (apartado 11).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -581,3 +580,69 @@ nada alpino.
 
 Los efectos pueden ir por el 2 aunque la música vaya por el 1 o el 3: son notas sueltas, así que con
 instrumentos sampleados suenan a instrumento de verdad.
+
+## 11. Parada 4: tres muestras propias
+
+Se siguió por la opción 2: componer por script. Antes, para acertar con el gusto, se escucharon en
+YouTube ocho referencias de juegos conocidos. Solo sirvieron para orientarse: aquí no se nombran y
+no se copia nada de ellas (ni melodías, ni acordes, ni arreglos).
+
+Se eligieron tres direcciones:
+
+- piano tranquilo de invierno;
+- nieve alegre y juguetona, con algo de jazz;
+- calma de montaña, con fondos largos.
+
+Con un cambio: que suene más a juego incremental. Aquí eso quiere decir:
+
+- pulso constante de principio a fin (arpegio, swing u ostinato), sin subidones ni silencios largos;
+- poca diferencia entre lo suave y lo fuerte (LRA de 3 a 5 LU);
+- melodías sencillas que vuelven y cambian poco a poco, con capas que se van sumando;
+- sitio para los efectos: sin agudos fuertes ni percusión marcada;
+- que pueda sonar en bucle mucho rato sin cansar.
+
+**Las muestras,** cada una a −18 LUFS para escuchar (en el juego irían a −23):
+
+| | Archivo | Qué suena | Tonalidad y tempo | Dura |
+|---|---|---|---|---|
+| A | `parada4_A_piano_de_invierno.ogg` | Piano con arpegio constante, colchón cálido y celesta en la última vuelta | Re mayor, 88 ppm | 1:19 |
+| B | `parada4_B_plaza_alegre.ogg` | Vibráfono, piano, contrabajo y escobillas con swing. Glockenspiel y cascabeles suaves se suman desde la parte central | Fa mayor, 112 ppm | 1:01 |
+| C | `parada4_C_cumbre_en_calma.ogg` | Arpa en ostinato, colchones largos, piano grave y caja de música. Melodía de piano en la segunda vuelta | La mayor, 80 ppm | 1:03 |
+
+A y B tienen estrofa (8 compases), parte central (8) y la estrofa otra vez con una capa más. C tiene
+dos vueltas de 8 compases, con la melodía en la segunda. Las tres acaban con un final corto para
+escucharlas; en el juego irían en bucle, sin final.
+
+**Cómo están hechas:**
+
+- melodías, acordes y arreglos escritos a mano en un script, nota a nota;
+- tocadas con fluidsynth y el banco de sonidos MuseScore_General (licencia MIT), con pequeñas
+  variaciones de tiempo y de fuerza para que no suenen a máquina, y pedal en el piano;
+- reverb por convolución (1,3 s en B, 2,2 s en A y 3,4 s en C) y una ecualización suave.
+
+**Comprobado:**
+
+- ninguna nota larga en tiempo fuerte cae fuera del acorde, salvo las tensiones habituales
+  (novenas y sextas);
+- la melodía queda unos 4–5 dB por encima del acompañamiento;
+- con ffmpeg (`ebur128`): las tres a −18,0 LUFS, picos de −3,1 a −1,9 dBTP y LRA de 3,2 a 5,3 LU.
+
+**Tamaño en el juego** (Ogg, calidad 0):
+
+| | Estéreo | Mono |
+|---|---|---|
+| A | 319 KB/min | 212 KB/min |
+| B | 409 KB/min | 320 KB/min |
+| C | 357 KB/min | 267 KB/min |
+
+Con los efectos (unos 190 KB), caben dos piezas de 2 minutos si una va en mono, o dos de 1:30 en
+estéreo.
+
+Las preguntas:
+
+1. ¿Cuál te gusta: A, B o C? Pueden ser dos, por ejemplo una tranquila para el juego normal y B para
+   la Gran Estación.
+2. ¿Qué cambiarías? El tempo, los instrumentos, más o menos alegre: al ser de script, cambiarlo es
+   rápido.
+3. Con la música elegida, los efectos se harán con los mismos instrumentos, para que suenen a la
+   misma familia.
