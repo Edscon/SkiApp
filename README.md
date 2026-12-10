@@ -1696,6 +1696,61 @@ fallaba antes de enseñar nada («Failed to create an instance of androidx.work.
   WorkManager que R8 había quitado. Falta abrirla en un móvil (ver
   [Limitaciones conocidas](#limitaciones-conocidas)).
 
+## Panel de compras igual en las cinco pestañas
+
+El panel de abajo (Afluencia · Remontes · Pistas · Servicios · Mejoras) tiene un alto fijo y no
+mueve la montaña, pero por dentro las cosas saltaban al cambiar de pestaña, y cada pestaña contaba
+lo suyo a su manera. El objetivo: que nada se mueva al cambiar de pestaña o de ×1/×10/Máx, que
+todas las tarjetas sigan el mismo patrón y que el panel se vea más cuidado, sin tocar la economía.
+Va por fases, cada una en su commit.
+
+**Fase 0, diagnóstico.** Sin tocar la app, con la partida de la captura de Mejoras (zona media,
+95 K €). Las capturas de antes, con las cinco pestañas lado a lado, están en `docs/img/panel/antes/`:
+a 360 × 640, a 392 × 850 y, a 392, con la letra al 130 % y al 200 %.
+
+<img src="docs/img/panel/antes/panel_360x640.png" width="100%" alt="Antes, a 360 dp: las cinco pestañas del panel lado a lado. En Remontes y en Mejoras no hay selector ×1/×10/Máx y la lista empieza más arriba; en Remontes el título ocupa dos líneas y «Nv. 3» queda flotando a su lado; en Servicios la frase de la tarjeta ocupa dos líneas; las tarjetas de Mejoras son más bajas">
+
+Medidas en dp, con ×1. Con ×10 y con Máx salen las mismas:
+
+| Pestaña | Cabecera | y del resumen | y de la lista | Alto de las tarjetas | y del 1.er botón |
+|---|---|---|---|---|---|
+| **392 × 850** | | | | | |
+| Afluencia | 57 | 617 | 651 | 94 | 674 |
+| Remontes | 25 | 601 | 619 | 94,5 | 642,5 |
+| Pistas | 57 | 617 | 651 | 94,5 | 674,5 |
+| Servicios | 57 | 617 | 651 | 94 | 674 |
+| Mejoras | 25 | 601 | 619 | 78 | 634 |
+| **360 × 640** | | | | | |
+| Afluencia | 57 | 470 | 504 | 94 | 527 |
+| Remontes | 25 | 454 | 472 | 114,5 | 505,5 |
+| Pistas | 57 | 470 | 504 | 94,5 | 527,5 |
+| Servicios | 57 | 470 | 504 | 110 | 535 |
+| Mejoras | 25 | 454 | 472 | 78 | 487 |
+
+- **La cabecera:** mide 57 dp con el selector ×1/×10/Máx (Afluencia, Pistas y Servicios) y 25 sin
+  él (Remontes y Mejoras). Al cambiar de pestaña, la lista salta 32 dp y el resumen, 16. Con la
+  letra al 130 %, 29,5 dp.
+- **Las tarjetas:** 94 dp en casi todas, pero 78 en Mejoras, que no llevan insignia ni nota. A
+  360 dp, 114,5 en Remontes, porque «Debutantes · Telesilla 2» ocupa dos líneas y «Nv. 3» queda
+  flotando a su lado, y 110 en Servicios, porque la frase ocupa dos. El botón va centrado en la
+  tarjeta y sube o baja con ella: de una pestaña a otra, el primero llega a moverse 40,5 dp a
+  392 dp y 48 a 360.
+- **La nota gris dice algo distinto en cada pestaña:** un hito («×2 al llegar a 50»), el remonte
+  siguiente («→ Telesilla 4»), la dificultad («Verde»), una frase («Chocolate caliente entre
+  bajadas.») o nada. Y el resumen tiene cuatro formas: «Demanda 1,2 K esq/min»,
+  «Capacidad 675 esq/min», «Gasto 26,3 €/esquiador» y «Mejoras compradas: 3 de 27».
+- **Los iconos:** azules en Afluencia, gris oscuro en Remontes (parece apagado), del color de la
+  dificultad en Pistas y del mismo marrón en Servicios y en Mejoras. Los textos de lista vacía
+  tampoco tienen el mismo margen (20 × 12 dp en Afluencia, 16 en Mejoras).
+- **Lo que ya no se mueve:** el botón, siempre en la misma x y con 96 dp de ancho, también con
+  ×10, con Máx y con precios largos («Comprar ×39», «6,9 mil B €»). Pasar de ×1 a ×10 o a Máx no
+  cambia el alto de ninguna tarjeta. La letra de las pestañas tampoco cambia al elegirlas: a 360 dp
+  con la letra al 130 %, «Remontes» mide 61 dp y 62 en negrita, y la pestaña tiene 62,4.
+- **La lista vuelve arriba** al volver a una pestaña: cada pestaña la crea de nuevo.
+- **El fondo gris** de las pestañas ya tocadas que sale en las capturas es cosa del test: solo
+  aparece con su toque instantáneo, que baja y sube el dedo en el mismo momento. Con un toque de
+  80 ms, como uno de verdad, o con la acción de accesibilidad, no sale.
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render
