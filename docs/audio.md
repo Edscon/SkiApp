@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 4: hay que escuchar
-tres muestras propias, compuestas por script, y elegir (apartado 11).
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 4b: hay que
+escuchar tres muestras de pop electrónico de fondo, sintetizadas por script, y elegir (apartado 12).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -645,4 +645,83 @@ Las preguntas:
 2. ¿Qué cambiarías? El tempo, los instrumentos, más o menos alegre: al ser de script, cambiarlo es
    rápido.
 3. Con la música elegida, los efectos se harán con los mismos instrumentos, para que suenen a la
+   misma familia.
+
+## 12. Parada 4b: pop electrónico de fondo
+
+Después de escuchar A, B y C, la respuesta fue: «No tanto piano, más electrónica pop, pero de
+fondo». Hay otras tres muestras, ahora con sintetizadores, ordenadas de más tranquila a más alegre.
+Siguen los criterios de juego incremental del apartado 11.
+
+**Las muestras,** cada una a −18 LUFS para escuchar:
+
+| | Archivo | Qué suena | Tonalidad y tempo | Dura |
+|---|---|---|---|---|
+| E1 | `parada4b_E1_calma_electronica.ogg` | Colchón que respira, arpegio de pluck con eco, bajo grave, batería a medio tiempo y una campana suave | Mi mayor, 90 ppm | 1:17 |
+| E2 | `parada4b_E2_pop_suave.ogg` | Bombo en cada pulso, acordes cortos a contratiempo, bajo en corcheas y un mazo sintético. El bajo y los acordes se apartan un poco con cada bombo | Sol mayor, 102 ppm | 1:08 |
+| E3 | `parada4b_E3_pop_alegre.ogg` | Arpegio, bajo en octavas, palmas y charles, un gancho de pluck y una segunda melodía suave | La mayor, 112 ppm | 1:03 |
+
+Las tres tienen la misma forma:
+
+1. entrada corta, con pocas capas;
+2. estrofa de 8 compases;
+3. parte central de 8 compases;
+4. la estrofa otra vez, con una capa más;
+5. un final corto, solo para escucharlas.
+
+En el juego irían en bucle, sin final.
+
+**«De fondo»** quiere decir aquí:
+
+- La melodía queda unos 5 LU por debajo de la mezcla entera. En A, B y C iba al nivel de la mezcla.
+- El bombo y el bajo son suaves.
+- Colchones, acordes y arpegios bajan un poco con cada bombo (compresión lateral). Eso marca el
+  pulso sin golpear.
+- Las palmas van de −10 a −13 LU, y los charles y el shaker de −15 a −20 LU. Hay poco agudo, para
+  dejar sitio a los efectos.
+
+**Cómo están hechas:** todo sale de un script con numpy, sin muestras de nadie.
+
+- Los instrumentos:
+  - osciladores de tabla sin aliasing y un poco desafinados (colchón, pluck, bajo, voz suave);
+  - campana y mazo por FM;
+  - batería generada: un bombo de seno que baja de tono, y palmas y charles de ruido filtrado.
+- Melodías y acordes escritos a mano, con pequeñas variaciones de tiempo y de fuerza.
+- Reverb por convolución (de 1,6 a 2,8 s), eco ping-pong y compresión lateral.
+- Si una entra en el juego, se suben el script y las partituras.
+
+**Comprobado:**
+
+- Ninguna nota larga en tiempo fuerte cae fuera del acorde, salvo las tensiones habituales.
+- Volumen de cada parte respecto a la mezcla, en LU:
+
+  | | Melodía | Colchón | Acordes o arpegio | Bajo | Bombo | Palmas | Charles y shaker |
+  |---|---|---|---|---|---|---|---|
+  | E1 | −5,5 | −8,6 | −6,3 | −6,1 | −8,0 | −12,9 | −17,4 y −18,3 |
+  | E2 | −4,5 | −8,2 | −6,3 | −7,0 | −6,8 | −10,2 | −15,0 y −18,7 |
+  | E3 | −5,7 | −9,9 | −7,9 | −6,6 | −7,6 | −11,8 | −16,9 y −19,8 |
+
+- Con ffmpeg (`ebur128`): las tres a −18,0 LUFS, picos de −4,8 a −3,9 dBTP y LRA de 2,9 a 3,2 LU.
+  Es decir, el volumen casi no cambia de principio a fin.
+- En el altavoz de un móvil (simulado con un paso alto fuerte en 400 Hz), el bajo y el bombo casi
+  no se oyen, como pasa con cualquier música. El pulso lo siguen marcando los acordes cortos, el
+  arpegio y las palmas.
+
+**Tamaño en el juego** (Ogg, calidad 0):
+
+| | Estéreo | Mono |
+|---|---|---|
+| E1 | 403 KB/min | 307 KB/min |
+| E2 | 430 KB/min | 341 KB/min |
+| E3 | 442 KB/min | 343 KB/min |
+
+Pesan algo más que A, B y C, porque el ruido de los charles se comprime peor. Con los efectos (unos
+190 KB) caben dos piezas de 1:30 en estéreo, o una de 2 minutos en estéreo y otra de 1:30 en mono.
+
+Las preguntas:
+
+1. ¿Cuál te gusta: E1, E2 o E3? También se pueden mezclar cosas de varias, por ejemplo el ritmo de
+   E2 con el gancho de E3.
+2. ¿Está bien de fondo, o la melodía tiene que oírse más (o menos)?
+3. Con la música elegida, los efectos se harán con los mismos sintetizadores, para que suenen a la
    misma familia.

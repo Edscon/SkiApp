@@ -1854,6 +1854,11 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
   de invierno, nieve alegre con algo de jazz y calma de montaña. Hay tres muestras propias,
   compuestas por script, para escuchar: A piano de invierno, B plaza alegre y C cumbre en calma.
 
+  La respuesta: «No tanto piano, más electrónica pop, pero de fondo». Hay otras tres muestras,
+  sintetizadas por script con numpy: E1 calma electrónica, E2 pop suave y E3 pop alegre. La melodía
+  va unos 5 LU por debajo de la mezcla, con bombo y bajo suaves y poco agudo. Detalles y medidas en
+  [docs/audio.md](docs/audio.md), apartado 12.
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render
