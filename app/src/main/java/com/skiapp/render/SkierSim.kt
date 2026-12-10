@@ -28,6 +28,9 @@ import kotlin.random.Random
  *   paseo de la plaza, hace la cola en el zigzag de su remonte, espera en el pie del cable, sube,
  *   baja por una pista (en fila al empezar y al acabar) y repite. Al final se desvanece en el paseo.
  *   Nunca se mueve más rápido que su velocidad, y aparece y desaparece con un fundido.
+ * - Eligen remonte y pista al azar, sin comparar nunca la capacidad de un remonte con la de una pista:
+ *   en la plaza, cada remonte según su capacidad; en una estación de montaña, cada pista según la
+ *   suya y cada remonte que sigue subiendo según la de las pistas a las que lleva ([reach]).
  * - Las sillas y cabinas salen al ritmo que pide su remonte y se guardan una a una, así que sus
  *   pasajeros van siempre en ellas aunque cambie el ritmo.
  * - Si la economía dice que los remontes son el cuello de botella, cada remonte embarca solo la parte
@@ -120,6 +123,27 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     private val chairFirst = IntArray(nLifts)
     val chairCount = IntArray(nLifts)
 
+    /**
+     * Capacidad de las pistas a las que lleva cada remonte (esq/min): las que salen de su punta y, por
+     * los remontes que siguen subiendo desde allí, las de más arriba. 0 si no está construido.
+     */
+    private val reach = DoubleArray(nLifts)
+
+    /** Los remontes de arriba abajo: cada uno va después de los que salen de su punta. */
+    private val topDown: IntArray = run {
+        val depth = IntArray(nLifts) { i ->
+            var d = 0
+            var n = geo.liftBottomNode[i]
+            while (n >= 0) {
+                d++
+                val below = (0 until nLifts).firstOrNull { geo.liftTopNode[it] == n } ?: break
+                n = geo.liftBottomNode[below]
+            }
+            d
+        }
+        (0 until nLifts).sortedByDescending { depth[it] }.toIntArray()
+    }
+
     // ------------------------------------------------------------------ Pistas
     private val slopeLevel = IntArray(nSlopes)
     private val slopeCap = DoubleArray(nSlopes)
@@ -180,6 +204,16 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
             val slot = slopes[j].slot
             slopeLevel[j] = s.slopeLevel(slot.id)
             slopeCap[j] = Slopes.capacity(station, slot, slopeLevel[j], mods)
+        }
+        // De arriba abajo: cada remonte suma lo de los que siguen subiendo desde su punta.
+        for (i in topDown) {
+            var r = 0.0
+            if (liftLevel[i] > 0) {
+                val n = geo.liftTopNode[i]
+                for (j in 0 until nSlopes) if (geo.slopeFromNode[j] == n) r += slopeCap[j]
+                for (k in 0 until nLifts) if (geo.liftBottomNode[k] == n) r += reach[k]
+            }
+            reach[i] = r
         }
         updateScale()
     }
@@ -379,22 +413,28 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     private fun shortestBaseQueue(): Int {
         var best = -1
         for (i in 0 until nLifts) {
-            if (liftLevel[i] > 0 && fromBase[i] && (best < 0 || queueLen[i] < queueLen[best])) best = i
+            if (plazaLift(i) && (best < 0 || queueLen[i] < queueLen[best])) best = i
         }
         return best
     }
 
     // ------------------------------------------------------------------ Elección de ruta
 
-    /** Remonte de la plaza, elegido al azar ponderando por capacidad. */
+    /** ¿Sale de la plaza y lleva a alguna pista abierta? (Así, además, está construido.) */
+    private fun plazaLift(i: Int) = fromBase[i] && reach[i] > 0.0
+
+    /**
+     * Remonte de la plaza, elegido al azar ponderando por su capacidad: allí solo hay remontes, así
+     * que se comparan remontes con remontes.
+     */
     private fun chooseBaseLift(): Int {
         var total = 0.0
-        for (i in 0 until nLifts) if (liftLevel[i] > 0 && fromBase[i]) total += liftCap[i]
+        for (i in 0 until nLifts) if (plazaLift(i)) total += liftCap[i]
         if (total <= 0.0) return -1
         var r = rnd.nextDouble() * total
         var last = -1
         for (i in 0 until nLifts) {
-            if (liftLevel[i] > 0 && fromBase[i]) {
+            if (plazaLift(i)) {
                 last = i
                 r -= liftCap[i]
                 if (r <= 0.0) return i
@@ -404,8 +444,11 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
     }
 
     /**
-     * En el nodo de montaña [n]: bajar por una pista o coger otro remonte (ponderado por capacidad).
-     * Sin pista ni remonte, se desvanece en el nodo: nunca cruza la montaña andando.
+     * En el nodo de montaña [n]: bajar por una pista o coger otro remonte, al azar. Cada pista cuenta
+     * con su capacidad y cada remonte, con la de las pistas a las que lleva ([reach]): se comparan
+     * pistas con pistas. Con la del remonte, que crece de otra forma, la balanza se iba a un lado:
+     * con todo mejorado casi nadie subía, y con un remonte grande encima casi nadie bajaba por las
+     * pistas del nodo. Sin pista ni remonte, se desvanece en el nodo: nunca cruza la montaña andando.
      */
     private fun continueFrom(d: Int, n: Int) {
         var c = 0
@@ -422,10 +465,10 @@ class SkierSim(private val station: StationDef, seed: Int = 7) {
         }
         if (!mustDescend) {
             for (i in 0 until nLifts) {
-                if (liftLevel[i] > 0 && geo.liftBottomNode[i] == n && queueLen[i] < queueCap(i) && c < candKind.size) {
+                if (reach[i] > 0.0 && geo.liftBottomNode[i] == n && queueLen[i] < queueCap(i) && c < candKind.size) {
                     candKind[c] = QUEUE
                     candIndex[c] = i
-                    candWeight[c] = liftCap[i]
+                    candWeight[c] = reach[i]
                     c++
                 }
             }

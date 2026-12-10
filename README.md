@@ -173,7 +173,7 @@ y publicar en una URL.
 ./gradlew test
 ```
 
-Son 225 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
+Son 226 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación:
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -197,7 +197,7 @@ Son 225 tests JVM, sin emulador, que tardan unos 10 s sin contar la compilación
 | `data/BackupRulesTest` | La copia de seguridad de Android (en la nube y al pasar a otro móvil, y en Android 8–11) solo lleva el archivo de la partida, y el manifiesto usa esas reglas |
 | `ads/AdRequestsTest` | Cada petición de anuncio pide anuncios aptos para todos (G) y no va marcada como dirigida a niños ni a menores de la edad de consentimiento |
 | `ads/RewardGateTest` | El premio de un anuncio solo llega si el SDK lo confirma, y una sola vez; el `AdService` falso solo premia si el anuncio se ve entero |
-| `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda; las eses no sacan a nadie de la cinta en ninguna dificultad y son más cortas cuanto más difícil es la pista. Y lo que cuesta el `prewarm`, medido (ver [Rendimiento](#rendimiento)) |
+| `render/SkierSimTest` | **Esquiadores sin bugs** (`DotRules`, con la geometría exacta que se dibuja): 12 situaciones (cada zona de las dos estaciones, cuello de botella en remontes y en pistas, compras y una zona nueva a mitad) simuladas 2 min a 60 fps con su cámara. En cada paso, ningún punto salta; todos van por su pista (en fila junto a los extremos), en su silla, en el recorrido de su cola o por los caminos de la plaza; nadie entra en un edificio ni cruza otro zigzag, y ninguna cola se desborda. En la Gran Estación, más de la mitad de las pistas abiertas tiene a alguien bajando. Además, la cola que se ve crece con cuello de botella y se vacía al mejorar el remonte, y el pool nunca se desborda; las eses no sacan a nadie de la cinta en ninguna dificultad y son más cortas cuanto más difícil es la pista. Por todas las pistas: con todo comprado, en las dos estaciones, cada pista abierta tiene al menos un cuarto de las bajadas que le tocan por su capacidad (también las de arriba), y en los Picos, las tres del pie de los remontes grandes, al menos la mitad (ver [Esquiadores por todas las pistas](#esquiadores-por-todas-las-pistas)). Y lo que cuesta el `prewarm`, medido (ver [Rendimiento](#rendimiento)) |
 | `render/SlopeLookTest` | **Pistas:** en las dos estaciones, con cada zona y en una pantalla de 360 dp y otra grande, la señal de salida de cada pista se ve entera (no cae en el cuadrado de ningún nodo, en ningún edificio ni en la plaza, y no pisa otra señal), y la cinta se estrecha en los extremos y tiene tope. Los puntos (o su aro) se leen sobre cada pista, al menos a 3:1, también con la sombra de otra pista encima y con el velo de la nevada; la sombra de cada pista cae del lado contrario al sol, cerca y suave |
 | `render/LiftLookTest` | **Remontes:** la cinta se ve sobre la nieve y la plaza, las sillas sobre la nieve y los pasajeros sobre la silla. En las dos estaciones, dos sillas o cabinas seguidas no se pisan con ninguna inclinación del cable (con cada aspecto que puede tener cada remonte); las torres quedan fuera de la plaza y de los cuadrados de las puntas, y la insignia «+k» no tapa cables, señales ni la fila de las colas, con cada zona y en dos pantallas |
 | `render/BaseLookTest` | **Base:** en las dos estaciones, con cada zona y en dos pantallas, los pinos nunca pisan pistas (con su borde, su señal y los saltos), remontes (con lo que cuelga, sus torres y el pie del cable), los cuadrados de los nodos (con su insignia), la fila de las colas de la montaña, edificios ni la plaza (`PineRules`); los caminos que bajan del final de las pistas no cruzan colas ni el pie de un remonte; los edificios del pueblo caben en su fila con margen entre ellos, con el paseo y con el borde de la plaza, la Taquilla queda en medio y cada servicio se ve entero desde la zona en que se compra; y los edificios de la montaña quedan lejos de pistas, remontes y colas |
@@ -486,7 +486,9 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   esquiadores) y no cambia nada de ella. Cuando la economía dice que los remontes son el cuello de
   botella, cada remonte embarca solo la parte que atiende (1 / ocupación) de los que le llegan, y
   las colas crecen en todos a la vez. Los puntos van por los caminos de `Layout`, que el renderer
-  dibuja con las mismas medidas.
+  dibuja con las mismas medidas. Eligen remonte y pista al azar: en la plaza, cada remonte según su
+  capacidad; en la montaña, cada pista según la suya y cada remonte según la de las pistas a las
+  que lleva. Así no se compara nunca un remonte con una pista, y llega gente a todas.
 - **Guardado y offline.** Se guarda cada 15 s y al pasar a segundo plano (`onStop`). Al volver
   (`onStart`), una vez cargada la partida, se suma lo ganado fuera y aparece «Mientras no
   estabas…». Hasta que la carga termina no se guarda nada, para no pisar la partida buena.
@@ -517,7 +519,7 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   abrir la pantalla, para que la estación ya tenga vida), `sim.step` (los puntos, en cada frame) y
   `renderer.draw` (el dibujo de la montaña, en cada frame).
 - **Medido en la JVM** (`SkierSimTest`, `PreviewCacheTest`), con la estación más grande (la Gran
-  Estación con los Picos, 387 puntos): el `prewarm` tarda unos 23 ms y un paso de frame, 14 µs.
+  Estación con los Picos, 340 puntos): el `prewarm` tarda unos 23 ms y un paso de frame, 8–9 µs.
   «Ingresos ahora» cuesta 3–5 µs por tarjeta, y leerlo de la caché, 0,2–0,3 µs.
 - **El dibujo, medido en la JVM** (`RenderCostTest`, con `-PuiTests`), con la misma estación en el
   lienzo de la montaña de un móvil de 392 × 850: con la cámara quieta, `renderer.draw` graba el
@@ -1578,6 +1580,43 @@ del Glaciar.
   antes).
 - **Antes y después:** [docs/img/visual3/aviso_insignia.png](docs/img/visual3/aviso_insignia.png).
   El detalle, en el apartado 15 de [docs/visual3.md](docs/visual3.md).
+
+## Esquiadores por todas las pistas
+
+En las pistas de arriba se veía poca gente. No era una prioridad: al llegar al pie de un remonte
+de la montaña, cada punto elegía al azar entre bajar por una de las pistas de allí o seguir
+subiendo, y cada opción contaba según su capacidad, la de cada pista y la del remonte. Pero al
+mejorarlos, la capacidad de un remonte y la de una pista crecen de forma muy distinta, y la balanza
+se iba a un lado. Con todo mejorado, las pistas del medio pesaban mucho más que el remonte de
+arriba y casi nadie seguía subiendo. Y al revés: en los Picos, el remonte del Pico Norte y el
+teleférico pesaban tanto que casi nadie bajaba por las pistas que salen de su pie. La economía no
+cambia: los puntos solo enseñan lo que pasa en ella.
+
+- **Lo que cambia:** en la montaña, cada remonte cuenta con la capacidad de las pistas a las que
+  lleva: las de su punta y, si desde allí sigue otro remonte, también las de más arriba (`reach`
+  en `SkierSim`). Así se comparan pistas con pistas. En la plaza no cambia nada: allí solo hay
+  remontes, se eligen por su capacidad y las colas siguen siendo las de la economía. Un remonte
+  cuyas pistas aún no están abiertas no lleva a nadie.
+- **Antes y ahora**, con 5 min de simulación. Cada cifra es la parte de las bajadas que tiene una
+  pista frente a la que le toca por su capacidad (1 = justo lo suyo):
+
+  | Pistas de arriba | Antes | Ahora |
+  |---|---|---|
+  | Primera estación, todo al máximo: las 4 de la Cumbre | 0,18–0,32 | 2,0–3,1 |
+  | Gran Estación, todo al máximo: las 10 del Glaciar y los Picos | 0,00–0,24 | 0,43–2,9 |
+  | Los Picos de la partida del bot: morrena, norte y corredor | 0,15–0,44 | 0,95–1,6 |
+
+  Con todo al máximo, las que menos tienen ahora son las verdes de abajo (0,35–0,41; antes,
+  0,47–0,50): sube más gente.
+- **Test nuevo en `SkierSimTest`:** con todo al máximo, en las dos estaciones, cada pista abierta
+  tiene al menos un cuarto de lo que le toca; en los Picos, morrena, norte y corredor, al menos la
+  mitad. Con el código de antes, falla: a la pista de la Cumbre le llega 0,18 de lo suyo.
+- **Capturas:** en las de después de la mejora visual 3 (`docs/img/visual3/despues/`) cambian las de
+  las zonas de arriba: la Cumbre, el Glaciar, los Picos, el teleférico y, en la galería, la Cumbre,
+  la Gran Estación, la letra al 200 % y, a 392 dp, el mensaje de la Cumbre. Los puntos van por
+  otras pistas.
+- **Coste:** el mismo. Lo que lleva cada remonte se suma en cada frame con lo comprado, sin crear
+  nada: unas pocas sumas por remonte.
 
 ## Limitaciones conocidas
 

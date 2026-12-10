@@ -1,5 +1,6 @@
 package com.skiapp.render
 
+import com.skiapp.data.Balance
 import com.skiapp.data.Difficulty
 import com.skiapp.data.StationDef
 import com.skiapp.data.Stations
@@ -7,6 +8,9 @@ import com.skiapp.engine.Bottleneck
 import com.skiapp.engine.Economy
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
+import com.skiapp.engine.Generators
+import com.skiapp.engine.Lifts
+import com.skiapp.engine.Slopes
 import com.skiapp.ui.GreatFixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -265,6 +269,83 @@ class SkierSimTest {
         // No pasa jugando (construir un remonte abre su pista), pero la simulación no debe romperse.
         val closed = cumbre.copy(slopes = cumbre.slopes + mapOf("cumbre" to 0, "aguila" to 0))
         assertRules(Scene("cumbre sin bajada", Stations.first, closed))
+    }
+
+    // ------------------------------------------------------------------ Por todas las pistas
+
+    /**
+     * Lo que baja cada pista abierta frente a lo que le toca por su capacidad (1 = justo su parte de
+     * las bajadas), simulando [seconds] s a 60 fps con la cámara de su zona.
+     */
+    private fun runsPerCapacity(station: StationDef, s: GameState, seconds: Float = 300f): Map<String, Double> {
+        val sim = SkierSim(station)
+        val cam = Camera(station.map, s.zone)
+        cam.fit(W, H)
+        val eco = Economy.of(s)
+        sim.sync(s, eco)
+        sim.prewarm(PREWARM, 1f / cam.scale)
+        val slopes = station.map.slopes
+        val runs = LongArray(slopes.size)
+        // La pista de cada punto en el paso anterior (-1: no esquía): cambiar de pista es una bajada más.
+        val on = IntArray(SkierSim.N) { if (sim.state[it] == SkierSim.SKI) sim.slopeOf[it] else -1 }
+        var t = 0f
+        while (t < seconds) {
+            sim.sync(s, eco)
+            sim.step(1f / 60f, 1f / cam.scale)
+            for (d in 0 until SkierSim.N) {
+                val j = if (sim.state[d] == SkierSim.SKI) sim.slopeOf[d] else -1
+                if (j >= 0 && j != on[d]) runs[j]++
+                on[d] = j
+            }
+            t += 1f / 60f
+        }
+        val caps = slopes.map { Slopes.capacity(station, it, s.slopeLevel(it.id), eco.modifiers) }
+        val allRuns = runs.sum().toDouble()
+        val allCaps = caps.sum()
+        return slopes.indices.filter { caps[it] > 0.0 }
+            .associate { slopes[it].id to runs[it] / allRuns / (caps[it] / allCaps) }
+    }
+
+    /**
+     * Todo comprado hasta donde llega el dinero infinito de la versión de pruebas (como con «Máx» en
+     * cada cosa) y todas las zonas abiertas: las pistas acaban con mucha más capacidad que los remontes.
+     */
+    private fun allMaxed(base: GameState): GameState {
+        val st = base.station
+        fun bought(cost: (Int) -> Double): Int {
+            var n = 0
+            while (n < 10_000 && cost(n) <= Balance.INFINITE_MONEY) n++
+            return n
+        }
+        return base.copy(
+            zone = st.lastZone,
+            generators = st.generators.associate { g -> g.id to bought { Generators.nextCost(g, it) } },
+            lifts = st.map.lifts.associate { l -> l.id to bought { Lifts.nextCost(st, l, it) } },
+            slopes = st.map.slopes.associate { p -> p.id to bought { Slopes.nextCost(st, p, it) } },
+        )
+    }
+
+    @Test
+    fun `las pistas de arriba tambien tienen esquiadores`() {
+        // En una estación de montaña se elegía entre bajar y seguir subiendo comparando la capacidad
+        // del remonte con la de cada pista, que crecen de forma muy distinta. Con todo al máximo, las
+        // pistas tienen mucha más y casi nadie subía: a las de arriba no les llegaba ni una décima
+        // parte de lo suyo. Ahora un remonte cuenta con la capacidad de las pistas a las que lleva.
+        val maxed = listOf(
+            Triple("primera", Stations.first, allMaxed(GameEngine.newGame())),
+            Triple("gran", Stations.great, allMaxed(GreatFixtures.picos)),
+        )
+        for ((name, station, s) in maxed) {
+            for ((id, share) in runsPerCapacity(station, s)) {
+                assertTrue("$name, todo al máximo, $id: ${"%.2f".format(share)} de lo suyo", share >= 0.25)
+            }
+        }
+        // Y al revés: en los Picos, el remonte del Pico Norte y el teleférico tienen mucha más
+        // capacidad que las pistas que salen de su pie, y casi nadie bajaba por ellas.
+        val picos = runsPerCapacity(Stations.great, GreatFixtures.picos)
+        for (id in listOf("morrena", "norte", "corredor")) {
+            assertTrue("picos, $id: ${"%.2f".format(picos.getValue(id))} de lo suyo", picos.getValue(id) >= 0.5)
+        }
     }
 
     /**
