@@ -114,7 +114,7 @@ object Balance {
     const val TICK_SECONDS = 0.1
     const val AUTOSAVE_SECONDS = 15.0
 
-    // --- Dinero infinito (Ajustes, solo en la versión de pruebas) ---
+    // --- Dinero infinito (Ajustes; se enciende solo en la versión de pruebas) ---
     /** Lo que hay en la cartera mientras está encendido: más que la compra más cara del juego. */
     const val INFINITE_MONEY = 1e18
 

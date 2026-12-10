@@ -133,6 +133,9 @@ fun GameRoute(vm: GameViewModel, ads: AdService = NoAds, store: Store = NoStore)
  *
  * La tienda con dinero real está en Progreso («Comprar»), con los precios de [shop]. La oferta del
  * día sale como un aviso más, con «Ver» y ✕, y nunca encima de una hoja o un diálogo.
+ *
+ * [testBuild] es la versión de pruebas (la de depuración): sus Ajustes dejan encender el dinero
+ * infinito. Los de la tienda solo dejan apagarlo.
  */
 @Composable
 fun GameScreen(
@@ -146,6 +149,7 @@ fun GameScreen(
     notice: Notice? = null,
     ads: AdService = NoAds,
     shop: ShopUi = ShopUi(),
+    testBuild: Boolean = BuildConfig.DEBUG,
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -325,6 +329,11 @@ fun GameScreen(
         SummitTipDialog(crystals = GameEngine.seasonCrystals(state), onDismiss = actions::dismissSummitTip)
     }
     if (showSettings) {
+        // El dinero infinito es para probar el juego. En la versión de pruebas, el interruptor sale
+        // siempre. En la de la tienda, solo si estaba encendido al abrir los Ajustes (una partida que
+        // viene de la de pruebas): así se puede apagar, pero no encender. Se decide al abrirlos, para
+        // que no desaparezca de las manos al apagarlo.
+        val infiniteSwitch = remember { testBuild || state.infiniteMoney }
         SettingsDialog(
             state = state,
             onVibration = actions::setVibration,
@@ -337,8 +346,7 @@ fun GameScreen(
                 }
             },
             onPrivacy = if (privacy && activity != null) ({ ads.showPrivacyOptions(activity) }) else null,
-            // Para probar el juego: solo en la versión de pruebas, nunca en la de la tienda.
-            onInfiniteMoney = if (BuildConfig.DEBUG) actions::setInfiniteMoney else null,
+            onInfiniteMoney = if (infiniteSwitch) actions::setInfiniteMoney else null,
             onReset = {
                 showSettings = false
                 actions.resetGame()

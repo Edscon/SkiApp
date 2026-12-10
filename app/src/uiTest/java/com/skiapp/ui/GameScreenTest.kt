@@ -191,12 +191,14 @@ class GameScreenTest {
         selection: Selection? = null,
         notice: Notice? = null,
         ads: AdService = NoAds,
+        testBuild: Boolean = true,
     ) {
         compose.setContent {
             SkiTheme {
                 GameScreen(
                     game.state, Economy.of(game.state), game,
                     initialTab = tab, initialSelection = selection, offline = game.offline, notice = notice, ads = ads,
+                    testBuild = testBuild,
                 )
             }
         }
@@ -535,6 +537,27 @@ class GameScreenTest {
         toggle.performClick()
         toggle.assertIsOff()
         assertEquals(42.0, game.state.money, 0.0)
+    }
+
+    @Test
+    fun `en la de la tienda, Ajustes solo deja apagar el dinero infinito`() {
+        // Una partida que viene de la versión de pruebas, con el dinero infinito encendido.
+        val game = FakeGame(GameEngine.setInfiniteMoney(revealed(GameEngine.newGame().copy(money = 42.0)), true))
+        show(game, testBuild = false)
+        val settings = compose.onNodeWithContentDescription(context.getString(R.string.settings))
+        settings.performClick()
+        val toggle = compose.onNodeWithText(context.getString(R.string.settings_infinite_money))
+        toggle.assertIsOn()
+        toggle.performClick()
+        assertEquals(42.0, game.state.money, 0.0)
+        // No desaparece de las manos: sigue ahí, apagado, hasta cerrar los Ajustes.
+        toggle.assertIsOff()
+        compose.onNodeWithText(context.getString(R.string.close)).performClick()
+        // Apagado, al volver a abrirlos ya no sale: en la tienda no se puede encender.
+        settings.performClick()
+        compose.onNodeWithText(context.getString(R.string.settings_reset)).performScrollTo().assertIsDisplayed()
+        toggle.assertDoesNotExist()
+        assertFalse(game.state.infiniteMoney)
     }
 
     @Test

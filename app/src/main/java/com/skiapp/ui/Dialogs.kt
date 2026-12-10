@@ -112,8 +112,8 @@ fun OfflineDialog(report: OfflineReport, onDouble: (() -> Unit)?, onDismiss: () 
 /**
  * Ajustes: vibración, aviso de estación a tope ([notify]: encendido y con permiso), estadísticas,
  * versión y reinicio (con confirmación). Con [onPrivacy], la entrada «Privacidad de anuncios» para
- * cambiar el consentimiento. Con [onInfiniteMoney] (solo en la versión de pruebas), el interruptor
- * del dinero infinito.
+ * cambiar el consentimiento. Con [onInfiniteMoney], el interruptor del dinero infinito (en la
+ * versión de pruebas; en la de la tienda, solo para apagarlo).
  */
 @Composable
 fun SettingsDialog(

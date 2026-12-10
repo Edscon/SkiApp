@@ -604,7 +604,8 @@ cambian algo visible.
   cartel de la zona siguiente sí abren su ficha.
 - Los ajustes van en un diálogo (engranaje del HUD) con vibración, aviso de estación a tope,
   estadísticas, versión y «Reiniciar partida» con confirmación. En la versión de pruebas (debug),
-  también «Dinero infinito (pruebas)» (ver «Dinero infinito para probar»). Reiniciar crea la pantalla de nuevo
+  también «Dinero infinito (pruebas)»; en la de la tienda, solo si está encendido, para apagarlo
+  (ver «Dinero infinito para probar»). Reiniciar crea la pantalla de nuevo
   (simulación, cámara y pestañas desde cero) y conserva los ajustes.
 - El aviso offline solo aparece si la ausencia pasa de 60 s y se ganó algo; las ausencias más
   cortas se suman sin avisar.
@@ -1236,8 +1237,12 @@ Hecha en modo de pruebas. Todo está en [docs/tienda.md](docs/tienda.md):
 El jugador pidió, de forma temporal, una opción en Ajustes que le diera dinero infinito para probar
 la app.
 
-- **«Dinero infinito (pruebas)»** es un interruptor más de Ajustes. Solo sale en la versión de
-  pruebas (el APK debug); la de la tienda no lo tiene.
+- **«Dinero infinito (pruebas)»** es un interruptor más de Ajustes. En la versión de pruebas (el
+  APK debug) sale siempre. En la de la tienda, solo para apagarlo: sale si estaba encendido al abrir
+  los Ajustes, porque la partida viene de la versión de pruebas (al instalar la optimizada encima,
+  la partida sigue). Apagado, deja de salir y allí ya no se puede encender: una partida nueva de la
+  tienda nunca lo ve. Mientras los Ajustes siguen abiertos, el interruptor no desaparece al
+  apagarlo.
 - Encendido, la cartera se llena hasta 1 trillón de € (1,0 T €), más que la compra más cara del
   juego, y lo que se gasta vuelve al momento. Ojo con Máx: compra todo lo que permite ese dinero
   (unos 160 Taquilleros de golpe).
@@ -1251,7 +1256,8 @@ la app.
 
 `GameEngineTest` y `GameViewModelTest` comprueban que lo gastado vuelve (también con Máx), que la
 Zona media sale y se abre, que al apagarlo vuelve el dinero de antes y que lo ganado no cambia;
-`GameScreenTest`, el interruptor de Ajustes.
+`GameScreenTest`, el interruptor de Ajustes: en la versión de pruebas lo enciende y lo apaga, y en
+la de la tienda solo lo apaga, y al volver a abrir los Ajustes ya no sale.
 
 ## Mejora visual 2
 
