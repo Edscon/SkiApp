@@ -1804,7 +1804,9 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
 - **De dónde salen los sonidos:** la propuesta era generarlos con un script del repo (Python,
   numpy y ffmpeg), sin licencias de terceros. En la parada 2 fueron grabaciones CC0, y en la
   parada 3, música compuesta por script con instrumentos alpinos y efectos de esquí (ver debajo).
-  - Desde este entorno, opengameart.org, archive.org y freemusicarchive.org responden.
+  - Desde este entorno se puede usar archive.org. opengameart.org pide en su robots.txt que los
+    agentes de IA, Claude Code incluido, no entren, y freemusicarchive.org pide cuenta para bajar
+    la pieza entera: desde la parada 4 no se usan.
   - Otras webs de sonidos (pixabay.com, por ejemplo) rechazan las descargas automáticas.
   - freesound.org pide cuenta, y sus condiciones prohíben bajar sonidos con robots.
 - **Tamaño:** con las paletas del script, la APK crecería ~1,0–1,1 MB con ambiente y
@@ -1839,6 +1841,13 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
   - **una prueba «en juego»** de 45 s, con todo mezclado a su volumen.
 
   Dos músicas, los efectos y el ambiente ocupan unos 1,2 MB: caben en el tope de 1,5 MB.
+- **Parada 4:** la parada 3 no gustó nada; tocaba volver a algo suave como las primeras. La
+  búsqueda se detuvo sin usar nada de lo encontrado:
+  - freemusicarchive.org solo deja oír 27 s sin cuenta;
+  - el robots.txt de opengameart.org pide a Claude Code que no entre.
+
+  Las opciones para seguir (elegir de oído y pasarme los archivos, componer por script con
+  instrumentos sampleados, comprar un pack) están en [docs/audio.md](docs/audio.md).
 
 ## Limitaciones conocidas
 

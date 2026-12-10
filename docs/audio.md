@@ -1,7 +1,8 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 3: hay que escuchar
-la música y los efectos de estación de esquí y elegir (apartado 9).
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). La parada 3 no gustó. La búsqueda de la
+parada 4 se ha detenido: desde aquí ya no se bajan sonidos de opengameart.org ni de
+freemusicarchive.org. Hay que decidir cómo seguir (apartado 10).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -168,11 +169,16 @@ app).
 
 Lo que se puede descargar desde este entorno (petición automática, sin cuenta):
 
-- **opengameart.org y archive.org** responden. Tienen sonidos CC0, cada uno con su licencia en la
-  página.
+- **archive.org** responde y su robots.txt (el archivo donde una web dice qué robots pueden entrar)
+  lo permite. Tiene grabaciones CC0, cada una con su licencia en la página.
+- **opengameart.org** responde, pero su robots.txt pide a los agentes de IA, Claude Code incluido,
+  que no entren en ninguna página. No lo miré hasta la parada 4: las paradas 2 y 3 usaron archivos
+  bajados de allí. Desde entonces no se usa (ver el apartado 10).
 - **freesound.org** responde, pero para bajar los archivos originales hace falta cuenta y clave de
   la API. Además, sus condiciones prohíben bajar sonidos con robots, así que desde aquí no se usa.
-- **freemusicarchive.org** responde y tiene un filtro de dominio público.
+- **freemusicarchive.org** responde y tiene un filtro de dominio público. Pero sin cuenta solo deja
+  oír unos 27 s de cada pieza, y para bajarla entera hay que iniciar sesión. Además, su robots.txt
+  cierra la puerta a varios asistentes de IA. Desde aquí no se usa.
 - Una web conocida de packs CC0 para juegos contesta 403 a las descargas automáticas desde aquí.
   Muchos de sus packs de sonido también están en opengameart.org, con la misma licencia.
 - **pixabay.com** también contesta 403 (lo bloquea su cortafuegos). Además, su licencia no es CC0.
@@ -185,6 +191,9 @@ grabaciones CC0, la opción b) (ver el apartado 8).
 
 Y otra vez en la parada 3: tenía que sonar a esquí. La música vuelve a ser a), compuesta por script
 con instrumentos alpinos, y los efectos mezclan a) y b) (ver el apartado 9).
+
+En la parada 4 la búsqueda de b) se detuvo: las dos webs con más música CC0 no se pueden usar desde
+aquí (ver el apartado 10).
 
 ## 5. Presupuesto y formatos
 
@@ -523,3 +532,52 @@ Las preguntas:
    Con lo de ahora no hace falta.
 5. Siguen abiertas las de antes: si la música empieza encendida y si Ajustes lleva solo
    interruptores. Si no dices nada, haré lo que propuse en el apartado 7.
+
+## 10. Parada 4: búsqueda detenida
+
+La parada 3 no gustó nada. La petición era volver a algo más parecido a las primeras propuestas:
+música suave y acogedora (piano, guitarra, caja de música, campanillas) y efectos con instrumentos,
+nada alpino.
+
+**Lo que se hizo:**
+
+- En freemusicarchive.org, con el filtro de dominio público, unas 1300 piezas encontradas con unas
+  60 búsquedas (caja de música, ukelele, piano, café, pueblo, invierno, nana…). Filtradas por
+  género (fuera rock, metal, ruido, experimental, chiptune…) y por duración (40 s a 4,5 min)
+  quedan 323. Solo se miraron sus datos (título, género y duración), sin bajar el audio.
+- En opengameart.org empezó otra búsqueda de música y efectos suaves.
+
+**Por qué se detuvo:**
+
+- **freemusicarchive.org:** sin cuenta, la escucha es un fragmento de unos 27 s, y la descarga
+  entera lleva a iniciar sesión. Su robots.txt cierra la puerta a varios asistentes de IA. Se bajó
+  un fragmento de prueba para ver qué daba y se borró sin usarlo.
+- **opengameart.org:** su robots.txt pide a unos 200 agentes de IA, Claude Code incluido, que no
+  entren en ninguna página (`Disallow: /`). La búsqueda se paró en cuanto se vio, y lo que había
+  bajado se borró sin usarlo.
+- Las reglas dicen que, si algo no se puede hacer desde aquí, como descargar sonidos, se para y se
+  avisa.
+
+**Lo de las paradas anteriores:**
+
+- Las grabaciones de la parada 2 y el viento de la parada 3 salieron de opengameart.org, antes de
+  ver su robots.txt. Su licencia (CC0) deja usarlas igual. Aun así, si alguna entra en el juego,
+  lo limpio es que la baje una persona desde su página (los enlaces están en el apartado 8) y así
+  la ficha lleva su fecha de descarga y su SHA-256.
+- Las grabaciones de archive.org de la parada 3 no tienen ese problema: su robots.txt lo permite.
+
+**Cómo se puede seguir:**
+
+1. **Elegir de oído en la web y pasarme los archivos.** freemusicarchive.org (con el filtro de
+   dominio público y una cuenta gratis) y opengameart.org (solo CC0) dejan escuchar cada pieza en
+   el navegador. Se eligen 1–3 piezas, se bajan y se me pasan. Aquí se cortan, se hace el bucle, se
+   ajusta el volumen y se escribe su ficha.
+2. **Componer por script con instrumentos sampleados.** Piano, guitarra, caja de música, celesta y
+   marimba del banco MIT de la parada 3, pero con piezas suaves y nada alpinas. No hace falta
+   bajar nada.
+3. **Comprar un pack** de música o efectos con licencia para apps de pago (sin royalties y que deje
+   retocarlos). Hay que guardar la licencia.
+4. **Buscar en archive.org,** que sí lo permite. Tiene poca música hecha para juegos.
+
+Los efectos pueden ir por el 2 aunque la música vaya por el 1 o el 3: son notas sueltas, así que con
+instrumentos sampleados suenan a instrumento de verdad.
