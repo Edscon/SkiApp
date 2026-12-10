@@ -1747,9 +1747,34 @@ Medidas en dp, con ×1. Con ×10 y con Máx salen las mismas:
   cambia el alto de ninguna tarjeta. La letra de las pestañas tampoco cambia al elegirlas: a 360 dp
   con la letra al 130 %, «Remontes» mide 61 dp y 62 en negrita, y la pestaña tiene 62,4.
 - **La lista vuelve arriba** al volver a una pestaña: cada pestaña la crea de nuevo.
-- **El fondo gris** de las pestañas ya tocadas que sale en las capturas es cosa del test: solo
-  aparece con su toque instantáneo, que baja y sube el dedo en el mismo momento. Con un toque de
-  80 ms, como uno de verdad, o con la acción de accesibilidad, no sale.
+- **El fondo gris** de las pestañas ya tocadas que salía en las primeras capturas es cosa del
+  test: solo aparece con su toque instantáneo, que baja y sube el dedo en el mismo momento. Con un
+  toque de 80 ms, como uno de verdad, o con la acción de accesibilidad, no sale. Las capturas de
+  esta sección cambian de pestaña con la acción de accesibilidad.
+- **Con la letra al 130 %, a 360 dp,** las etiquetas de las pestañas llenan todo su ancho y se
+  tocan: «AfluenciaRemontes» se lee como una sola palabra.
+
+**Parada: opciones con la app de verdad.** Montadas a la vez en el código solo para sacar las
+capturas, en `docs/img/panel/parada/`:
+
+- **Cabecera** (`cabecera_360x640.png`). A: una fila fija de 48 dp en las cinco pestañas, con el
+  selector solo donde se usa. B: un solo botón, «Comprar ×1», que pasa a ×10, a Máx y vuelta a ×1.
+  C: el selector en las cinco, apagado en ×1 en Remontes y Mejoras. Con las tres, la cabecera
+  mide 57 dp en todas las pestañas y la lista empieza en el mismo sitio. El resumen de Mejoras
+  pasa a «Compradas 3 de 27», con la misma forma que los demás.
+- **Tarjeta** (`tarjeta_360x640.png`, `tarjeta_392x850.png` y `tarjeta_360x640_letra130.png`).
+  Las mismas cuatro líneas y la barra en todas: nombre con su insignia en la primera línea,
+  efecto, «Ingresos ahora» y una nota gris. La línea que no tiene nada guarda su hueco. En
+  Remontes, el título es solo el nombre («Debutantes Nv. 3») y el tipo pasa a la nota
+  («Telesilla 2 → Telesilla 4»). T1: cada línea en una sola línea, así que todas las tarjetas
+  miden igual (94 dp; 116 con la letra al 130 %), pero un texto largo se corta con «…». T2: alto
+  mínimo de 94 dp, con el icono y el botón siempre a la misma altura desde arriba; el título y la
+  nota pueden ocupar dos líneas y entonces la tarjeta crece. Con las dos, el primer botón está a
+  la misma altura en las cinco pestañas.
+- **Colores de los iconos**, en las capturas de las tarjetas: azul en Afluencia (como ahora),
+  verde azulado en Remontes (`Palette.Tram`, contraste 4,8:1 con su fondo), el de la dificultad
+  en Pistas (como ahora; el verde, 3,0:1), marrón en Servicios (como ahora) y morado en Mejoras
+  (`Palette.Park`, 4,6:1).
 
 ## Limitaciones conocidas
 
