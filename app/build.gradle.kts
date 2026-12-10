@@ -28,7 +28,7 @@ val missingAdMobIds = listOfNotNull(
     "admob.appId".takeIf { admobAppId == null },
     "admob.rewardedId".takeIf { admobRewardedId == null },
 )
-val checkReleaseAdMob by tasks.registering {
+val checkReleaseAdMob = tasks.register("checkReleaseAdMob") {
     description = "Comprueba que la versión release lleva los IDs reales de AdMob."
     val missing = missingAdMobIds
     val allowed = allowTestAds
@@ -45,8 +45,38 @@ val checkReleaseAdMob by tasks.registering {
         logger.warn("AdMob: -PallowTestAds: la versión release lleva los anuncios de prueba ($what).")
     }
 }
+// R8 en modo completo no guarda el constructor vacío de una clase solo porque una regla `-keep class X`
+// la guarde: hace falta `{ <init>(); }`. WorkManager 2.7.0 y Room 2.2.5, que trae AdMob, crean estas
+// clases por su nombre, con reflexión, y sus reglas no lo piden: sin el constructor de la base de datos,
+// la versión release se cerraba nada más abrirse. app/proguard-rules.pro los guarda; esta tarea lo
+// comprueba con seeds.txt, la lista de lo que R8 guarda por las reglas: si una clase está, su
+// constructor vacío también. Una clase que no está no entra en la app y no se comprueba.
+val createdByName = listOf(
+    "androidx.work.impl.WorkDatabase_Impl",
+    "androidx.work.OverwritingInputMerger",
+    "androidx.work.ArrayCreatingInputMerger",
+)
+val checkReleaseR8 = tasks.register("checkReleaseR8") {
+    description = "Comprueba que R8 guarda los constructores que se usan por reflexión."
+    dependsOn("minifyReleaseWithR8")
+    val seeds = layout.buildDirectory.file("outputs/mapping/release/seeds.txt")
+    val classes = createdByName
+    doLast {
+        val file = seeds.get().asFile
+        if (!file.isFile) throw GradleException("R8: falta ${file.path}; sin él no se pueden comprobar los constructores.")
+        val kept = file.readLines().toSet()
+        val missing = classes.filter { it in kept && "$it: ${it.substringAfterLast('.')}()" !in kept }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "R8 ha quitado el constructor vacío de " + missing.joinToString() + ". Se crean por su nombre " +
+                    "y, sin él, la app falla (la base de datos de WorkManager, nada más abrirse). Guárdalo con " +
+                    "`-keep class ... { <init>(); }` en app/proguard-rules.pro.",
+            )
+        }
+    }
+}
 tasks.matching { it.name == "packageRelease" || it.name == "packageReleaseBundle" }.configureEach {
-    dependsOn(checkReleaseAdMob)
+    dependsOn(checkReleaseAdMob, checkReleaseR8)
 }
 
 android {

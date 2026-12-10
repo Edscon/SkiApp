@@ -31,7 +31,11 @@ Qué declarar en Play Console para SkiApp 0.2.0. Todo sale de lo que hace la app
    `app/build/outputs/bundle/release/`). Fírmalo con tu clave de subida, o añade un `signingConfig`.
    Cada versión que subas necesita un `versionCode` mayor que la anterior (en
    `app/build.gradle.kts`; la 0.2.0 es la 2).
-6. **Compras.** Antes de publicar una versión con la tienda, sigue
+6. **Prueba la versión de publicación en un móvil.** La de depuración no pasa por R8; la de
+   publicación sí, y R8 puede romper cosas que solo se ven al abrirla. Ya pasó: ver
+   [La versión R8 no abría](../README.md#la-versión-r8-no-abría). Antes de subir cada versión,
+   ábrela y juega un rato, con la prueba interna de Play o instalando el APK firmado.
+7. **Compras.** Antes de publicar una versión con la tienda, sigue
    [Compras dentro de la app](#compras-dentro-de-la-app): el perfil de pagos, los cinco productos y
    una prueba cerrada con testers de licencia.
 

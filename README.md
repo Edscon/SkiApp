@@ -133,7 +133,10 @@ Para la versión de publicación (minificada con R8):
 ```
 
 Esto genera `app/build/outputs/apk/release/app-release-unsigned.apk`, sin firmar. Fírmala con tu
-clave (`apksigner`) o añade un `signingConfig` en `app/build.gradle.kts`.
+clave (`apksigner`) o añade un `signingConfig` en `app/build.gradle.kts`. Al empaquetarla,
+`checkReleaseR8` comprueba que R8 no ha quitado constructores que las librerías usan por reflexión
+(ver [La versión R8 no abría](#la-versión-r8-no-abría)). La versión de depuración no pasa por R8:
+antes de publicar, abre también la de publicación en un móvil.
 
 **Anuncios (AdMob).** La versión de depuración usa siempre los anuncios de prueba de Google. Para
 publicar, pon los IDs de tu cuenta de AdMob (la app y un bloque de anuncios recompensados) en
@@ -288,6 +291,12 @@ Todo junto, unos 8 min:
 ```
 
 Si una tarea de tests se cuelga, Gradle la corta a los 10 min (`timeout` en `app/build.gradle.kts`).
+
+Al empaquetar la versión de publicación (`assembleRelease`, `bundleRelease`) corren dos
+comprobaciones más: `checkReleaseAdMob`, que pide los IDs reales de AdMob (ver
+[Compilar e instalar](#compilar-e-instalar)), y `checkReleaseR8`, que mira en el informe de R8 que
+la base de datos de WorkManager y sus `InputMerger` conservan su constructor (ver
+[La versión R8 no abría](#la-versión-r8-no-abría)).
 
 ## Ajustar el balance
 
@@ -1651,6 +1660,36 @@ cambia: los puntos solo enseñan lo que pasa en ella.
 - **Coste:** el mismo. Lo que lleva cada remonte se suma en cada frame con lo comprado, sin crear
   nada: unas pocas sumas por remonte.
 
+## La versión R8 no abría
+
+La primera APK optimizada (la de publicación, que pasa por R8) se cerraba nada más abrirla; la de
+depuración, no. No era el juego, sino WorkManager, que llega con el SDK de anuncios:
+play-services-ads 25.5.0 pide WorkManager 2.7.0, y este, Room 2.2.5. Al arrancar la app, WorkManager
+abre su base de datos, y Room crea su clase (`WorkDatabase_Impl`) por su nombre, con reflexión,
+llamando al constructor vacío. La regla de R8 que trae Room 2.2.5,
+`-keep class * extends androidx.room.RoomDatabase`, no pide ese constructor. Con el modo completo de
+R8, el de AGP desde la versión 8, una regla así ya no lo guarda, y R8 lo quitaba. Sin él, la app
+fallaba antes de enseñar nada («Failed to create an instance of androidx.work.impl.WorkDatabase»).
+
+- **Arreglo:** dos reglas en `app/proguard-rules.pro` guardan el constructor vacío de la base de
+  datos y el de los `InputMerger` de WorkManager, que también se crean por su nombre, en cada trabajo
+  en segundo plano. Sin ellos, esos trabajos fallaban, aunque sin cerrar la app. El SDK de anuncios
+  tiene dos: `OfflinePingSender` y `OfflineNotificationPoster`.
+- **Test:** `checkReleaseR8`, en `app/build.gradle.kts`, corre al empaquetar la versión de
+  publicación. Lee `seeds.txt`, la lista de lo que R8 guarda por las reglas, y falla si una de esas
+  tres clases está sin su constructor vacío. Con las reglas de antes falla y nombra las tres.
+- **Cómo se encontró:** sin móvil ni emulador, leyendo el APK. En su `classes.dex`,
+  `WorkDatabase_Impl` no tenía constructor ni campos, y sus métodos devolvían `null`. El informe de
+  R8 (`usage.txt`) confirmaba que había quitado el constructor. Los tests no lo veían: no pasan por
+  R8, y Robolectric no arranca los `ContentProvider` del manifiesto, que es donde arranca
+  WorkManager.
+- **Comprobado en el APK nuevo:** la base de datos tiene su constructor y su código entero, y los
+  `InputMerger` también. Todas las referencias a métodos y campos del dex existen. Las clases que
+  se crean por su nombre (las del manifiesto, los inicializadores de `androidx.startup` y los
+  trabajos de WorkManager) tienen su constructor. El dex crece unos 50 KB: es la parte de
+  WorkManager que R8 había quitado. Falta abrirla en un móvil (ver
+  [Limitaciones conocidas](#limitaciones-conocidas)).
+
 ## Limitaciones conocidas
 
 - **60 fps sin medir en un móvil real.** Este entorno no tiene emulador ni dispositivo. El render
@@ -1663,6 +1702,11 @@ cambia: los puntos solo enseñan lo que pasa en ella.
   puntos viajan dentro de las cabinas: solo se ven sus cabezas en la ventana. La escala lo tiene
   en cuenta, pero cuando los remontes están muy saturados (el Glaciar de las pruebas) muchos
   puntos esperan en las colas y las pistas se ven con menos gente.
+- **La versión de publicación, sin abrir en un móvil.** La primera APK optimizada no abría (ver
+  [La versión R8 no abría](#la-versión-r8-no-abría)). La nueva se ha revisado por dentro y
+  `checkReleaseR8` vigila ese fallo, pero R8 puede romper otras cosas que solo se ven al usarla.
+  Antes de publicar, hay que abrirla y jugar un rato en un móvil, por ejemplo con la prueba interna
+  de Play.
 - **AdMob y UMP sin probar en un móvil.** Sin emulador ni dispositivo, la integración se ha
   comprobado compilando (también la versión R8) y siguiendo la guía de Google; la lógica de los
   premios se prueba con un `AdService` falso. Conviene probarla en un móvil con la versión de
