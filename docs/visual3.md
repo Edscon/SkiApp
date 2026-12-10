@@ -938,3 +938,117 @@ cambiaban hasta un 27 % de una vuelta a otra. Dentro del 25 %. En el frame típi
     cables, colas o señales.
 
 Pasan todos los tests (JVM y `-PuiTests`), también a 360 dp.
+
+## 16. Después: plegar el panel sin tirones
+
+Al plegar o desplegar el panel de compras, la montaña iba a tirones. El panel cambia de alto con
+una animación de 250 ms (`animateContentSize`), y con él cambia el lienzo de la montaña, en cada
+frame. Con la cámara quieta, el fondo es un cuadro entero del tamaño del lienzo (apartado 12). Con
+otro alto hacía falta otro cuadro, así que se pintaba uno entero en cada frame de la animación.
+
+Medido en la JVM, en el lienzo de un móvil de 392 × 850 (de 425 a 681 dp de alto al plegar), con
+la Gran Estación con los Picos y con la primera partida: `renderer.draw` grababa cada frame de la
+animación en 32–70 ms (de media, 45–54 ms), frente a menos de medio milisegundo con el panel quieto.
+Todos los frames de la animación pasaban de su tiempo: los 15 a 60 Hz (16,7 ms) y los 29 que cambian
+de alto a 120 Hz (8,3 ms). Casi todo es rellenar píxeles: los degradados del cielo, la luz y la plaza
+van a toda pantalla. Los trazados y los pinceles cuestan 1–2 ms.
+
+### Lo que cambia
+
+- **Mientras cambia el alto, como mientras se mueve la cámara:** el cielo, la luz y la plaza van en
+  directo, y la montaña sale de un cuadro aparte, solo la montaña, que se dibuja donde la pone la
+  cámara (`Backdrop.resizeFrame`).
+- **Ese cuadro tiene la montaña de los dos altos del panel.** Se pinta en el primer frame, con lo
+  que se ve con el panel desplegado y plegado (con 2 dp de holgura), y sirve hasta el final y
+  también para volver. Para eso, la pantalla le dice al fondo cuánto cambia el alto: lo que ocupan
+  la lista y su raya (`panelRoom`, en `ShopPanel`), el mismo número con el que se dibujan.
+- **Si la escala no cambia con el alto** (lo normal en un móvil en vertical), ese cuadro se dibuja
+  tal cual, a píxeles enteros, sin interpolar: se ve igual que pintado en directo.
+- **Al acabar** (3 frames con el mismo alto, `CALM_FRAMES`), el cuadro entero se hace con esa
+  montaña ya pintada, el cielo, la luz y la plaza, sin repintarla (`resizeAt`). Si la escala ha
+  cambiado, o las pinceladas (van algo más gruesas de cerca, y en un lienzo bajo eso depende del
+  alto), se pinta entero, una vez.
+- **Se guarda también el cuadro entero del otro alto.** Al volver a plegar o desplegar, ya está: no
+  se pinta nada.
+- Todo sigue siendo un cuadro por frame como mucho. Mientras cambia el alto, cada frame crea unos
+  20 KB: lo que depende del tamaño del lienzo, como los degradados, se rehace para el alto nuevo.
+  Con el panel quieto, lo mismo que antes.
+
+Cuántos cuadros se pintan: la primera vez que se pliega o se despliega después de mover la cámara
+(al abrir la app, al abrir una zona o al llegar a una estación), dos: la montaña, en el primer frame,
+y el cuadro entero, al acabar. Después, ninguno: plegar y desplegar ya no pinta nada.
+
+Lo que se ha descartado:
+
+- **Repintar el fondo a menos resolución mientras cambia el alto:** como casi todo es rellenar
+  píxeles, a media resolución seguía costando 17–23 ms por frame, y a un cuarto, 6–9 ms, borroso.
+- **Estirar el cuadro entero de antes:** la plaza va abajo, fija, y la montaña sube o baja con la
+  cámara; estirado, todo se deforma.
+- **Pintar la montaña de los dos altos de antemano**, al parar la cámara: costaría un cuadro más cada
+  vez que para, aunque no se pliegue nunca, y un frame lento en otro momento.
+
+### Coste
+
+Con un frame grabado como en `RenderCostTest` (`renderer.draw` entero, con los puntos), en el
+lienzo de un móvil de 392 × 850, con la Gran Estación con los Picos y con la primera partida, a 60 y
+a 120 Hz. El panel se pliega, se despliega y se vuelve a plegar, con la curva de su animación. El
+renderer es nuevo, como al abrir la app, y el JIT ya está caliente (con otro renderer):
+
+| Plegar y desplegar (JVM) | Antes | Ahora |
+|---|---|---|
+| Cada frame mientras cambia el alto | 32–70 ms (de media, 45–54 ms) | 0,1–2,5 ms (el peor, 7,8 ms) |
+| Frames lentos la primera vez | todos (15 a 60 Hz, 29 a 120 Hz) | 2: el primero, 30–88 ms, y uno al acabar, 29–83 ms |
+| Frames lentos las veces siguientes | todos | ninguno |
+
+Lo de antes es de la misma prueba, con el panel plegado y desplegado varias veces antes de medir.
+Los dos frames lentos de ahora son los dos cuadros que se pintan: la montaña de los dos altos y el
+cuadro entero plegado.
+
+**Con el panel quieto, lo mismo que antes.** Con `RenderCostTest`, en la Gran Estación con los Picos
+y con la cámara quieta, alternando el código de antes (el commit anterior) y el de ahora, siete
+vueltas:
+
+| Cámara quieta, mediana de 7 vueltas | Antes | Ahora |
+|---|---|---|
+| Grabado, de media | 276 µs | 287 µs |
+| Grabado, el frame típico | 258 µs | 259 µs |
+| Pintado | 6,57 ms | 6,49 ms |
+
+Vuelta a vuelta, el grabado va de un 27 % menos a un 48 % más: es ruido de la máquina. Dentro del
+25 %. La escena no es del todo la misma: con el reparto nuevo de los esquiadores (en el README,
+«Esquiadores por todas las pistas»), los puntos van por otras pistas (340 en vez de 389). Lo que
+hace el fondo con el panel quieto no cambia: dibuja su cuadro entero, tal cual.
+
+**Memoria.** Con el panel quieto se guardan hasta tres cuadros en vez de uno: el entero de cada alto
+del panel y la montaña de los dos altos. En un móvil de 1080 px de ancho son unos 21 MB, en vez de
+5–8 MB; mientras se mueve la cámara ya se usaban unos 20 MB (tres cuadros con margen). Al mover la
+cámara, la montaña de los dos altos se suelta.
+
+### Tests
+
+- **`BackdropTest`**, dos nuevos:
+  - «al plegar y desplegar el panel no se pinta nada mientras cambia el alto»: en un móvil de
+    392 × 850, con la cámara quieta, pliega el panel (15 frames, con la curva de la animación del
+    panel), lo despliega y lo vuelve a plegar. Solo se pintan dos cuadros, la primera vez: la
+    montaña de los dos altos, en el primer frame, y el cuadro entero plegado, al acabar. Mientras
+    cambia el alto no hay cuadro entero, y cada frame se ve igual que pintado en directo (salvo el
+    redondeo de juntar la montaña con el cielo); quieto otra vez, también.
+  - «en una pantalla baja plegar el panel acaba igual que en directo aunque cambie la escala»: lo
+    mismo en 360 × 640, en la Cumbre de la primera estación, donde la cámara se acerca al plegar.
+    Cuenta los mismos cuadros y, quieto, se ve igual que en directo.
+  - Con el arreglo apagado (el fondo como antes), los dos fallan en el primer frame: hay cuadro
+    entero, recién pintado.
+- **`GameScreenTest`**, uno nuevo: al plegar el panel, la montaña gana justo lo que ocupaban la lista
+  y su raya (`panelRoom`), y al desplegarlo vuelve a su alto. Es el número que usa el fondo.
+- Siguen pasando los demás de `BackdropTest`: el fondo quieto es igual que en directo, al mover la
+  cámara se pintan los mismos cuadros y no se ve el borde de ninguno.
+
+Pasan todos los tests (JVM y `-PuiTests`), también a 360 dp.
+
+### Limitación
+
+En una pantalla baja (360 × 640) y en las zonas de arriba, la escala cambia con el alto: con el
+panel plegado, la cámara se acerca. Mientras dura la animación, la montaña sale del cuadro de la
+escala más pequeña, ampliado, y los pinos y las pinceladas se ven algo más grandes y menos nítidos;
+al acabar, el cuadro entero se pinta de nuevo y se ven como siempre. En un móvil de 360 dp de los de
+ahora (unos 780 dp de alto), la escala no cambia.

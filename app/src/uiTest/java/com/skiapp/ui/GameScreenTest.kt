@@ -638,6 +638,27 @@ class GameScreenTest {
     }
 
     @Test
+    fun `al plegar el panel la montana gana lo que ocupaban la lista y su raya`() {
+        // Es lo que le dice la pantalla al fondo ([panelRoom]): con eso pinta una vez la montaña de los
+        // dos altos y no repinta nada mientras el panel se mueve (ver BackdropTest).
+        compose.mainClock.autoAdvance = false
+        show(FakeGame(zoneReady()))
+        repeat(20) { compose.mainClock.advanceTimeByFrame() }
+        val mountain = compose.onNodeWithContentDescription(context.getString(R.string.a11y_mountain))
+        val open = mountain.fetchSemanticsNode().size.height
+        compose.onNodeWithContentDescription(context.getString(R.string.panel_collapse)).performClick()
+        repeat(30) { compose.mainClock.advanceTimeByFrame() }
+        val folded = mountain.fetchSemanticsNode().size.height
+        val density = context.resources.displayMetrics.density
+        val screen = (compose.onRoot().fetchSemanticsNode().size.height / density).dp
+        assertEquals(panelRoom(shopListHeight(screen)).value * density, (folded - open).toFloat(), 1f)
+        // Y al desplegarlo, la montaña vuelve a su alto.
+        compose.onNodeWithContentDescription(context.getString(R.string.panel_expand)).performClick()
+        repeat(30) { compose.mainClock.advanceTimeByFrame() }
+        assertEquals(open, mountain.fetchSemanticsNode().size.height)
+    }
+
+    @Test
     fun capturaRemontes() = shot(
         "pantalla_02_remontes",
         FakeGame(

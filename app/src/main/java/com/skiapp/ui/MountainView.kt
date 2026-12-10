@@ -34,6 +34,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tracing.trace
 import com.skiapp.R
@@ -56,7 +58,8 @@ import com.skiapp.render.SkierSim
  * [sim] puede crearse fuera para que otras piezas (la ficha de un remonte) lean su cola.
  * Con [intro], la cámara hace la llegada a una estación recién estrenada. La leyenda de los puntos,
  * el cartel de la zona y las insignias «+k» no pisan [legendAvoid] (el chip de cuello de botella, en
- * px de la montaña).
+ * px de la montaña). [panelRoom]: lo que crece o encoge la montaña al plegar o desplegar el panel de
+ * compras; con eso, mientras el panel se mueve no se repinta el fondo.
  */
 @Composable
 fun MountainView(
@@ -70,6 +73,7 @@ fun MountainView(
     sim: SkierSim = remember { SkierSim(state.station) },
     intro: Boolean = false,
     legendAvoid: Rect = Rect.Zero,
+    panelRoom: Dp = 0.dp,
 ) {
     val density = LocalDensity.current.density
     val renderer = remember(density) { MountainRenderer(density) }
@@ -99,6 +103,7 @@ fun MountainView(
     ui.selection = selection
     ui.zoneLabel = zoneLabel
     ui.avoid = legendAvoid
+    ui.room = panelRoom.value * density
     ui.legend = remember(resources) {
         { scale: Double ->
             val n = if (scale > Int.MAX_VALUE) Int.MAX_VALUE else scale.toInt()

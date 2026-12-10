@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -109,6 +110,19 @@ val CapacityKind.tab: ShopTab
     }
 
 /**
+ * El alto de la lista del panel en una pantalla de [maxHeight]: fijo, para que cambiar de pestaña no
+ * mueva la montaña. Un 30 % de la pantalla: se ven dos o tres tarjetas y la montaña se queda con la
+ * mitad.
+ */
+fun shopListHeight(maxHeight: Dp): Dp = (maxHeight * 0.30f).coerceIn(170.dp, 280.dp)
+
+/**
+ * Lo que gana la montaña al plegar el panel (y pierde al desplegarlo): la lista, de [contentHeight],
+ * y la raya de encima.
+ */
+fun panelRoom(contentHeight: Dp): Dp = contentHeight + DividerDefaults.Thickness
+
+/**
  * Panel inferior plegable. Plegado solo muestra las pestañas (la montaña gana sitio);
  * desplegado, una línea de resumen con el selector ×1 / ×10 / Máx y la lista de tarjetas.
  * La tarjeta de [best] (la mejor opción para la capacidad) lleva la estrella. Con [focus], la lista
@@ -169,7 +183,8 @@ fun ShopPanel(
                 }
             }
             if (expanded) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                // Lo que ocupan la raya y la lista es lo que dice [panelRoom].
+                HorizontalDivider(thickness = DividerDefaults.Thickness, color = MaterialTheme.colorScheme.outlineVariant)
                 Column(Modifier.fillMaxWidth().height(contentHeight)) {
                     TabHeader(current, state, eco, mode, onMode)
                     key(current) {

@@ -231,7 +231,7 @@ cada commit que toque `engine/` o `data/`, y al cerrar cada fase.**
 ./gradlew test -PuiTests
 ```
 
-Añade 127 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
+Añade 130 tests de interfaz (Robolectric + Roborazzi, sin emulador). Abren la pantalla completa con
 un juego de prueba que usa el motor real: tocar la Taquilla, comprar, el aviso de cuello de botella
 (que lleva a la mejor opción) y la estrella de esa tarjeta, que sigue aunque quepan todos, las
 fichas, el aviso offline, el de la partida ilegible, los ajustes (también con la letra al 130 % y al
@@ -259,7 +259,10 @@ una vez al día y nunca encima de una hoja; «Ver» abre Progreso ya en «Compra
 reiniciar con compras.
 `BackdropTest` comprueba que el fondo guardado en un cuadro es igual, píxel a píxel, que pintado en
 directo; que con la cámara quieta cada frame es solo su cuadro, con la plaza dentro; cuándo se
-pinta cada cuadro, y que al mover la cámara no se ve el borde de ninguno.
+pinta cada cuadro; que al mover la cámara no se ve el borde de ninguno, y que al plegar y desplegar
+el panel de compras no se pinta nada mientras cambia el alto (solo la primera vez, un cuadro al
+empezar y otro al acabar) y se ve igual que en directo. `GameScreenTest` comprueba que al plegar el
+panel la montaña gana justo lo que espera el fondo.
 `BuildingPlacementTest` comprueba que el renderer dibuja los edificios donde los vigilan `DotRules`
 y `BaseLookTest` (con las mismas funciones de `Layout`). `ZoneLabelTest`, que el cartel de la zona
 siguiente no sale cortado ni pisa el aviso de cuello de botella ni la leyenda de los puntos, en el
@@ -528,6 +531,12 @@ toques y compras ──▶ GameActions ──▶ GameViewModel ──▶ GameEng
   en unos 0,5–0,6 ms, y los dos o tres primeros, en unos 30 ms: pintan los cuadros del fondo (ver
   [Mejora visual 3](#mejora-visual-3)). `sim.step` no crea ningún objeto. `renderer.draw` crea unos
   200–240 bytes: los del `VectorPainter` de Compose al pintar los iconos de los edificios.
+- **Al plegar o desplegar el panel de compras**, el lienzo de la montaña cambia de alto en cada frame
+  de la animación (250 ms). Antes, cada frame repintaba el fondo entero y se grababa en 32–70 ms en
+  la JVM. Ahora la montaña sale de un cuadro pintado una vez y el frame se graba en 0,1–2,5 ms.
+  La primera vez después de mover la cámara, dos frames tardan más (30–90 ms): pintan la montaña de
+  los dos altos, al empezar, y el cuadro entero, al acabar (ver
+  [Mejora visual 3](#mejora-visual-3)).
 - **El `prewarm` no se ha tocado.** Con menos segundos o pasos más largos, la estación se vería
   distinta al abrir (otros puntos en otros sitios), y la regla era cambiarlo solo si la imagen
   quedaba igual. En un móvil puede tardar varias veces más que en la JVM, así que conviene medirlo
@@ -1581,6 +1590,30 @@ del Glaciar.
 - **Antes y después:** [docs/img/visual3/aviso_insignia.png](docs/img/visual3/aviso_insignia.png).
   El detalle, en el apartado 15 de [docs/visual3.md](docs/visual3.md).
 
+**Después: plegar el panel sin tirones.** Al plegar o desplegar el panel de compras, la montaña iba
+a tirones: el lienzo cambia de alto en cada frame de la animación, y en cada uno se pintaba el
+fondo entero (32–70 ms por frame en la JVM, todos los frames de la animación).
+
+- **Lo que cambia:** mientras cambia el alto, como mientras se mueve la cámara, el cielo, la luz y
+  la plaza van en directo, y la montaña sale de un cuadro aparte con la montaña de los dos altos del
+  panel. Se pinta una vez, en el primer frame, y sirve también para volver. Al acabar, el cuadro
+  entero se hace con esa montaña ya pintada, y se guarda también el del otro alto. Así, la primera
+  vez después de mover la cámara se pintan dos cuadros (uno al empezar y otro al acabar), y después,
+  ninguno. La pantalla le dice al fondo cuánto cambia el alto (`panelRoom`).
+- **Coste:** mientras cambia el alto, cada frame se graba en 0,1–2,5 ms (antes, 32–70 ms). La
+  primera vez, el primer frame y uno al acabar tardan 30–90 ms, y las siguientes, ninguno. Con el
+  panel quieto, lo mismo que antes: con `RenderCostTest`, alternando el código de antes y el de
+  ahora en siete vueltas, en mediana el grabado sale un 4 % más y el pintado un 1 % menos (de un
+  27 % menos a un 48 % más vuelta a vuelta: es ruido). Se guardan hasta tres cuadros en vez de
+  uno (unos 21 MB en un móvil de 1080 px de ancho; mientras se mueve la cámara ya eran unos 20).
+- **Tests:** en `BackdropTest`, plegar, desplegar y volver a plegar solo pinta dos cuadros, la
+  primera vez, y se ve igual que en directo, también en una pantalla baja donde cambia la escala.
+  Con el código de antes, fallan los dos en el primer frame. En `GameScreenTest`, al plegar el
+  panel la montaña gana justo lo que espera el fondo.
+- **Limitación:** en una pantalla baja (360 × 640) y en las zonas de arriba, la cámara se acerca al
+  plegar el panel; mientras dura la animación, los pinos y las pinceladas se ven algo más grandes.
+  El detalle, en el apartado 16 de [docs/visual3.md](docs/visual3.md).
+
 ## Esquiadores por todas las pistas
 
 En las pistas de arriba se veía poca gente. No era una prioridad: al llegar al pie de un remonte
@@ -1644,4 +1677,7 @@ cambia: los puntos solo enseñan lo que pasa en ella.
 - **La copia de seguridad, sin probar en un móvil.** `BackupRulesTest` lee las reglas y comprueba
   que solo entra el archivo de la partida. Que Android la guarde y la devuelva se comprueba en un
   móvil con `adb shell bmgr backupnow com.skiapp`, desinstalando e instalando de nuevo.
+- Al plegar el panel en una pantalla baja (360 × 640), en las zonas de arriba, los pinos y las
+  pinceladas se ven algo más grandes mientras dura la animación (250 ms): la cámara se acerca y la
+  montaña sale de un cuadro ampliado. Ver el apartado 16 de [docs/visual3.md](docs/visual3.md).
 - El APK de publicación sale sin firmar.

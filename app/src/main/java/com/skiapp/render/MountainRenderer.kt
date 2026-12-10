@@ -64,6 +64,11 @@ class SceneUi {
     var avoid: Rect = Rect.Zero
     /** Momento (tiempo de la simulación) del último toque en la Taquilla, para el rebote. */
     var lastTapTime = -10f
+    /**
+     * Lo que crece o encoge el lienzo al plegar o desplegar el panel de compras (px). Con eso, el fondo
+     * pinta una vez la montaña de los dos altos y no repinta nada mientras el panel se mueve.
+     */
+    var room = 0f
 }
 
 /** Iconos vectoriales de los edificios (los servicios de todas las estaciones, por id). */
@@ -237,7 +242,7 @@ class MountainRenderer(private val density: Float) {
         // una estación se levanta un momento para enseñarla entera), la plaza y el paseo: por él se
         // anda de la Taquilla a las colas y del final de las pistas a los remontes.
         flashes.update(s, geos, time)
-        backdrop.draw(this, map, geos, cam, s.zone)
+        backdrop.draw(this, map, geos, cam, s.zone, ui.room)
         val reveal = cam.reveal
         val wpd = density / cam.scale
         val plazaTop = cam.sy(map.plazaTop)

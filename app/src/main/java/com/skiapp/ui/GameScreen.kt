@@ -197,9 +197,7 @@ fun GameScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Background)) {
-        // La lista ocupa una altura fija: cambiar de pestaña no mueve la montaña. Un 30 % de la
-        // pantalla: se ven dos o tres tarjetas y la montaña se queda con la mitad.
-        val contentHeight = (maxHeight * 0.30f).coerceIn(170.dp, 280.dp)
+        val contentHeight = shopListHeight(maxHeight)
         // Dónde está el chip de cuello de botella: la leyenda de los puntos no lo pisa.
         var chipRect by remember { mutableStateOf(Rect.Zero) }
         Column(Modifier.fillMaxSize()) {
@@ -234,6 +232,7 @@ fun GameScreen(
                     // La pantalla se recrea al estrenar estación: si empieza con ese aviso, hay llegada.
                     intro = notice is Notice.StationOpened,
                     legendAvoid = if (eco.bottleneck != Bottleneck.NONE) chipRect else Rect.Zero,
+                    panelRoom = panelRoom(contentHeight),
                 )
                 SnowLayer(snowing = state.weather.snowing)
                 CloudLayer(

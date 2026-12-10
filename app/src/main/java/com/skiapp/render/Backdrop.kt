@@ -61,6 +61,11 @@ import kotlin.random.Random
  * pequeño se desvanece en ese margen: no se ve el borde de ningún cuadro. Al parar, el cuadro entero
  * se hace con la montaña ya pintada, el cielo, la luz y la plaza. Mientras la cámara se mueve, la
  * plaza va en directo, encima: es lo que pisan las colas y no debe moverse.
+ *
+ * Al plegar o desplegar el panel de compras, el lienzo cambia de alto en cada frame. Entonces, igual
+ * que mientras se mueve la cámara, el cielo, la luz y la plaza van en directo, y la montaña sale de un
+ * cuadro aparte: la montaña sola de los dos altos del panel. Se pinta una vez, al empezar, y sirve
+ * también para las veces siguientes. Al acabar, el cuadro entero se hace con esa montaña ya pintada.
  */
 class Backdrop(private val density: Float) {
     private fun dp(v: Float) = v * density
@@ -88,6 +93,21 @@ class Backdrop(private val density: Float) {
     internal var still: ImageBitmap? = null
         private set
 
+    // --- Al cambiar de alto el lienzo (al plegar o desplegar el panel de compras) ---
+    /** La montaña sola de los dos altos del panel: mientras cambia el alto, la montaña sale de aquí. */
+    private val resize = Layer()
+    /** El tamaño del lienzo en el frame anterior (px); -1 al principio. */
+    private var lastW = -1f
+    private var lastH = -1f
+    /** Frames seguidos sin cambiar de tamaño, hasta [CALM_FRAMES]. */
+    private var calm = CALM_FRAMES
+    /** El alto con el que el lienzo empezó a cambiar (px), y si ha empezado en este frame. */
+    private var resizeFrom = 0f
+    private var resizeStarts = false
+    private val viewA = FloatArray(3)
+    private val viewB = FloatArray(3)
+    private val viewC = FloatArray(3)
+
     /**
      * Un cuadro del fondo, pintado con un encuadre, una zona y con o sin velo: entero (con el cielo, la
      * luz y la plaza), del tamaño del lienzo; o solo la montaña, sobre transparente y con un margen
@@ -105,6 +125,8 @@ class Backdrop(private val density: Float) {
         /** El margen alrededor del lienzo, en px del cuadro. */
         var margin = 0
         var lastUse = -1L
+        /** Lo que crecían las pinceladas con el zoom al pintarlo (ver [strokeZoom]). */
+        var zoom = 0f
     }
 
     // --- El encuadre con el que se pinta ---
@@ -219,24 +241,37 @@ class Backdrop(private val density: Float) {
      * y donde las pone la cámara (primero la más abierta y encima la otra, con la parte que le toca);
      * en la llegada a una estación, encima, la montaña entera sin velo, que se apaga mientras baja la
      * cámara, y así el velo vuelve poco a poco; la luz y, encima, la plaza.
+     *
+     * Mientras cambia el alto del lienzo con la cámara quieta, como mientras se mueve, pero con un solo
+     * cuadro de montaña ([resizeFrame]). [room]: lo que crece o encoge el lienzo al plegar o desplegar
+     * el panel de compras (px).
      */
-    fun draw(ds: DrawScope, map: MountainMap, geos: Geo, cam: Camera, zone: Int) {
+    fun draw(ds: DrawScope, map: MountainMap, geos: Geo, cam: Camera, zone: Int, room: Float = 0f) {
         val w = ds.size.width
         val h = ds.size.height
         if (w < 1f || h < 1f) return
         ensureScreen(w, h, cam.sy(map.plazaTop))
         uses++
+        val resizing = track(w, h)
         if (!cam.animating) {
             camView[0] = cam.left
             camView[1] = cam.top
             camView[2] = cam.scale
             paintedNow = false
+            if (resizing) {
+                resizeFrame(ds, map, geos, cam, zone, w, h, room)
+                return
+            }
             val rest = layer(ds, map, geos, camView, zone, revealed = false, whole = true, feathered = false)!!
             image(ds, rest, cam, 1f)
-            for (l in layers) if (l !== rest) l.bitmap = null
+            // Se guarda, además, el cuadro entero del otro alto del panel (el mismo encuadre, más alto o
+            // más bajo): al volver a él no hay nada que pintar.
+            for (l in layers) if (l !== rest && !otherHeight(l, rest)) l.bitmap = null
             fading = null
             still = rest.bitmap
         } else {
+            // La montaña de los dos altos del panel ya no vale: era de donde estaba la cámara.
+            resize.bitmap = null
             cam.restView(w, h, density, restView)
             cam.startView(w, h, density, startView)
             // Si la cámara se acerca, el cuadro de donde se parará es el pequeño; si se aleja, el otro.
@@ -267,6 +302,135 @@ class Backdrop(private val density: Float) {
             ds.air()
             ds.plaza()
         }
+    }
+
+    /**
+     * Lleva la cuenta del tamaño del lienzo. Devuelve si está cambiando de alto: con el mismo ancho,
+     * otro alto que en el frame anterior, y aún [CALM_FRAMES] frames después, por si el panel se queda
+     * quieto un frame a medio camino.
+     */
+    private fun track(w: Float, h: Float): Boolean {
+        resizeStarts = false
+        if (w != lastW) {
+            lastW = w
+            lastH = h
+            calm = CALM_FRAMES
+            return false
+        }
+        if (h != lastH) {
+            if (calm >= CALM_FRAMES) {
+                resizeFrom = lastH
+                resizeStarts = true
+            }
+            lastH = h
+            calm = 0
+        } else if (calm < CALM_FRAMES) {
+            calm++
+        }
+        return calm < CALM_FRAMES
+    }
+
+    /**
+     * Un frame mientras cambia el alto del lienzo con la cámara quieta: el cielo, la luz y la plaza en
+     * directo, como mientras se mueve la cámara, y la montaña de [resize], donde la pone la cámara.
+     * [resize] se pinta si no tiene lo que se ve: al empezar, con la montaña de los dos altos del panel
+     * (el de antes y ese más o menos [room], hacia donde va). Así sirve hasta el final, y también para
+     * volver.
+     */
+    private fun resizeFrame(ds: DrawScope, map: MountainMap, geos: Geo, cam: Camera, zone: Int, w: Float, h: Float, room: Float) {
+        val target = if (h > resizeFrom) resizeFrom + room else resizeFrom - room
+        var ready = resize.geo === geos && resize.zone == zone && covers(resize, cam, w, h)
+        if (ready && resizeStarts) ready = covers(resize, cam, w, target)
+        if (!ready) paintResize(map, geos, cam, zone, w, minOf(resizeFrom, target, h), maxOf(resizeFrom, target, h))
+        fading = null
+        still = null
+        ds.sky()
+        image(ds, resize, cam, 1f)
+        ds.air()
+        ds.plaza()
+    }
+
+    /**
+     * Si [l] es un cuadro entero de la misma estación y zona que [rest] y del mismo ancho: con la
+     * cámara quieta, el de otro alto del lienzo (con el panel de compras plegado o desplegado).
+     */
+    private fun otherHeight(l: Layer, rest: Layer): Boolean {
+        val b = l.bitmap ?: return false
+        val r = rest.bitmap ?: return false
+        return l.whole && l.geo === rest.geo && l.zone == rest.zone && b.width == r.width
+    }
+
+    /** Si el cuadro [l] tiene todo lo que se ve con la cámara quieta en un lienzo de [w] × [h] px (con un píxel de holgura). */
+    private fun covers(l: Layer, cam: Camera, w: Float, h: Float): Boolean {
+        val b = l.bitmap ?: return false
+        cam.restView(w, h, density, viewA)
+        val s = l.view[2]
+        val px = 1f / viewA[2]
+        return viewA[0] >= l.view[0] - px && viewA[1] >= l.view[1] - px &&
+            viewA[0] + w / viewA[2] <= l.view[0] + b.width / s + px &&
+            viewA[1] + h / viewA[2] <= l.view[1] + b.height / s + px
+    }
+
+    /**
+     * Pinta en [resize] la montaña sola (sin cielo, luz ni plaza) de lo que se ve con la cámara quieta
+     * en un lienzo de [w] px de ancho y de [lo] a [hi] px de alto. Va con la escala más pequeña (la del
+     * más bajo, que es lo más ancho) y llega hasta lo más alto que se ve (el del más alto), con
+     * [RESIZE_SLACK_DP] de holgura. Si la escala no cambia con el alto (lo normal en un móvil en
+     * vertical), su borde de arriba cae a píxeles enteros del encuadre con el alto de antes: así, al
+     * acabar, el cuadro entero se hace con esta montaña sin interpolar.
+     */
+    private fun paintResize(map: MountainMap, geos: Geo, cam: Camera, zone: Int, w: Float, lo: Float, hi: Float) {
+        cam.restView(w, lo, density, viewA)
+        cam.restView(w, hi, density, viewB)
+        cam.restView(w, resizeFrom, density, viewC)
+        val s = viewA[2]
+        val view = resize.view
+        val slack = dp(RESIZE_SLACK_DP)
+        val bh: Int
+        if (viewC[2] == s) {
+            val up = ceil(max(0f, (viewC[1] - viewB[1]) * s) + slack).toInt()
+            view[0] = viewC[0]
+            view[1] = viewC[1] - up / s
+            bh = ceil(resizeFrom).toInt() + up
+        } else {
+            view[0] = viewA[0]
+            view[1] = min(viewA[1], viewB[1]) - slack / s
+            bh = ceil((viewA[1] + lo / s - view[1]) * s).toInt()
+        }
+        view[2] = s
+        val bw = ceil(w).toInt()
+        var b = resize.bitmap
+        if (b == null || b.width != bw || b.height != bh) b = ImageBitmap(bw, bh).also { resize.bitmap = it }
+        setView(view)
+        ensureWorld(map, geos)
+        layerScope.draw(Density(density), LayoutDirection.Ltr, Canvas(b), Size(bw.toFloat(), bh.toFloat())) {
+            drawRect(Color.Black, blendMode = BlendMode.Clear)
+            mountain(map, zone, 0f)
+        }
+        resize.geo = geos
+        resize.zone = zone
+        resize.zoom = strokeZoom
+        paintedNow = true
+        rebuilds++
+    }
+
+    /**
+     * Dónde va la montaña de [resize] en el cuadro entero con el encuadre [view] y [bw] × [bh] px, si
+     * encaja sin interpolar: con la misma escala y las mismas pinceladas, a píxeles enteros y
+     * cubriéndolo entero. Si no, null.
+     */
+    private fun resizeAt(map: MountainMap, geos: Geo, zone: Int, view: FloatArray, bw: Int, bh: Int): Offset? {
+        val b = resize.bitmap ?: return null
+        val s = view[2]
+        if (resize.geo !== geos || resize.zone != zone || abs(resize.view[2] - s) > s * 1e-6f) return null
+        if (resize.zoom != zoomFor(map, s)) return null
+        val dx = (resize.view[0] - view[0]) * s
+        val dy = (resize.view[1] - view[1]) * s
+        val ix = Math.round(dx)
+        val iy = Math.round(dy)
+        if (abs(dx - ix) > 0.01f || abs(dy - iy) > 0.01f) return null
+        if (ix > 0 || iy > 0 || ix + b.width < bw || iy + b.height < bh) return null
+        return Offset(ix.toFloat(), iy.toFloat())
     }
 
     /** Pinta el fondo entero en [ds] con el encuadre de la cámara, sin guardarlo: para los tests. */
@@ -309,16 +473,25 @@ class Backdrop(private val density: Float) {
         }
         if (paintedNow) return null
         paintedNow = true
-        // La montaña de este encuadre, si ya está pintada (al parar, la de donde se ha parado).
-        var mountain: Layer? = null
+        // La montaña de este encuadre, si ya está pintada: al parar, la de donde se ha parado; al acabar
+        // de cambiar de alto, la de los dos altos del panel. [readyAt]: dónde va en el cuadro entero.
+        var ready: ImageBitmap? = null
+        var readyAt = Offset.Zero
         if (whole) {
             for (l in layers) {
                 val b = l.bitmap ?: continue
                 if (!l.whole && !l.revealed && l.geo === geos && l.zone == zone && sameView(l.view, view) &&
                     b.width == bw + 2 * margin && b.height == bh + 2 * margin
                 ) {
-                    mountain = l
+                    ready = b
+                    readyAt = Offset(-margin.toFloat(), -margin.toFloat())
                     l.lastUse = uses
+                }
+            }
+            if (ready == null) {
+                resizeAt(map, geos, zone, view, bw, bh)?.let {
+                    ready = resize.bitmap
+                    readyAt = it
                 }
             }
         }
@@ -334,15 +507,15 @@ class Backdrop(private val density: Float) {
         val l = pick!!
         var b = l.bitmap
         if (b == null || !pickFits) b = ImageBitmap(bw, bh).also { l.bitmap = it }
-        val ready = mountain?.bitmap
-        if (ready == null) {
+        val mountain = ready
+        if (mountain == null) {
             setView(view, m)
             ensureWorld(map, geos)
         }
         layerScope.draw(Density(density), LayoutDirection.Ltr, Canvas(b), Size(bw.toFloat(), bh.toFloat())) {
-            if (ready != null) {
+            if (mountain != null) {
                 sky()
-                drawImage(ready, topLeft = Offset(-margin.toFloat(), -margin.toFloat()))
+                drawImage(mountain, topLeft = readyAt)
                 air()
                 plaza()
             } else if (whole) {
@@ -362,6 +535,7 @@ class Backdrop(private val density: Float) {
         l.feathered = feathered
         l.margin = m
         l.lastUse = uses
+        l.zoom = strokeZoom
         rebuilds++
         return l
     }
@@ -370,15 +544,20 @@ class Backdrop(private val density: Float) {
     private fun sameView(a: FloatArray, b: FloatArray): Boolean =
         abs(a[2] - b[2]) <= b[2] * 1e-5f && abs(a[0] - b[0]) * b[2] < 0.1f && abs(a[1] - b[1]) * b[2] < 0.1f
 
-    /** Dibuja el cuadro [l] (si ya está) donde lo pone ahora la cámara, con su opacidad [alpha]. */
+    /**
+     * Dibuja el cuadro [l] (si ya está) donde lo pone ahora la cámara, con su opacidad [alpha]. Con la
+     * misma escala y a píxeles enteros (a menos de una décima), tal cual, sin interpolar.
+     */
     private fun image(ds: DrawScope, l: Layer?, cam: Camera, alpha: Float) {
         if (l == null || alpha <= 0f) return
         val b = l.bitmap!!
         val k = cam.scale / l.view[2]
         val dx = (l.view[0] - cam.left) * cam.scale - l.margin * k
         val dy = (l.view[1] - cam.top) * cam.scale - l.margin * k
-        if (abs(k - 1f) < 1e-5f && abs(dx) < 0.1f && abs(dy) < 0.1f) {
-            ds.drawImage(b, alpha = alpha)
+        val ix = Math.round(dx).toFloat()
+        val iy = Math.round(dy).toFloat()
+        if (abs(k - 1f) < 1e-5f && abs(dx - ix) < 0.1f && abs(dy - iy) < 0.1f) {
+            ds.drawImage(b, topLeft = Offset(ix, iy), alpha = alpha)
         } else {
             ds.withTransform({
                 translate(dx, dy)
@@ -668,6 +847,17 @@ class Backdrop(private val density: Float) {
     }
 
     /**
+     * Cuánto crecen las pinceladas con la escala [scale] en este lienzo: según el zoom respecto a la
+     * montaña entera en este lienzo (como en [Camera.fit]).
+     */
+    private fun zoomFor(map: MountainMap, scale: Float): Float {
+        val full = map.fullView()
+        val plazaPx = min(Layout.PLAZA_DP * density, screenH / 2f)
+        val fullScale = min(screenW / (full[2] - full[0]), (screenH - plazaPx) / (map.plazaTop - full[1]))
+        return sqrt(scale / fullScale).coerceIn(1f, MAX_STROKE_ZOOM)
+    }
+
+    /**
      * Lo que depende de la cámara: los trazados del relieve, la cresta, las pinceladas, los destellos y
      * los pinos, y dónde van los degradados. Solo si se ha movido la cámara o ha cambiado la estación.
      */
@@ -683,11 +873,7 @@ class Backdrop(private val density: Float) {
         worldView[0] = vLeft
         worldView[1] = vTop
         worldView[2] = vScale
-        // La escala con la montaña entera en este lienzo (como en [Camera.fit]), para saber cuánto zoom hay.
-        val full = map.fullView()
-        val plazaPx = min(Layout.PLAZA_DP * density, screenH / 2f)
-        val fullScale = min(screenW / (full[2] - full[0]), (screenH - plazaPx) / (map.plazaTop - full[1]))
-        strokeZoom = sqrt(vScale / fullScale).coerceIn(1f, MAX_STROKE_ZOOM)
+        strokeZoom = zoomFor(map, vScale)
         farPath.reset()
         for (k in 0 until FAR_RANGE.size / 2) {
             val x = sx(FAR_RANGE[2 * k])
@@ -925,6 +1111,10 @@ class Backdrop(private val density: Float) {
         private val WISP_ALPHA = floatArrayOf(0.32f, 0.22f, 0.35f)
         /** El margen de montaña alrededor de los cuadros de la cámara en marcha, en dp. */
         const val MARGIN_DP = 32f
+        /** Frames con el mismo tamaño para dar por acabado un cambio de alto del lienzo. */
+        const val CALM_FRAMES = 3
+        /** Lo que la montaña de los dos altos del panel llega más arriba de lo justo (dp): por el redondeo. */
+        const val RESIZE_SLACK_DP = 2f
         /** Lo más que crecen las pinceladas con el zoom. */
         const val MAX_STROKE_ZOOM = 1.6f
         /** Los pinos: hasta dónde llega su lado al sol en la base (de -1 a 1), su luz de borde y su sombra. */

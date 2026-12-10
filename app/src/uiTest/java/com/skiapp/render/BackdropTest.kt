@@ -1,6 +1,7 @@
 package com.skiapp.render
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -32,8 +33,10 @@ import kotlin.math.roundToInt
  * directo); no se pinta otro mientras nada cambia; se pinta uno al cambiar la zona, el tamaño o la
  * estación; mientras la cámara se mueve no se pinta ninguno (al empezar, uno por frame: la montaña
  * de donde viene y la de donde se parará y, al llegar a una estación, también la montaña entera sin
- * velo; al parar, el cuadro entero, con la montaña ya pintada); y al moverse no se ve el borde de
- * ningún cuadro. Solo con `./gradlew test -PuiTests`.
+ * velo; al parar, el cuadro entero, con la montaña ya pintada); al moverse no se ve el borde de
+ * ningún cuadro; y al plegar o desplegar el panel de compras no se pinta nada mientras cambia el alto
+ * (solo la primera vez: al empezar, la montaña de los dos altos; al acabar, el cuadro entero). Solo
+ * con `./gradlew test -PuiTests`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -218,6 +221,71 @@ class BackdropTest {
         assertTrue("llegada: el velo cambia ${arrival[1]} niveles", arrival[1] < SEAM_MAX)
         assertTrue("abrir una zona: un filo de ${opening[0]} niveles", opening[0] < SEAM_MAX)
         assertTrue("abrir una zona: el velo cambia ${opening[1]} niveles", opening[1] < SEAM_MAX)
+    }
+
+    @Test
+    fun `al plegar y desplegar el panel no se pinta nada mientras cambia el alto`() {
+        // Un móvil de 392 × 850 dp: al plegar el panel, el lienzo pasa de 425 a 681 dp de alto, con la
+        // misma escala. Mientras cambia el alto, también se ve igual que pintado en directo.
+        fold(Stations.first.map, 1, PHONE_W, PHONE_OPEN, PHONE_FOLDED, live = true)
+    }
+
+    @Test
+    fun `en una pantalla baja plegar el panel acaba igual que en directo aunque cambie la escala`() {
+        // 360 × 640 dp: el lienzo pasa de 280 a 473 dp y, en la cumbre de la primera estación, la cámara
+        // se acerca. Mientras cambia el alto, la montaña sale del cuadro de la escala más pequeña (los
+        // pinos y las pinceladas, algo más grandes que en directo); al acabar, igual que en directo.
+        val map = Stations.first.map
+        val open = FloatArray(3)
+        val folded = FloatArray(3)
+        Camera(map, 3).restView(W, H, DENSITY, open)
+        Camera(map, 3).restView(W, SHORT_FOLDED, DENSITY, folded)
+        assertTrue("la escala no cambia: ${open[2]} y ${folded[2]}", folded[2] > open[2] * 1.1f)
+        fold(map, 3, W, H, SHORT_FOLDED, live = false)
+    }
+
+    /**
+     * Con la cámara quieta en la zona [zone], pliega el panel (el lienzo pasa de [open] a [folded] px
+     * de alto, como en la animación del panel, en [FOLD_FRAMES] frames), lo despliega y lo vuelve a
+     * plegar. Solo se pintan dos cuadros, la primera vez: al empezar, la montaña de los dos altos; al
+     * acabar, el cuadro entero plegado. Mientras cambia el alto no hay cuadro entero; quieta otra vez,
+     * sí, y se ve igual que pintado en directo. Con [live], también mientras cambia el alto.
+     */
+    private fun fold(map: MountainMap, zone: Int, w: Float, open: Float, folded: Float, live: Boolean) {
+        val geos = Geo.of(map)
+        val cam = Camera(map, zone)
+        val backdrop = Backdrop(DENSITY)
+        fun frame(h: Float): Bitmap {
+            cam.fit(w, h, DENSITY)
+            val out = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+            paint(out, Size(w, h)) { backdrop.draw(this, map, geos, cam, zone, folded - open) }
+            return out
+        }
+        fun assertLive(what: String, out: Bitmap) {
+            val ref = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888)
+            paint(ref, Size(w, out.height.toFloat())) { Backdrop(DENSITY).drawLive(this, map, geos, cam, zone) }
+            assertEquals("$what: píxeles distintos", 0, differing(out, ref, ROUNDING))
+        }
+        frame(open)
+        assertEquals(1, backdrop.rebuilds)
+        var from = open
+        for ((step, to) in listOf(folded, open, folded).withIndex()) {
+            val name = listOf("plegando", "desplegando", "plegando otra vez")[step]
+            for (f in 1..FOLD_FRAMES) {
+                val h = (from + (to - from) * FastOutSlowInEasing.transform(f / FOLD_FRAMES.toFloat())).roundToInt()
+                val out = frame(h.toFloat())
+                assertEquals("$name, frame $f: cuadros pintados", if (step == 0) 2 else 3, backdrop.rebuilds)
+                assertNull("$name, frame $f: cuadro entero", backdrop.still)
+                if (live && f % 7 == 1) assertLive("$name, frame $f", out)
+            }
+            // Quieta otra vez: la primera vez se hace el cuadro entero plegado; luego ya están los dos.
+            var out = frame(to)
+            repeat(Backdrop.CALM_FRAMES - 1) { out = frame(to) }
+            assertEquals("$name, quieta: cuadros pintados", 3, backdrop.rebuilds)
+            assertNotNull("$name, quieta: cuadro entero", backdrop.still)
+            assertLive("$name, quieta", out)
+            from = to
+        }
     }
 
     /**
@@ -422,6 +490,14 @@ class BackdropTest {
         const val W = 360f * DENSITY
         const val H = 280f * DENSITY
         const val DT = 1f / 60f
+        /** El lienzo de 360 × 280 dp ([W] × [H]) con el panel de compras plegado (en una pantalla de 360 × 640 dp). */
+        const val SHORT_FOLDED = 473f * DENSITY
+        /** El lienzo de la montaña en un móvil de 392 × 850 dp, con el panel desplegado y plegado. */
+        const val PHONE_W = 392f * DENSITY
+        const val PHONE_OPEN = 425f * DENSITY
+        const val PHONE_FOLDED = 681f * DENSITY
+        /** Lo que dura la animación del panel al plegarlo o desplegarlo (250 ms), en frames a 60 Hz. */
+        const val FOLD_FRAMES = 15
         const val MIN_TONES = 2000
         /** Lo que da el redondeo al juntar un cuadro con transparencias, en niveles de 0 a 255. */
         const val ROUNDING = 8
