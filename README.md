@@ -1863,6 +1863,16 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
   en pop». Hay tres versiones pop de la 1, con la misma composición y hechas como bucle de 1:25:
   1a pop acústico, 1b pop con guitarra eléctrica y 1c a medio camino (con los sintetizadores de la
   1 más bajos). Ver [docs/audio.md](docs/audio.md), apartado 13.
+- **Parada 5:** gustó el estilo, con otra petición: «piensa en esquí, inspírate». Hay tres piezas
+  pop de fondo, cada una pensada en un momento del día en la estación, sin nada alpino de feria:
+  - **S1 Telesilla:** la 1 de antes, con cascabeles muy bajos, viento y un giro de esquís al pasar
+    de una parte a otra;
+  - **S2 Pista azul:** nueva; la melodía baja en cascada en la estrofa y sube despacio en el
+    estribillo, con un giro de esquís por compás en las bajadas;
+  - **S3 Après-ski:** nueva, con swing, palmas suaves y marimba.
+
+  Los giros de esquís y el viento son ruido filtrado con numpy, y se pueden quitar si se confunden
+  con los efectos del juego. Ver [docs/audio.md](docs/audio.md), apartado 14.
 
 ## Limitaciones conocidas
 

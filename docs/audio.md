@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 4c: hay que
-escuchar tres versiones pop de la muestra 1, hechas como bucle de fondo, y elegir (apartado 13).
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 5: hay que
+escuchar tres piezas pop pensadas en el esquí, hechas como bucle de fondo, y elegir (apartado 14).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -798,3 +798,93 @@ Las preguntas:
 2. ¿Algo que cambiar? Por ejemplo, el instrumento de la melodía (vibráfono, piano eléctrico o la
    campana), más o menos batería, o el tempo.
 3. ¿Una sola música para todo el juego, o una segunda versión de la 1 para la Gran Estación?
+
+## 14. Parada 5: piezas de esquí
+
+De las versiones de la 1 gustó el estilo, con otra petición: «piensa en esquí, inspírate». Hay
+tres piezas en el mismo estilo (pop, de fondo y en bucle), cada una pensada en un momento del día
+en la estación. No llevan nada alpino de feria (ni acordeón, ni polca o vals, ni cencerros o cuerno
+alpino): eso ya no gustó en la parada 3.
+
+| | Archivo | Momento | Qué suena |
+|---|---|---|---|
+| S1 | `parada5_S1_telesilla.ogg` | Subir en el telesilla | La 1 de antes (Mi mayor, 90 ppm, los mismos acordes y melodías). Guitarra acústica de dedos, bajo eléctrico, escobillas con cascabeles, cuerdas suaves y la melodía en vibráfono, con una celesta que la dobla y deja un eco largo, como en la montaña. Debajo, un viento muy bajo, y un giro de esquís al pasar de una parte a otra |
+| S2 | `parada5_S2_pista_azul.ogg` | Bajar una pista azul | Nueva, en La mayor y a 110 ppm. En la estrofa, la melodía baja en cascada (la bajada); en el estribillo sube despacio, en notas largas (el telesilla de vuelta arriba). Guitarra eléctrica con eco, acústica rasgueada en el estribillo, bajo en corcheas, piano eléctrico, vibráfono (con glockenspiel en la segunda vuelta) y batería pop con cascabeles. En las partes A, un giro de esquís por compás, alternando izquierda y derecha, como las curvas de una bajada |
+| S3 | `parada5_S3_apres_ski.ogg` | Al acabar el día | Nueva, en Sol mayor y a 100 ppm, con swing. Guitarra acústica rasgueada, piano eléctrico, bajo saltarín, palmas suaves con cascabeles y la melodía en marimba; en la última parte la dobla un pizzicato de cuerdas, una octava más abajo |
+
+**Hechas como bucle de juego**, igual que las versiones de la 1:
+
+| | Partes | Bucle |
+|---|---|---|
+| S1 | A1 (sin melodía), B1, A2 y B2, de 8 compases | 32 compases, 1:25 |
+| S2 | A0 (sin melodía), A1, B1, A2 y B2, de 8 compases | 40 compases, 1:27 |
+| S3 | A0 (sin melodía), A1, B1 y A2, de 8 compases | 32 compases, 1:17 |
+
+El archivo para escuchar añade los dos primeros compases de la vuelta siguiente, con un fundido,
+para oír cómo empalma.
+
+**Lo que suena a esquí:**
+
+- **Giros de esquís:** un «fsss» de nieve que sube y baja de tono y pasa de un lado a otro, como un
+  esquí al girar. Es ruido filtrado, generado con numpy.
+- **Cascabeles** muy bajos en la batería: invierno y nieve, sin sonar a fiesta alpina.
+- **Viento** muy bajo en la Telesilla, también de numpy.
+- **La forma de la melodía** en la Pista azul: baja en la estrofa y sube despacio en el
+  estribillo.
+- **El eco de montaña** de la celesta en la Telesilla, y el swing y las palmas del après-ski.
+
+Los giros y el viento son parte de la música, no efectos del juego. Si en el juego se confunden
+con los efectos (por ejemplo, con el sonido de un esquiador), se pueden quitar de la música sin
+tocar lo demás. Lo mismo con los cascabeles.
+
+**Cómo están hechas:**
+
+- Melodías, acordes y partes de acompañamiento escritos en el script, nota a nota; no copian nada.
+  La Telesilla usa la composición de la 1.
+- Los instrumentos se tocan con fluidsynth y el banco MuseScore_General (licencia MIT). Los giros y
+  el viento salen de numpy.
+- Pequeñas variaciones de tiempo y de fuerza, para que no suene a máquina. En la Après-ski, las
+  corcheas van largas y cortas (swing).
+- Reverb por convolución (de 1,6 a 2,2 s). El eco se oye sobre todo en la celesta de la Telesilla
+  y en la guitarra eléctrica de la Pista azul.
+
+**Comprobado:**
+
+- Ninguna nota larga en tiempo fuerte cae fuera del acorde, salvo las tensiones habituales.
+- Volumen de cada parte respecto a la mezcla, en LU:
+
+  | | Melodía | Acompañamiento | Bajo | Batería | Fondo | Esquí |
+  |---|---|---|---|---|---|---|
+  | S1 | vibráfono −6,6 y celesta −9,6 | guitarra −5,1 | −5,6 | −8,6 | cuerdas −11,1 | giros −15,6 y viento −22,6 |
+  | S2 | vibráfono −7,1 y glockenspiel −10,6 | guitarra eléctrica −7,6, acústica −8,6 y piano eléctrico −10,6 | −5,6 | −7,6 | cuerdas −12,1 (solo en B2) | giros −18,1 |
+  | S3 | marimba −6,0 y pizzicato −10,5 | guitarra −5,5 y piano eléctrico −8,0 | −5,0 | −7,5 | — | cascabeles, dentro de la batería |
+
+  Los giros suenan poco rato, así que su volumen se mide solo mientras suenan.
+- Con ffmpeg (`ebur128`): −18,0 LUFS (la S3, −18,1), picos de −3,6 a −2,3 dBTP y LRA de 2,4 a
+  4,9 LU.
+- Agudo (3–8 kHz respecto a 300–3000 Hz): Telesilla −16,1 dB, Pista azul −14,6 y Après-ski −18,5,
+  como las versiones de la 1 (de −18 a −15). Queda sitio para los efectos. Los cascabeles van bajos: de
+  8 a 16 kHz, entre −22 y −29 dB.
+- En el altavoz de un móvil (simulado con un paso alto fuerte en 400 Hz):
+  - el bajo eléctrico se oye algo, de −13 a −16 LU;
+  - en la Telesilla y la Après-ski, la melodía queda menos de 2 dB por encima del acompañamiento;
+  - en la Pista azul queda unos 3 dB por debajo de la guitarra eléctrica, que lleva el arpegio.
+
+**Tamaño en el juego** (solo el bucle, Ogg calidad 0):
+
+| | Estéreo | Mono |
+|---|---|---|
+| S1 | 565 KB | 436 KB |
+| S2 | 595 KB | 469 KB |
+| S3 | 510 KB | 405 KB |
+
+Con los efectos (unos 190 KB) caben dos piezas en estéreo, por ejemplo una para el juego normal y
+otra para la Gran Estación: de 1,2 a 1,3 MB de los 1,5 MB.
+
+Las preguntas:
+
+1. ¿Cuál te gusta: S1 Telesilla, S2 Pista azul o S3 Après-ski? Pueden ser dos: una para el juego
+   normal y otra para la Gran Estación.
+2. ¿Dejo los giros de esquís y el viento dentro de la música, o los quito para que no se confundan
+   con los efectos del juego?
+3. ¿Y los cascabeles: así, más bajos o fuera?
