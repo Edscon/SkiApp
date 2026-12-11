@@ -1,7 +1,8 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 5: hay que
-escuchar tres piezas pop pensadas en el esquí, hechas como bucle de fondo, y elegir (apartado 14).
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 6: hay que
+escuchar las versiones dance de las tres piezas de esquí, hechas como bucle de fondo, y elegir
+(apartado 15).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -888,3 +889,85 @@ Las preguntas:
 2. ¿Dejo los giros de esquís y el viento dentro de la música, o los quito para que no se confundan
    con los efectos del juego?
 3. ¿Y los cascabeles: así, más bajos o fuera?
+
+## 15. Parada 6: versión dance
+
+Las piezas de esquí eran «demasiado tranquilas»: se pidió más marcha, al estilo de una radio de
+música dance. Hay una versión dance de cada una. Mantienen sus acordes y sus melodías, pero a
+tempo de baile y con bombo en cada pulso. El bajo y los acordes bajan un momento con cada bombo y
+vuelven a subir: es el «bombeo» típico del dance. Antes de cada parte fuerte hay una subida.
+
+| | Archivo | Estilo | Qué suena |
+|---|---|---|---|
+| D1 | `parada6_D1_telesilla_house.ogg` | House melódico, 124 ppm | Las melodías de la 1. Bajo a contratiempo, colchón de supersierra (varias sierras desafinadas), pluck en semicorcheas y la campana de la 1. En la parte fuerte, acordes cortos a contratiempo y la melodía troceada en ritmo 3-3-2 |
+| D2 | `parada6_D2_pista_azul_dance.ogg` | Dance de radio, 128 ppm | La estrofa que baja en cascada es el gancho de la parte fuerte, y el estribillo que sube despacio es la subida (8 compases, con redoble y el último sin bombo). Giros de esquís en cada compás de la entrada; en la parte fuerte, acordes en 3-3-2 y el bajo rodando en semicorcheas |
+| D3 | `parada6_D3_apres_ski_disco.ogg` | Disco house, 122 ppm | Bajo en octavas, guitarra funky en semicorcheas, palmas, pandereta, cuerdas en los estribillos y la melodía de la Après-ski en pluck con la marimba. Las semicorcheas van un poco arrastradas |
+
+**Hechas como bucle de juego:** 40 compases cada una (de 1:15 a 1:19).
+
+| | Partes |
+|---|---|
+| D1 | Entrada (sin melodía), B1, A1 con la subida, y dos partes fuertes (B2 y A2) |
+| D2 | Entrada (sin melodía), A1, B1 (la subida), y dos partes fuertes (A2 y B2) |
+| D3 | Entrada (sin melodía), A1, B1 con una subida corta, A2 y B2 con todo |
+
+Al final de cada vuelta, una bajada de ruido lleva otra vez a la entrada, que empieza con un plato.
+El archivo para escuchar añade los dos primeros compases de la vuelta siguiente, con un fundido.
+
+**Lo que suena a esquí:** el «fsss» de nieve que acaba justo en la parte fuerte (un esquí que
+frena en seco), los giros de esquís de la entrada de la Pista azul y los cascabeles. Se pueden
+quitar si se confunden con los efectos del juego.
+
+**Cómo están hechas:**
+
+- Melodías y acordes de las paradas 4b y 5, escritos en el script; no copian nada. La melodía
+  troceada repite las mismas notas en el ritmo 3-3-2. Si un golpe cae en otro acorde y la nota no
+  es de ese acorde, se salta.
+- Con numpy: bombo, palmas, caja, charles, platos, subidas, el golpe grave, la supersierra, el
+  bajo, los pluck y la campana. Con fluidsynth y el banco MuseScore_General (licencia MIT):
+  cascabeles, pandereta, guitarra, cuerdas y marimba.
+- El bombo lleva un golpe seco y un clic además del grave. Sin eso, en el altavoz de un móvil no
+  se oía (de −26 a −30 LU respecto a la mezcla); ahora se queda en −15 a −19 LU.
+- Reverb por convolución de 1,5 a 1,6 s y eco de corchea con puntillo.
+
+**Comprobado:**
+
+- Ninguna nota larga en tiempo fuerte cae fuera del acorde, tampoco en la melodía troceada.
+- Volumen de cada parte respecto a la mezcla, en LU:
+
+  | | Bombo | Bajo | Melodía | Acordes | Palmas | Charles | Cascabeles |
+  |---|---|---|---|---|---|---|---|
+  | D1 | −5,6 | −7,1 | −6,6 y −10,6 | −9,1 (cortos) y −11,1 (colchón) | −12,1 | −16,1 | −20,1 |
+  | D2 | −5,6 | −6,6 | −6,1 y −10,6 | −8,6 (cortos) y −11,1 (colchón) | −11,6 | −16,1 | −20,1 |
+  | D3 | −6,0 | −6,0 | −6,5 y marimba −10,0 | −10,5, guitarra −11,5 y cuerdas −11,5 | −11,5 | −16,5 | −20,0 |
+
+- Con ffmpeg (`ebur128`): −18,0 LUFS (la D1, −18,1), picos de −5,1 a −4,0 dBTP y LRA de 3,0 a
+  3,8 LU. La entrada va unos 3 LU por debajo de la parte fuerte.
+- Grave (40–100 Hz respecto a 300–3000 Hz): de +1,1 a +2,4 dB, unos 6 dB más que las piezas
+  tranquilas (−4,7).
+- Agudo (3–8 kHz): de −14,9 a −13,8 dB, algo más brillante que las piezas tranquilas (de −18,5 a
+  −14,6) pero sin pasar de −13,5. Sigue quedando sitio para los efectos.
+- En el altavoz de un móvil (simulado con un paso alto fuerte en 400 Hz):
+  - el bombo se queda en −15 a −19 LU y el bajo en −13 a −16 LU;
+  - la melodía queda, como mucho, unos 3 dB por encima del acompañamiento.
+- En mono (el altavoz de muchos móviles) pierde 0,4–0,5 dB: no se anula nada.
+
+**Tamaño en el juego** (solo el bucle, Ogg calidad 0):
+
+| | Estéreo | Mono |
+|---|---|---|
+| D1 | 598 KB | 474 KB |
+| D2 | 597 KB | 472 KB |
+| D3 | 603 KB | 484 KB |
+
+Con los efectos (unos 190 KB) caben dos en estéreo: unos 1,4 MB de los 1,5 MB.
+
+**Para no cansar.** Con tanta marcha, un bucle cansa antes. En el juego la música irá a −23 LUFS
+y tendrá su ajuste de volumen. Si aun así cansa, se puede alternar con una pieza tranquila, por
+ejemplo una de cada estilo.
+
+Las preguntas:
+
+1. ¿Cuál te gusta: D1 house melódico, D2 dance de radio o D3 disco house?
+2. ¿Así de marcha, más o algo menos?
+3. ¿Dejo la subida y la parte fuerte en cada vuelta, o mejor un bucle más plano, sin subida?

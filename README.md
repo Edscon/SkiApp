@@ -1873,6 +1873,14 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
 
   Los giros de esquís y el viento son ruido filtrado con numpy, y se pueden quitar si se confunden
   con los efectos del juego. Ver [docs/audio.md](docs/audio.md), apartado 14.
+- **Parada 6:** eran «demasiado tranquilas»: se pidió más marcha, al estilo de una radio de música
+  dance. Hay una versión dance de cada pieza, con sus mismas melodías:
+  - **D1 Telesilla:** house melódico, 124 ppm;
+  - **D2 Pista azul:** dance de radio, 128 ppm, con subida y parte fuerte;
+  - **D3 Après-ski:** disco house, 122 ppm.
+
+  Las tres llevan bombo en cada pulso, también audible en el móvil, y bajo y acordes que respiran
+  con el bombo. Ver [docs/audio.md](docs/audio.md), apartado 15.
 
 ## Limitaciones conocidas
 
