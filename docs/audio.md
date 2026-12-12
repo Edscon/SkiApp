@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** elegida la D1a-2 (apartado 17), en un bucle que empalma sin corte. Fases 1 a 3 hechas:
-el motor, los ajustes y los sonidos ya están en la app (apartado 18).
+**Estado:** elegida la D1a-2 (apartado 17), en un bucle que empalma sin corte. Fases 1 a 4 hechas:
+el motor, los ajustes y los sonidos ya están en la app, comprobados (apartado 18).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -1201,4 +1201,41 @@ quita. `SoundFilesTest` comprueba:
 **No va el ambiente** (viento y gente de la estación). Con la música dance de fondo apenas se
 oiría, y sería una capa más que cansa. Si se quiere, iría bajo el interruptor de «Música»
 (apartado 7).
+
+### Fase 4: las comprobaciones
+
+Dos órdenes miden los archivos de la app con `ebur128` de ffmpeg, sin generarlos ni cambiarlos.
+Tardan unos segundos y salen con error si algo falla:
+
+```bash
+python3 tools/sound/effects.py --check
+```
+
+```bash
+python3 tools/sound/music.py --check-file
+```
+
+- **Efectos:** cada uno a medio LU de su sonoridad, con el pico por debajo de −1 dBTP. Los 19,
+  bien (la tabla de la fase 3).
+- **Música:**
+  - 3 587 797 muestras, las justas;
+  - −23,1 LUFS, con el pico a −10,0 dBTP y un rango de 2,2 LU;
+  - el empalme, comparado con los otros 39 inicios de compás (en todos entra el bombo): el salto
+    entre muestras queda en el percentil 72 y el cambio de espectro en 10 ms, en el 39. En
+    agudos, 1,1 dB sobre la mediana: no hay clic.
+
+**`AndroidAudioTest`** (Robolectric, con los archivos de la app; SoundPool y MediaPlayer son de
+mentira, pero se ve qué se les pide):
+
+- Un efecto no suena hasta que está cargado. Después suena una vez, con su prioridad y la
+  velocidad en ×2 como mucho. Tras soltarlo, no suena nada.
+- La música pide el foco, entra con un fundido y deja el segundo reproductor preparado detrás.
+  Un aviso grande la baja a la mitad (6 dB) y luego vuelve. Al apagarla sale con un fundido y se
+  pausa.
+- Al acabar una vuelta, el segundo pasa a ser el que suena y se prepara un tercero.
+- Al soltarlo se liberan los reproductores y el foco.
+
+Lo que no se puede comprobar aquí es cómo suena en un móvil de verdad: no hay emulador ni
+dispositivo. Hay que escucharlo en uno, sobre todo el empalme (a 1:21) y el volumen de los
+efectos frente a la música.
 

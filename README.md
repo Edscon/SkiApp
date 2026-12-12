@@ -393,6 +393,14 @@ app/src/main/java/com/skiapp/
 │   ├── Camera.kt            Encuadre por zona, zoom out al abrir zonas y llegada a una estación
 │   ├── Geo.kt               Geometría precalculada (curvas de las pistas muestreadas, longitudes)
 │   └── Palette.kt           Paleta del juego
+├── sound/                   Sonido y música
+│   ├── Moment.kt            Lo que pasa en el juego y puede sonar o vibrar
+│   ├── Sfx.kt               Los efectos: prioridad y cuánto bajan la música
+│   ├── Sound.kt             Qué suena y cuándo (sin Android): topes, escala de compras, ajustes, foco y anuncios
+│   ├── MusicLevel.kt        Fundidos y bajada de 6 dB de la música
+│   ├── AudioOut.kt          La interfaz con lo que suena de verdad, y NoAudio
+│   ├── AndroidAudio.kt      SoundPool para los efectos y dos MediaPlayer encadenados para el bucle
+│   └── SoundFiles.kt        El archivo de res/raw de cada sonido
 └── ui/                      Pantalla y componentes Compose
     ├── GameViewModel.kt     Bucle a 10 Hz, StateFlows, autoguardado, offline y acciones
     ├── GameActions.kt       Lo que la interfaz puede pedirle al juego
@@ -408,13 +416,16 @@ app/src/main/java/com/skiapp/
     ├── ProgressSheet.kt     Hoja Progreso: Cristales, cerrar temporada, Gran Estación, logros, ventajas, «Comprar» y récords
     ├── ShopSection.kt       «Comprar»: la oferta de hoy, el ×2, los packs, cómo ha ido la última compra y «Restaurar compras»
     ├── Dialogs.kt           «Mientras no estabas…» (con «Doblar») y Ajustes
+    ├── Feedback.kt          Cada momento suena (Sound) y vibra
     └── …                    Textos, iconos propios y tema
 ```
 
 Los tests están en `app/src/test` (JVM, con el `AdService` y la tienda falsos) y `app/src/uiTest` (solo con
 `-PuiTests`). En `docs/` están el balance ([balance.md](docs/balance.md)), la guía para Play Console
 ([play-store.md](docs/play-store.md)), el borrador de la política de privacidad
-([privacidad.md](docs/privacidad.md)) y la tienda con dinero real ([tienda.md](docs/tienda.md)).
+([privacidad.md](docs/privacidad.md)), la tienda con dinero real ([tienda.md](docs/tienda.md)) y el
+sonido ([audio.md](docs/audio.md)). Los scripts que generan la música y los efectos están en
+`tools/sound`.
 
 ## Modelo de datos
 
@@ -435,7 +446,7 @@ cambio.
 | `progress` | Lo que dura toda la partida (`Progress`, abajo) |
 | `purchases` | Lo comprado con dinero real (`Purchases`): el ×2, cuántos Cristales se han comprado (vuelven al reiniciar), los tokens de Play ya dados (cada compra se da una sola vez) y el día en que salió la última oferta. Se conserva siempre, también al reiniciar |
 | `lastSeenEpochMs` | Última vez que se vio la partida, para el progreso offline |
-| `vibration`, `notifyFull` | Ajustes: vibración y aviso de estación a tope |
+| `music`, `effects`, `vibration`, `notifyFull` | Ajustes: música, efectos de sonido, vibración y aviso de estación a tope |
 | `notifyAsked` | Si ya se pidió el permiso de los avisos (se pide una sola vez) |
 | `infiniteMoney`, `moneyBeforeInfinite` | Ajuste de la versión de pruebas: dinero infinito, y el dinero que había al encenderlo (vuelve al apagarlo) |
 
@@ -1907,6 +1918,12 @@ commit. La propuesta y la ficha de cada sonido están en [docs/audio.md](docs/au
   - el ambiente no va: con la música de fondo apenas se oiría y cansaría más.
 
   Ver la ficha en [docs/audio.md](docs/audio.md), apartado 18.
+- **Fase 4, las comprobaciones:**
+  - `python3 tools/sound/effects.py --check` y `python3 tools/sound/music.py --check-file` miden
+    los archivos de la app con ffmpeg (sonoridad, picos y el empalme del bucle), en segundos;
+  - `AndroidAudioTest` prueba con Robolectric el sonido de verdad con esos archivos: carga,
+    prioridades, fundidos, la bajada con los avisos, el relevo de reproductores en el bucle y
+    que todo se suelte.
 
 ## Limitaciones conocidas
 
@@ -1936,6 +1953,12 @@ commit. La propuesta y la ficha de cada sonido están en [docs/audio.md](docs/au
 - **El aviso de estación a tope, sin probar en un móvil.** La alarma, el aviso y su permiso se
   prueban con Robolectric. Conviene comprobar en un móvil que llega, y el permiso con Android 13 o
   más.
+- **El sonido, sin oír en un móvil.** Los archivos se han medido con ffmpeg y el código se prueba
+  con Robolectric, donde SoundPool y MediaPlayer no suenan. En un móvil conviene escuchar:
+  - el empalme del bucle (a 1:21);
+  - el volumen de los efectos frente a la música;
+  - que la música se pare con una llamada, con otra app de música y durante un anuncio, y que
+    vuelva después.
 - **La copia de seguridad, sin probar en un móvil.** `BackupRulesTest` lee las reglas y comprueba
   que solo entra el archivo de la partida. Que Android la guarde y la devuelva se comprueba en un
   móvil con `adb shell bmgr backupnow com.skiapp`, desinstalando e instalando de nuevo.

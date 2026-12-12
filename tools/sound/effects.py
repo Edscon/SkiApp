@@ -9,6 +9,7 @@ Desde la raíz del repo:
     python3 tools/sound/effects.py              # escribe app/src/main/res/raw/sfx_*.ogg
     python3 tools/sound/effects.py --wav DIR    # y además un WAV de cada uno, para escucharlo
     python3 tools/sound/effects.py --out DIR    # los .ogg en otra carpeta, para probar
+    python3 tools/sound/effects.py --check      # solo mide los de la app (sale con error si alguno falla)
 """
 import argparse
 import json
@@ -146,7 +147,8 @@ def clonc(seed=0):
     f = 150.0 + 70.0 * np.exp(-t / 0.01)
     body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.06)
     knock = S.norm(S.fft_filter(noise(0.35, seed), S.bp_gain(900.0, 1.2))) * np.exp(-t / 0.012)
-    ping = 0.2 * np.sin(2 * np.pi * 1320.0 * t) * np.exp(-t / 0.05) + 0.1 * np.sin(2 * np.pi * 2110.0 * t) * np.exp(-t / 0.03)
+    ping = (0.2 * np.sin(2 * np.pi * 1320.0 * t) * np.exp(-t / 0.05)
+            + 0.1 * np.sin(2 * np.pi * 2110.0 * t) * np.exp(-t / 0.03))
     x = body + 0.45 * knock + ping
     return S.end_fade(x * np.clip(t / 0.001, 0, 1), 0.02)
 
@@ -291,17 +293,18 @@ def zone():
 
 def season():
     """Temporada nueva: re menor, sol y do (como la zona, un poco más grande) y un golpe al llegar."""
-    return cadence([(0.0, 0.3, (50, 57, 60, 65)), (0.3, 0.3, (43, 55, 59, 62, 67)), (0.6, 1.0, (48, 55, 60, 64, 67, 72))],
-                   [(0.0, 77, 0.6), (0.15, 81, 0.6), (0.3, 79, 0.65), (0.45, 83, 0.65), (0.6, 84, 0.85), (0.68, 88, 0.7),
-                    (0.76, 91, 0.7)], total=2.0, landing=0.6)
+    chords = [(0.0, 0.3, (50, 57, 60, 65)), (0.3, 0.3, (43, 55, 59, 62, 67)), (0.6, 1.0, (48, 55, 60, 64, 67, 72))]
+    phrase = [(0.0, 77, 0.6), (0.15, 81, 0.6), (0.3, 79, 0.65), (0.45, 83, 0.65), (0.6, 84, 0.85), (0.68, 88, 0.7),
+              (0.76, 91, 0.7)]
+    return cadence(chords, phrase, total=2.0, landing=0.6)
 
 
 def station():
     """Estación nueva, la más grande: una subida, un golpe con el acorde entero y una cascada."""
     out = silence(2.0)
     place(out, riser(0.45, seed=12), 0.0, 0.3)
-    big = cadence([(0.45, 1.05, (48, 55, 60, 64, 67, 72, 76))],
-                  [(0.45 + 0.06 * k, m, 0.75) for k, m in enumerate((79, 84, 88, 91, 96))], total=2.0, landing=0.45, wet=0.0)
+    cascade = [(0.45 + 0.06 * k, m, 0.75) for k, m in enumerate((79, 84, 88, 91, 96))]
+    big = cadence([(0.45, 1.05, (48, 55, 60, 64, 67, 72, 76))], cascade, total=2.0, landing=0.45, wet=0.0)
     out += big[: len(out)]
     return room(out, wet=0.32, seconds=1.8)
 
@@ -356,12 +359,33 @@ def render(fn, target):
     return S.normalize(trim(x), target, key="Mmax", ceiling=-1.5)
 
 
+# Lo que se da por bueno al medir: la sonoridad, a medio LU de la buscada, y el pico verdadero.
+TOLERANCE_LU = 0.5
+MAX_TP = -1.0
+
+
+def check(folder):
+    """Mide los .ogg de [folder] con ebur128, sin generarlos: True si todos cumplen."""
+    ok = True
+    for name, _, target in EFFECTS:
+        x = S.decode(os.path.join(folder, name + ".ogg"), channels=1)[:, 0]
+        m = S.measure(x)
+        good = abs(m["Mmax"] - target) <= TOLERANCE_LU and m["TP"] <= MAX_TP
+        ok &= good
+        print(f"{name:18s} Mmax {m['Mmax']:6.1f} (buscada {target:5.1f})  TP {m['TP']:6.1f}  "
+              f"{len(x) / SR:4.2f} s  {'bien' if good else 'MAL'}")
+    return ok
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--wav", help="carpeta donde dejar también un WAV de cada efecto")
     ap.add_argument("--only", help="solo este efecto (nombre del archivo, sin extensión)")
     ap.add_argument("--out", default=RAW, help="carpeta de los .ogg (por defecto, res/raw de la app)")
+    ap.add_argument("--check", action="store_true", help="solo medir los .ogg que ya hay en --out")
     args = ap.parse_args()
+    if args.check:
+        sys.exit(0 if check(args.out) else 1)
     os.makedirs(args.out, exist_ok=True)
     if args.wav:
         os.makedirs(args.wav, exist_ok=True)

@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.RawRes
+import androidx.annotation.VisibleForTesting
 
 /**
  * El sonido de verdad, para una pantalla: se crea con ella y se suelta con ella ([release]).
@@ -27,7 +28,8 @@ class AndroidAudio(context: Context) : AudioOut {
     private val manager: AudioManager = app.getSystemService(AudioManager::class.java)
     private val main = Handler(Looper.getMainLooper())
 
-    private val pool: SoundPool = SoundPool.Builder().setMaxStreams(MAX_STREAMS).setAudioAttributes(EFFECTS).build()
+    @VisibleForTesting
+    internal val pool: SoundPool = SoundPool.Builder().setMaxStreams(MAX_STREAMS).setAudioAttributes(EFFECTS).build()
 
     /** El id de SoundPool de cada efecto (0, sin archivo) y si ya se ha cargado. */
     private val samples = IntArray(Sfx.entries.size)
@@ -159,7 +161,7 @@ private val MUSIC: AudioAttributes = AudioAttributes.Builder()
  * La música en bucle, sin hueco al dar la vuelta: dos MediaPlayer encadenados con
  * [MediaPlayer.setNextMediaPlayer]. Cuando uno acaba, el siguiente empieza en el mismo instante;
  * mientras suena, se prepara el de después. (Con `setLooping`, al acabar vuelve a buscar el
- * principio y en muchos móviles se oye un hueco.)
+ * principio, y en algunos móviles se oye un hueco.)
  */
 private class MusicLoop(private val context: Context, @RawRes private val res: Int) {
     private var current: MediaPlayer? = null

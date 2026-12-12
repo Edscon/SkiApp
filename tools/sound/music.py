@@ -5,6 +5,7 @@ Uso, desde la raíz del repo (necesita numpy y ffmpeg; tarda 2–3 min):
     python3 tools/sound/music.py                # escribe app/src/main/res/raw/music_loop.ogg
     python3 tools/sound/music.py --check        # además mide el bucle, el empalme y los niveles
     python3 tools/sound/music.py --listen x.ogg  # tres vueltas seguidas para escuchar el empalme
+    python3 tools/sound/music.py --check-file   # solo mide el archivo de la app, sin generarlo (segundos)
 """
 import argparse
 import os
@@ -483,12 +484,37 @@ def level_report(y, rel, plan, P):
     return out
 
 
+def check_file(path):
+    """Mide el archivo ya hecho, sin generarlo: True si la longitud, el volumen, el pico y el
+    empalme están bien. El empalme no puede destacar entre los inicios de compás (ni salto, ni
+    cambio de espectro, ni clic)."""
+    import json
+    m = S.measure_file(path)
+    seam = seam_report(path)
+    print(json.dumps({"archivo": {k: m[k] for k in ("I", "TP", "LRA")}, "empalme": seam}, ensure_ascii=False,
+                     indent=1))
+    checks = {
+        "longitud justa": seam["muestras"] == seam["esperadas"],
+        "−23 LUFS": abs(m["I"] + 23.0) <= 0.5,
+        "pico ≤ −1 dBTP": m["TP"] <= -1.0,
+        "salto como un compás": seam["salto"]["percentil_entre_compases"] <= 95.0,
+        "espectro como un compás": seam["flujo_10ms"]["percentil_entre_compases"] <= 95.0,
+        "sin clic": seam["agudos_2ms"]["empalme_db_sobre_mediana_compases"] <= 3.0,
+    }
+    for k, v in checks.items():
+        print(f"{k}: {'bien' if v else 'MAL'}")
+    return all(checks.values())
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default=OUT)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--check-file", action="store_true", help="solo medir el archivo de --out, sin generarlo")
     ap.add_argument("--listen", help="tres vueltas del archivo del juego, a −18 LUFS, para escuchar")
     a = ap.parse_args()
+    if a.check_file:
+        sys.exit(0 if check_file(a.out) else 1)
     t0 = time.time()
     y, rel, plan, P = build()
     bad = check_notes(P.checks)
