@@ -1924,6 +1924,8 @@ commit. La propuesta y la ficha de cada sonido están en [docs/audio.md](docs/au
   - `AndroidAudioTest` prueba con Robolectric el sonido de verdad con esos archivos: carga,
     prioridades, fundidos, la bajada con los avisos, el relevo de reproductores en el bucle y
     que todo se suelte.
+- **Fase 5, la APK:** la optimizada pesa 5,02 MB, 0,82 MB más que antes (el tope era 1,5 MB). Los
+  sonidos van dentro sin comprimir, como los leen MediaPlayer y SoundPool.
 
 ## Limitaciones conocidas
 

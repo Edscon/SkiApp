@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** elegida la D1a-2 (apartado 17), en un bucle que empalma sin corte. Fases 1 a 4 hechas:
-el motor, los ajustes y los sonidos ya están en la app, comprobados (apartado 18).
+**Estado:** elegida la D1a-2 (apartado 17), en un bucle que empalma sin corte. Las cinco fases,
+hechas: el juego suena (apartado 18). Falta escucharlo en un móvil.
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -1238,4 +1238,13 @@ mentira, pero se ve qué se les pide):
 Lo que no se puede comprobar aquí es cómo suena en un móvil de verdad: no hay emulador ni
 dispositivo. Hay que escucharlo en uno, sobre todo el empalme (a 1:21) y el volumen de los
 efectos frente a la música.
+
+### Fase 5: la APK
+
+- La APK optimizada (R8) pesa 5,02 MB: 0,82 MB más que la anterior (4,16 MB). El tope era 1,5 MB.
+- Lleva los 20 archivos de sonido sin comprimir, que es como MediaPlayer y SoundPool los leen
+  del APK. R8 acorta el nombre de cada archivo, pero el recurso conserva el suyo
+  (`raw/music_loop`, `raw/sfx_tap_1`…) y ninguno se queda fuera al recortar.
+- Para probarla en un móvil va firmada con la clave de depuración. La de publicación sigue
+  saliendo sin firmar.
 
