@@ -59,6 +59,10 @@ import com.skiapp.engine.Purchase
 import com.skiapp.engine.Unlocks
 import com.skiapp.engine.Weather
 import com.skiapp.render.Selection
+import com.skiapp.sound.FakeAudio
+import com.skiapp.sound.NoAudio
+import com.skiapp.sound.Sfx
+import com.skiapp.sound.Sound
 import com.skiapp.ui.theme.SkiTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -192,13 +196,14 @@ class GameScreenTest {
         notice: Notice? = null,
         ads: AdService = NoAds,
         testBuild: Boolean = true,
+        sound: Sound = Sound(NoAudio),
     ) {
         compose.setContent {
             SkiTheme {
                 GameScreen(
                     game.state, Economy.of(game.state), game,
                     initialTab = tab, initialSelection = selection, offline = game.offline, notice = notice, ads = ads,
-                    testBuild = testBuild,
+                    testBuild = testBuild, sound = sound,
                 )
             }
         }
@@ -864,6 +869,91 @@ class GameScreenTest {
         show(FakeGame(snowing), notice = Notice.SnowStarted)
         repeat(40) { compose.mainClock.advanceTimeByFrame() }
         compose.onRoot().captureRoboImage(File(dir, "pantalla_20_nevada.png").path)
+    }
+
+    // --- Sonido, con el AudioOut falso ---
+
+    /** Reloj del sonido (ms): el test lo mueve a mano. */
+    private var now = 0L
+    private val audio = FakeAudio()
+
+    /** El sonido de la pantalla, con la app delante y la partida leída. */
+    private val sound = Sound(audio, clock = { now }).apply {
+        foreground(true)
+        settings(effects = true, music = true)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `la Taquilla y las compras suenan, cada una con lo suyo`() {
+        val game = FakeGame(GameEngine.newGame())
+        show(game, sound = sound)
+        val mountain = compose.onNodeWithContentDescription(context.getString(R.string.a11y_mountain))
+        repeat(4) {
+            mountain.performCustomAccessibilityActionWithLabel(context.getString(R.string.a11y_sell))
+            now += 300
+        }
+        compose.onNodeWithText(context.getString(R.string.action_buy)).performClick()
+        assertEquals(1, game.state.generatorCount("taquillero"))
+        assertEquals(Sfx.TAPS + Sfx.BUY_FLOW, audio.sfx)
+        assertTrue("la música suena", audio.music)
+    }
+
+    @Test
+    fun `llegar a 10 taquilleros suena con un brillo encima`() {
+        val game = FakeGame(GameEngine.newGame().copy(money = 1e6, generators = mapOf("taquillero" to 9), introSeen = true))
+        show(game, sound = sound)
+        compose.onNodeWithText(context.getString(R.string.action_buy)).performClick()
+        compose.waitForIdle()
+        assertEquals(10, game.state.generatorCount("taquillero"))
+        assertEquals(listOf(Sfx.BUY_FLOW, Sfx.MILESTONE), audio.sfx)
+    }
+
+    @Test
+    fun `la ficha de un remonte suena a mejorar remonte`() {
+        val game = FakeGame(liftBottleneck())
+        val cost = GameEngine.quoteLift(game.state, "debutantes").cost
+        show(game, selection = Selection.Lift("debutantes"), sound = sound)
+        compose.onNodeWithText(context.getString(R.string.detail_button, context.getString(R.string.action_upgrade), Fmt.money(cost)))
+            .performClick()
+        assertEquals(listOf(Sfx.LIFT), audio.sfx)
+    }
+
+    @Test
+    fun `abrir la zona no suena a comprar, porque suena su aviso`() {
+        val game = FakeGame(zoneReady())
+        show(game, ShopTab.LIFTS, sound = sound)
+        compose.onNodeWithText(context.getString(R.string.action_unlock_zone)).performClick()
+        assertEquals(2, game.state.zone)
+        assertTrue(audio.played.isEmpty())
+    }
+
+    @Test
+    fun `un aviso suena al salir en pantalla y baja la musica`() {
+        show(FakeGame(zoneReady()), notice = Notice.ZoneOpened(2, 600.0, record = false), sound = sound)
+        compose.waitForIdle()
+        assertEquals(listOf(Sfx.ZONE), audio.sfx)
+        assertEquals(listOf(Sfx.ZONE.duckMillis), audio.ducks)
+    }
+
+    @Test
+    fun `la oferta con un dialogo abierto ni sale ni suena, y el resumen al volver si`() {
+        show(FakeGame(zoneReady(), offlineReport()), notice = Notice.Offer, sound = sound)
+        compose.waitForIdle()
+        assertEquals(listOf(Sfx.OFFLINE), audio.sfx)
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun `con los efectos apagados la Taquilla y las compras no suenan`() {
+        sound.settings(effects = false, music = true)
+        val game = FakeGame(GameEngine.newGame())
+        show(game, sound = sound)
+        val mountain = compose.onNodeWithContentDescription(context.getString(R.string.a11y_mountain))
+        repeat(4) { mountain.performCustomAccessibilityActionWithLabel(context.getString(R.string.a11y_sell)) }
+        compose.onNodeWithText(context.getString(R.string.action_buy)).performClick()
+        assertEquals(1, game.state.generatorCount("taquillero"))
+        assertTrue(audio.played.isEmpty())
     }
 
     // --- Anuncios recompensados, con el AdService falso ---

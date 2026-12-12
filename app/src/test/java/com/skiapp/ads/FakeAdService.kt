@@ -14,6 +14,10 @@ class FakeAdService(
 ) : AdService {
     override val ready = MutableStateFlow(ready)
     override val privacyOptions = MutableStateFlow(privacy)
+
+    /** Hay un anuncio en pantalla: lo pone el test a mano. */
+    override val showing = MutableStateFlow(false)
+
     var started = 0
         private set
     /** Veces que se ha mirado la privacidad sin arrancar los anuncios. */

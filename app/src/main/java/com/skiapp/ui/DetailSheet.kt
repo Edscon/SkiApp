@@ -56,6 +56,7 @@ import com.skiapp.render.Geo
 import com.skiapp.render.Palette
 import com.skiapp.render.Selection
 import com.skiapp.render.SkierSim
+import com.skiapp.sound.Moment
 import com.skiapp.ui.theme.Tabular
 
 /**
@@ -70,7 +71,7 @@ fun DetailSheet(
     eco: Economy,
     sim: SkierSim?,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -93,7 +94,7 @@ fun DetailSheet(
 // ---------------------------------------------------------------------------------- Fichas
 
 @Composable
-private fun LiftDetail(id: String, state: GameState, eco: Economy, sim: SkierSim?, actions: GameActions, onBought: () -> Unit) {
+private fun LiftDetail(id: String, state: GameState, eco: Economy, sim: SkierSim?, actions: GameActions, onBought: (Moment) -> Unit) {
     val st = state.station
     val slot = st.map.lift(id)
     val level = state.liftLevel(id)
@@ -147,12 +148,12 @@ private fun LiftDetail(id: String, state: GameState, eco: Economy, sim: SkierSim
         money = state.money,
         enabled = q.affordable && blocked == null,
         blockedReason = blocked,
-        onClick = { if (actions.buyLift(id)) onBought() },
+        onClick = { if (actions.buyLift(id)) onBought(Moment.LIFT) },
     )
 }
 
 @Composable
-private fun SlopeDetail(id: String, state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit) {
+private fun SlopeDetail(id: String, state: GameState, eco: Economy, actions: GameActions, onBought: (Moment) -> Unit) {
     val st = state.station
     val slot = st.map.slope(id)
     val level = state.slopeLevel(id)
@@ -198,12 +199,12 @@ private fun SlopeDetail(id: String, state: GameState, eco: Economy, actions: Gam
         money = state.money,
         enabled = q.affordable && blocked == null,
         blockedReason = blocked,
-        onClick = { if (actions.buySlope(id, BuyMode.ONE)) onBought() },
+        onClick = { if (actions.buySlope(id, BuyMode.ONE)) onBought(Moment.BUY_SLOPES) },
     )
 }
 
 @Composable
-private fun ServiceDetail(id: String, state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit) {
+private fun ServiceDetail(id: String, state: GameState, eco: Economy, actions: GameActions, onBought: (Moment) -> Unit) {
     val def = state.station.service(id)
     val count = state.serviceCount(id)
     val q = GameEngine.quoteService(state, id, BuyMode.ONE)
@@ -220,12 +221,12 @@ private fun ServiceDetail(id: String, state: GameState, eco: Economy, actions: G
         money = state.money,
         enabled = q.affordable && GameEngine.serviceAvailable(state, id),
         blockedReason = null,
-        onClick = { if (actions.buyService(id, BuyMode.ONE)) onBought() },
+        onClick = { if (actions.buyService(id, BuyMode.ONE)) onBought(Moment.BUY_SERVICES) },
     )
 }
 
 @Composable
-private fun ZoneDetail(zone: Int, state: GameState, eco: Economy, actions: GameActions, onBought: () -> Unit, onDismiss: () -> Unit) {
+private fun ZoneDetail(zone: Int, state: GameState, eco: Economy, actions: GameActions, onBought: (Moment) -> Unit, onDismiss: () -> Unit) {
     val st = state.station
     val def = st.zone(zone)
     val current = st.zone(state.zone)
@@ -244,7 +245,7 @@ private fun ZoneDetail(zone: Int, state: GameState, eco: Economy, actions: GameA
         blockedReason = if (reachable) null else stringResource(R.string.requires_zone, stringResource(ContentNames.zone(st, zone - 1))),
         onClick = {
             if (actions.unlockZone()) {
-                onBought()
+                onBought(Moment.OPEN)
                 onDismiss()
             }
         },

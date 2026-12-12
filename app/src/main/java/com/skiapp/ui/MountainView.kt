@@ -1,6 +1,5 @@
 package com.skiapp.ui
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.material.icons.Icons
@@ -26,7 +25,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -84,7 +82,6 @@ fun MountainView(
     // «+5 €») llega como mucho a 1,15×, como la del HUD: más grande, tapa la escena.
     val textMeasurer = rememberCappedTextMeasurer(cacheSize = 48)
     val icons = rememberSceneIcons()
-    val view = LocalView.current
     val resources = LocalResources.current
     val currentOnTicketTap by rememberUpdatedState(onTicketTap)
     val currentOnSelect by rememberUpdatedState(onSelect)
@@ -128,8 +125,6 @@ fun MountainView(
 
     fun sell(screen: Offset?) {
         val value = currentOnTicketTap()
-        val s = ui.state
-        if (s != null && s.vibration) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         sim.spawnFromTap()
         ui.lastTapTime = sim.time
         val f = floaters.firstOrNull { !it.active } ?: floaters.minBy { it.start }

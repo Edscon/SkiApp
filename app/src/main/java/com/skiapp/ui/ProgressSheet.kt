@@ -70,6 +70,7 @@ import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
 import com.skiapp.engine.Progress
 import com.skiapp.render.Palette
+import com.skiapp.sound.Moment
 import com.skiapp.ui.theme.Tabular
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -92,7 +93,7 @@ fun ProgressSheet(
     state: GameState,
     eco: Economy,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
     onDismiss: () -> Unit,
     adReady: Boolean = false,
     watch: (onReward: () -> Unit) -> Unit = {},
@@ -135,7 +136,7 @@ fun ProgressSheet(
             AchievementsSection(state, eco)
             SectionTitle(stringResource(R.string.shop_title))
             Text(stringResource(R.string.shop_desc), style = MaterialTheme.typography.bodySmall, color = Palette.Muted)
-            for (def in Balance.perks) PerkRow(def, state, onBuy = { if (actions.buyPerk(def.id)) onBought() })
+            for (def in Balance.perks) PerkRow(def, state, onBuy = { if (actions.buyPerk(def.id)) onBought(Moment.BUY_PERK) })
             Column(Modifier.onPlaced { shopTop = it.positionInParent().y.roundToInt() }) {
                 SectionTitle(stringResource(R.string.buy_title))
                 BuySection(state, shop, onBuy = onBuyProduct, onRestore = actions::restorePurchases)
@@ -150,13 +151,13 @@ fun ProgressSheet(
             adCrystals = if (adReady) GameEngine.seasonCrystals(state, adBonus = true) else null,
             onConfirm = {
                 confirmMove = false
-                if (actions.moveToNextStation()) onBought()
+                if (actions.moveToNextStation()) onBought(Moment.OPEN)
             },
             onAd = {
                 watch {
                     if (actions.moveToNextStation(adBonus = true)) {
                         confirmMove = false
-                        onBought()
+                        onBought(Moment.OPEN)
                     }
                 }
             },
@@ -169,13 +170,13 @@ fun ProgressSheet(
             adCrystals = if (adReady) GameEngine.seasonCrystals(state, adBonus = true) else null,
             onConfirm = {
                 confirmClose = false
-                if (actions.closeSeason()) onBought()
+                if (actions.closeSeason()) onBought(Moment.OPEN)
             },
             onAd = {
                 watch {
                     if (actions.closeSeason(adBonus = true)) {
                         confirmClose = false
-                        onBought()
+                        onBought(Moment.OPEN)
                     }
                 }
             },

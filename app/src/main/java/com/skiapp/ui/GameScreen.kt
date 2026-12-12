@@ -1,8 +1,6 @@
 package com.skiapp.ui
 
 import android.Manifest
-import android.os.Build
-import android.view.HapticFeedbackConstants
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,7 +59,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -94,12 +91,23 @@ import com.skiapp.notify.FullReminder
 import com.skiapp.render.Palette
 import com.skiapp.render.Selection
 import com.skiapp.render.SkierSim
+import com.skiapp.sound.Moment
+import com.skiapp.sound.NoAudio
+import com.skiapp.sound.Sound
 import com.skiapp.ui.theme.Tabular
 import kotlinx.coroutines.delay
 
-/** Pantalla conectada al ViewModel. Hasta que se lee la partida guardada solo se ve el cielo. */
+/**
+ * Pantalla conectada al ViewModel. Hasta que se lee la partida guardada solo se ve el cielo (y no
+ * suena nada: la música espera a saber si está encendida).
+ */
 @Composable
-fun GameRoute(vm: GameViewModel, ads: AdService = NoAds, store: Store = NoStore) {
+fun GameRoute(
+    vm: GameViewModel,
+    ads: AdService = NoAds,
+    store: Store = NoStore,
+    sound: Sound = remember { Sound(NoAudio) },
+) {
     val ready by vm.ready.collectAsStateWithLifecycle()
     if (!ready) {
         Box(Modifier.fillMaxSize().background(Palette.Background))
@@ -113,10 +121,12 @@ fun GameRoute(vm: GameViewModel, ads: AdService = NoAds, store: Store = NoStore)
     val products by store.products.collectAsStateWithLifecycle()
     val shopStatus by vm.shopStatus.collectAsStateWithLifecycle()
     val shop = ShopUi(products, shopStatus, vm.today())
+    // Los ajustes de sonido, al leer la partida.
+    LaunchedEffect(sound) { sound.settings(effects = true, music = true) }
     // Al reiniciar o cerrar la temporada, la pantalla se crea de nuevo: simulación, cámara y
     // pestañas desde cero.
     key(generation) {
-        GameScreen(state, eco, vm, offline = offline, notice = notices.firstOrNull(), ads = ads, shop = shop)
+        GameScreen(state, eco, vm, offline = offline, notice = notices.firstOrNull(), ads = ads, shop = shop, sound = sound)
     }
     // La tienda de pruebas (solo en la versión de pruebas) pregunta qué pasa con cada compra.
     if (store is FakeStore) FakeStoreDialog(store)
@@ -136,6 +146,9 @@ fun GameRoute(vm: GameViewModel, ads: AdService = NoAds, store: Store = NoStore)
  *
  * [testBuild] es la versión de pruebas (la de depuración): sus Ajustes dejan encender el dinero
  * infinito. Los de la tienda solo dejan apagarlo.
+ *
+ * Lo que hace el jugador y lo que le pasa a la estación suena y vibra con [Feedback]: la Taquilla y
+ * las compras al tocar; los avisos y el resumen al volver, cuando salen en pantalla.
  */
 @Composable
 fun GameScreen(
@@ -150,6 +163,7 @@ fun GameScreen(
     ads: AdService = NoAds,
     shop: ShopUi = ShopUi(),
     testBuild: Boolean = BuildConfig.DEBUG,
+    sound: Sound = remember { Sound(NoAudio) },
 ) {
     var tab by rememberSaveable { mutableStateOf(initialTab) }
     var expanded by rememberSaveable { mutableStateOf(true) }
@@ -168,12 +182,21 @@ fun GameScreen(
     val best = previews.bestCapacityOffer(state, eco, mode)
     var focus by remember { mutableStateOf<CapacityOffer?>(null) }
     val sim = remember { SkierSim(state.station) }
-    val view = LocalView.current
-    val onBought = {
-        if (state.vibration) {
-            val effect = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
-            view.performHapticFeedback(effect)
-        }
+    val feedback = rememberFeedback(sound, state.vibration)
+    // Cada compra dice qué ha sido: suena con su matiz y vibra.
+    val onBought: (Moment) -> Unit = feedback::moment
+    // Los hitos ×2 de Afluencia (10, 25, 50 y 100): un brillo cuando se llega a uno.
+    val milestones = remember(state.generators) {
+        state.generators.values.sumOf { n -> Balance.MILESTONES.count { n >= it } }
+    }
+    val lastMilestones = remember { intArrayOf(milestones) }
+    LaunchedEffect(milestones) {
+        if (milestones > lastMilestones[0]) feedback.moment(Moment.MILESTONE)
+        lastMilestones[0] = milestones
+    }
+    // Una compra con dinero real hecha ahora en «Comprar».
+    LaunchedEffect(shop.status) {
+        if (shop.status is ShopStatus.Granted) feedback.moment(Moment.PURCHASE)
     }
 
     val activity = LocalActivity.current
@@ -198,6 +221,16 @@ fun GameScreen(
     val context = LocalContext.current
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         actions.setNotify(granted)
+    }
+
+    // La oferta nunca sale encima de una hoja o un diálogo: si llega su turno con uno abierto, se
+    // salta (sigue en «Comprar» hasta medianoche) sin llegar a verse ni a sonar.
+    val summitTip = GameEngine.showsSummitTip(state) && notice == null && offline == null
+    val overlay = showSettings || showProgress || showTurbo || info != null || offline != null || summitTip ||
+        (selection.let { it != null && it != Selection.TicketOffice })
+    val skipOffer = notice == Notice.Offer && overlay
+    if (skipOffer) {
+        LaunchedEffect(notice) { actions.dismissNotice() }
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Background)) {
@@ -228,7 +261,7 @@ fun GameScreen(
                     state = state,
                     eco = eco,
                     selection = selection,
-                    onTicketTap = actions::tapTicket,
+                    onTicketTap = { actions.tapTicket().also { feedback.moment(Moment.TAP) } },
                     onSelect = { selection = it },
                     modifier = Modifier.fillMaxSize(),
                     prewarmSeconds = prewarmSeconds,
@@ -241,7 +274,7 @@ fun GameScreen(
                 SnowLayer(snowing = state.weather.snowing)
                 CloudLayer(
                     cloudLeft = state.weather.cloudLeft,
-                    onCatch = { if (actions.catchCloud()) onBought() },
+                    onCatch = { if (actions.catchCloud()) onBought(Moment.OPEN) },
                 )
                 BottleneckChip(
                     bottleneck = eco.bottleneck,
@@ -261,9 +294,10 @@ fun GameScreen(
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp, start = 16.dp, end = 16.dp),
                 )
                 NoticeBanner(
-                    notice = notice,
+                    notice = if (skipOffer) null else notice,
                     station = state.station,
                     onDone = actions::dismissNotice,
+                    onShow = { n -> n.moment()?.let(feedback::moment) },
                     offerPrice = shop.products[Products.OFFER]?.price,
                     onView = {
                         actions.dismissNotice()
@@ -294,15 +328,6 @@ fun GameScreen(
         }
     }
 
-    // La oferta nunca sale encima de una hoja o un diálogo: si llega su turno con uno abierto, se
-    // salta (sigue en «Comprar» hasta medianoche).
-    val summitTip = GameEngine.showsSummitTip(state) && notice == null && offline == null
-    val overlay = showSettings || showProgress || showTurbo || info != null || offline != null || summitTip ||
-        (selection.let { it != null && it != Selection.TicketOffice })
-    if (notice == Notice.Offer && overlay) {
-        LaunchedEffect(notice) { actions.dismissNotice() }
-    }
-
     val shown = selection
     if (shown != null && shown != Selection.TicketOffice) {
         DetailSheet(shown, state, eco, sim, actions, onBought, onDismiss = { selection = null })
@@ -316,7 +341,7 @@ fun GameScreen(
                 watch {
                     if (actions.grantTurbo()) {
                         showTurbo = false
-                        onBought()
+                        onBought(Moment.REWARD)
                     }
                 }
             },
@@ -369,9 +394,11 @@ fun GameScreen(
         )
     }
     if (offline != null) {
+        // Un acorde de bienvenida al salir el resumen (una vez, aunque luego se doble).
+        LaunchedEffect(Unit) { feedback.moment(Moment.OFFLINE) }
         OfflineDialog(
             report = offline,
-            onDouble = if (canWatch && !offline.doubled) ({ watch { if (actions.doubleOffline()) onBought() } }) else null,
+            onDouble = if (canWatch && !offline.doubled) ({ watch { if (actions.doubleOffline()) onBought(Moment.REWARD) } }) else null,
             onDismiss = {
                 actions.dismissOffline()
                 if (!state.notifyAsked) {
@@ -410,15 +437,16 @@ private fun ProgressButton(news: Boolean, onClick: () -> Unit) {
 }
 
 /**
- * Aviso breve sobre la montaña (récord de zona, temporada nueva…). Se va solo a los pocos
- * segundos; mientras se desvanece conserva el texto. La oferta del día lleva además «Ver» ([onView])
- * y ✕, y se queda 10 s.
+ * Aviso breve sobre la montaña (récord de zona, temporada nueva…). Suena al salir ([onShow]) y se va
+ * solo a los pocos segundos; mientras se desvanece conserva el texto. La oferta del día lleva además
+ * «Ver» ([onView]) y ✕, y se queda 10 s.
  */
 @Composable
 private fun NoticeBanner(
     notice: Notice?,
     station: StationDef,
     onDone: () -> Unit,
+    onShow: (Notice) -> Unit,
     modifier: Modifier = Modifier,
     offerPrice: String? = null,
     onView: () -> Unit = {},
@@ -427,6 +455,7 @@ private fun NoticeBanner(
     if (notice != null) last[0] = notice
     LaunchedEffect(notice) {
         if (notice != null) {
+            onShow(notice)
             delay(
                 when (notice) {
                     Notice.SaveUnreadable -> LONG_NOTICE_MILLIS
@@ -535,6 +564,18 @@ private fun OfferBanner(price: String?, onView: () -> Unit, onClose: () -> Unit)
             }
         }
     }
+}
+
+/** El sonido de cada aviso, al salir en pantalla. La partida ilegible no suena. */
+private fun Notice.moment(): Moment? = when (this) {
+    is Notice.ZoneOpened -> Moment.ZONE
+    is Notice.SeasonStarted -> Moment.SEASON
+    is Notice.StationOpened -> Moment.STATION
+    is Notice.AchievementsEarned -> Moment.ACHIEVEMENT
+    Notice.SnowStarted -> Moment.SNOW
+    Notice.Offer -> Moment.OFFER
+    is Notice.Purchased -> Moment.PURCHASE
+    Notice.SaveUnreadable -> null
 }
 
 private const val NOTICE_MILLIS = 3_500L

@@ -88,6 +88,7 @@ import com.skiapp.engine.Preview
 import com.skiapp.engine.Purchase
 import com.skiapp.engine.Unlocks
 import com.skiapp.render.Palette
+import com.skiapp.sound.Moment
 import com.skiapp.ui.theme.Tabular
 
 /** Pestañas del panel de compras. Las que tienen [key] aparecen cuando el juego las desvela. */
@@ -142,7 +143,7 @@ fun ShopPanel(
     onMode: (BuyMode) -> Unit,
     contentHeight: Dp,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
     modifier: Modifier = Modifier,
     best: CapacityOffer? = null,
     focus: CapacityOffer? = null,
@@ -328,7 +329,7 @@ private fun LazyListScope.flowItems(
     mode: BuyMode,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     val defs = state.station.generators.filter { state.isRevealed(Unlocks.generatorKey(it.id)) }
     items(defs, key = { it.id }) { def -> GeneratorCard(state, eco, def, mode, previews, actions, onBought) }
@@ -358,7 +359,7 @@ private fun GeneratorCard(
     mode: BuyMode,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     val count = state.generatorCount(def.id)
     val q = GameEngine.quoteGenerator(state, def.id, mode)
@@ -380,7 +381,7 @@ private fun GeneratorCard(
         quantity = q.quantity,
         money = state.money,
         affordable = q.affordable,
-        onBuy = { if (actions.buyGenerator(def.id, mode)) onBought() },
+        onBuy = { if (actions.buyGenerator(def.id, mode)) onBought(Moment.BUY_FLOW) },
         income = previews.incomeChange(state, eco, Purchase.Generator(def.id, mode)),
     )
 }
@@ -417,7 +418,7 @@ private fun LazyListScope.liftItems(
     best: CapacityOffer?,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     zoneCard(state)?.let { next -> item(key = "zone") { ZoneCard(state, eco, next, previews, actions, onBought) } }
     items(liftSlots(state), key = { it.id }) { slot ->
@@ -433,7 +434,7 @@ private fun LiftCard(
     best: Boolean,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     val level = state.liftLevel(slot.id)
     val availability = GameEngine.liftAvailability(state, slot.id)
@@ -475,14 +476,14 @@ private fun LiftCard(
         money = state.money,
         affordable = q.affordable,
         locked = availability != Availability.OK,
-        onBuy = { if (actions.buyLift(slot.id)) onBought() },
+        onBuy = { if (actions.buyLift(slot.id)) onBought(Moment.LIFT) },
         best = best,
         income = if (availability == Availability.OK) previews.incomeChange(state, eco, Purchase.Lift(slot.id)) else null,
     )
 }
 
 @Composable
-private fun ZoneCard(state: GameState, eco: Economy, next: ZoneDef, previews: PreviewCache, actions: GameActions, onBought: () -> Unit) {
+private fun ZoneCard(state: GameState, eco: Economy, next: ZoneDef, previews: PreviewCache, actions: GameActions, onBought: (Moment) -> Unit) {
     val current = state.station.zone(state.zone)
     OfferCard(
         icon = Icons.Filled.Landscape,
@@ -500,7 +501,7 @@ private fun ZoneCard(state: GameState, eco: Economy, next: ZoneDef, previews: Pr
         quantity = 1,
         money = state.money,
         affordable = state.money >= next.unlockCost,
-        onBuy = { if (actions.unlockZone()) onBought() },
+        onBuy = { if (actions.unlockZone()) onBought(Moment.OPEN) },
         income = previews.incomeChange(state, eco, Purchase.Zone),
     )
 }
@@ -514,7 +515,7 @@ private fun LazyListScope.slopeItems(
     best: CapacityOffer?,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     items(slopeSlots(state), key = { it.id }) { slot ->
         SlopeCard(state, eco, slot, mode, best.isFor(CapacityKind.SLOPE, slot.id), previews, actions, onBought)
@@ -530,7 +531,7 @@ private fun SlopeCard(
     best: Boolean,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     val level = state.slopeLevel(slot.id)
     val availability = GameEngine.slopeAvailability(state, slot.id)
@@ -569,7 +570,7 @@ private fun SlopeCard(
         money = state.money,
         affordable = q.affordable,
         locked = availability != Availability.OK,
-        onBuy = { if (actions.buySlope(slot.id, mode)) onBought() },
+        onBuy = { if (actions.buySlope(slot.id, mode)) onBought(Moment.BUY_SLOPES) },
         best = best,
         income = if (availability == Availability.OK) previews.incomeChange(state, eco, Purchase.Slope(slot.id, mode)) else null,
     )
@@ -583,7 +584,7 @@ private fun LazyListScope.serviceItems(
     mode: BuyMode,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     val defs = state.station.services.filter { state.isRevealed(Unlocks.serviceKey(it.id)) }
     items(defs, key = { it.id }) { def -> ServiceCard(state, eco, def, mode, previews, actions, onBought) }
@@ -597,7 +598,7 @@ private fun ServiceCard(
     mode: BuyMode,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     val count = state.serviceCount(def.id)
     val q = GameEngine.quoteService(state, def.id, mode)
@@ -619,7 +620,7 @@ private fun ServiceCard(
         money = state.money,
         affordable = q.affordable,
         locked = !available,
-        onBuy = { if (actions.buyService(def.id, mode)) onBought() },
+        onBuy = { if (actions.buyService(def.id, mode)) onBought(Moment.BUY_SERVICES) },
         income = if (available) previews.incomeChange(state, eco, Purchase.Service(def.id, mode)) else null,
     )
 }
@@ -632,7 +633,7 @@ private fun LazyListScope.upgradeItems(
     best: CapacityOffer?,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     val visible = visibleUpgrades(state)
     if (visible.isEmpty()) {
@@ -658,7 +659,7 @@ private fun UpgradeCard(
     best: Boolean,
     previews: PreviewCache,
     actions: GameActions,
-    onBought: () -> Unit,
+    onBought: (Moment) -> Unit,
 ) {
     val cost = GameEngine.upgradeCost(state, def)
     OfferCard(
@@ -673,7 +674,7 @@ private fun UpgradeCard(
         quantity = 1,
         money = state.money,
         affordable = state.money >= cost,
-        onBuy = { if (actions.buyUpgrade(def.id)) onBought() },
+        onBuy = { if (actions.buyUpgrade(def.id)) onBought(Moment.BUY_UPGRADES) },
         best = best,
         income = previews.incomeChange(state, eco, Purchase.Upgrade(def.id)),
     )

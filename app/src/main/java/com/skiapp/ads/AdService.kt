@@ -22,6 +22,12 @@ interface AdService {
     val privacyOptions: StateFlow<Boolean>
 
     /**
+     * Hay un anuncio a pantalla completa (desde que sale hasta que se cierra o falla): mientras tanto,
+     * la música y los efectos del juego se pausan. Su volumen no se toca.
+     */
+    val showing: StateFlow<Boolean>
+
+    /**
      * Pide el consentimiento si hace falta y empieza a cargar anuncios. La pantalla lo llama cuando
      * se desbloquean (nunca al abrir la app por primera vez) y cada vez que se vuelve a la app.
      * Llamarlo otra vez no repite lo que ya está en marcha.
@@ -48,6 +54,7 @@ object NoAds : AdService {
     private val never = MutableStateFlow(false).asStateFlow()
     override val ready: StateFlow<Boolean> = never
     override val privacyOptions: StateFlow<Boolean> = never
+    override val showing: StateFlow<Boolean> = never
     override fun start(activity: Activity) = Unit
     override fun refreshPrivacy(activity: Activity) = Unit
     override fun show(activity: Activity, onReward: () -> Unit) = Unit

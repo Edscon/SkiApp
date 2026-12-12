@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 6c: hay que
-escuchar dos versiones más graves de la D1a y elegir (apartado 17).
+**Estado:** elegida la D1a-2 (apartado 17), en un bucle que empalma sin corte. Fase 1 hecha: el
+motor de sonido ya está en la app, todavía sin archivos (apartado 18).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -1056,3 +1056,46 @@ Las preguntas:
 
 1. ¿Cuál te gusta: D1a-1 (la melodía más grave) o D1a-2 (toda la canción más grave)?
 2. ¿Así de grave, o todavía más?
+
+**Elegida: la D1a-2**, en un bucle cuyo final empalme con el principio sin que se note.
+
+## 18. En la app
+
+### Fase 1: el motor
+
+Lo del apartado 3, ya en el código (paquete `sound`). Todavía no hay archivos de sonido: la app
+sigue en silencio hasta la fase 3.
+
+- **`Moment`**: lo que pasa en el juego y puede sonar o vibrar. Los de la jugada (la Taquilla,
+  comprar en cada pestaña, mejorar un remonte, el premio de un anuncio) suenan al hacerla; los
+  avisos y el resumen al volver, cuando salen en pantalla. `OPEN` (abrir zona, cerrar temporada,
+  estrenar estación, atrapar la nube) solo vibra: suena su aviso, sin el de comprar encima.
+- **`Sound`** decide qué suena y cuándo, sin Android (se prueba en la JVM):
+  - Efectos solo con «Efectos» encendido, la app delante y sin anuncio.
+  - Taquilla y compras con tope: 8 por segundo y 3 a la vez como mucho.
+  - Las compras seguidas (menos de 1,5 s) suben por la escala: do, re, mi y sol.
+  - Los avisos grandes bajan la música 6 dB mientras suenan, y no se repiten si el mismo vuelve a
+    salir antes de 3 s.
+  - La música, con el foco de audio. Si otra app se lo queda, se para hasta la próxima vuelta a la
+    app; si lo pierde un momento (una llamada), sigue al recuperarlo. Si al volver ya suena música
+    de otra app, la del juego no arranca.
+- **`AndroidAudio`**, lo que suena de verdad:
+  - Efectos con SoundPool, cargados al abrir la pantalla; como mucho 8 a la vez.
+  - Música con dos MediaPlayer encadenados (`setNextMediaPlayer`): cuando uno acaba, el otro
+    empieza en el mismo instante. Es el plan B del apartado 3 puesto ya de entrada: con
+    `setLooping` el reproductor vuelve a buscar el principio al acabar, y en algunos móviles eso
+    deja un hueco.
+  - Fundido de entrada de 1,2 s y de salida de 0,4 s, y la bajada de 6 dB (`MusicLevel`).
+- **`Feedback`** (en la pantalla): cada momento pasa por aquí. Suena con `Sound` y vibra como
+  antes, con «Vibración».
+- **Ciclo de vida.** `MainActivity` crea el sonido al abrirse y lo suelta al cerrarse. En segundo
+  plano se pausa todo. Las teclas de volumen mueven el multimedia.
+- **Anuncios.** `AdService.showing` dice cuándo hay uno en pantalla (de
+  `onAdShowedFullScreenContent` a que se cierra o falla). Mientras tanto, música y efectos se
+  pausan. El volumen del anuncio no se toca.
+- **La oferta** que llega con un diálogo abierto ya no asoma un instante: ni se ve ni suena.
+
+Tests: `SoundTest` y `MusicLevelTest` (JVM), y en `GameScreenTest`, que la Taquilla, las compras,
+el remonte, los hitos, los avisos y el resumen al volver suenan con lo suyo (con una salida de
+sonido falsa, `FakeAudio`).
+

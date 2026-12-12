@@ -39,6 +39,9 @@ class AdMobAds(context: Context, private val adUnitId: String) : AdService {
     private val _privacy = MutableStateFlow(false)
     override val privacyOptions: StateFlow<Boolean> = _privacy.asStateFlow()
 
+    private val _showing = MutableStateFlow(false)
+    override val showing: StateFlow<Boolean> = _showing.asStateFlow()
+
     private var consentAsked = false
     private var privacyChecked = false
     private var sdkStarted = false
@@ -126,8 +129,19 @@ class AdMobAds(context: Context, private val adUnitId: String) : AdService {
         _ready.value = false
         val gate = RewardGate(onReward)
         shown.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() = load()
-            override fun onAdFailedToShowFullScreenContent(error: AdError) = load()
+            override fun onAdShowedFullScreenContent() {
+                _showing.value = true
+            }
+
+            override fun onAdDismissedFullScreenContent() {
+                _showing.value = false
+                load()
+            }
+
+            override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                _showing.value = false
+                load()
+            }
         }
         shown.show(activity) { gate.earned() }
     }
