@@ -270,6 +270,8 @@
 
     <!-- Ajustes -->
     <string name="settings_title">Ajustes</string>
+    <string name="settings_music">Música</string>
+    <string name="settings_effects">Efectos de sonido</string>
     <string name="settings_vibration">Vibración al tocar</string>
     <string name="settings_notify">Avisar cuando la estación esté a tope</string>
     <string name="settings_infinite_money">Dinero infinito (pruebas)</string>

@@ -121,8 +121,8 @@ fun GameRoute(
     val products by store.products.collectAsStateWithLifecycle()
     val shopStatus by vm.shopStatus.collectAsStateWithLifecycle()
     val shop = ShopUi(products, shopStatus, vm.today())
-    // Los ajustes de sonido, al leer la partida.
-    LaunchedEffect(sound) { sound.settings(effects = true, music = true) }
+    // Los ajustes de sonido, al leer la partida y cada vez que cambian.
+    LaunchedEffect(sound, state.effects, state.music) { sound.settings(state.effects, state.music) }
     // Al reiniciar o cerrar la temporada, la pantalla se crea de nuevo: simulación, cámara y
     // pestañas desde cero.
     key(generation) {
@@ -361,6 +361,8 @@ fun GameScreen(
         val infiniteSwitch = remember { testBuild || state.infiniteMoney }
         SettingsDialog(
             state = state,
+            onMusic = actions::setMusic,
+            onEffects = actions::setEffects,
             onVibration = actions::setVibration,
             notify = state.notifyFull && !FullReminder.needsPermission(context),
             onNotify = { on ->

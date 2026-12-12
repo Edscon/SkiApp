@@ -219,6 +219,26 @@ class GameViewModelTest {
     }
 
     @Test
+    fun `la musica y los efectos se guardan al momento y sobreviven al reinicio`() = vmTest {
+        val store = MemoryStore(GameEngine.newGame(now).copy(money = 5_000.0))
+        val vm = newVm(store)
+        vm.onStart()
+        runCurrent()
+        assertTrue(vm.state.value.music)
+        assertTrue(vm.state.value.effects)
+        vm.setMusic(false)
+        assertFalse(store.saved!!.music)
+        assertTrue(store.saved!!.effects)
+        vm.setEffects(false)
+        assertFalse(store.saved!!.effects)
+        vm.resetGame()
+        assertFalse(vm.state.value.music)
+        assertFalse(vm.state.value.effects)
+        vm.setMusic(true)
+        assertTrue(store.saved!!.music)
+    }
+
+    @Test
     fun `el dinero infinito no se acaba al comprar y al apagarlo vuelve el de antes`() = vmTest {
         val store = MemoryStore(GameEngine.newGame(now).copy(money = 500.0, totalEarned = 500.0))
         val vm = newVm(store)

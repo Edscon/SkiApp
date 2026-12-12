@@ -262,6 +262,10 @@ class GameViewModel(
         _notices.value = _notices.value + n
     }
 
+    override fun setMusic(enabled: Boolean) = setting { it.copy(music = enabled) }
+
+    override fun setEffects(enabled: Boolean) = setting { it.copy(effects = enabled) }
+
     override fun setVibration(enabled: Boolean) = setting { it.copy(vibration = enabled) }
 
     override fun setNotify(enabled: Boolean) = setting { it.copy(notifyFull = enabled) }

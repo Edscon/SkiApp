@@ -12,8 +12,13 @@ import com.skiapp.data.Stations
 import com.skiapp.engine.Fmt
 import com.skiapp.engine.GameEngine
 import com.skiapp.engine.GameState
+import com.skiapp.sound.FakeAudio
+import com.skiapp.sound.Moment
+import com.skiapp.sound.Sound
 import com.skiapp.ui.theme.SkiTheme
 import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -24,8 +29,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Prueba de humo de [GameRoute] con el ViewModel de verdad: lo que une la pantalla con el juego
- * (esperar a la partida guardada y pasar los avisos). Los demás tests de pantalla usan un juego
- * en memoria y no pasan por aquí. Solo con `./gradlew test -PuiTests`.
+ * (esperar a la partida guardada, pasar los avisos y los ajustes de sonido). Los demás tests de
+ * pantalla usan un juego en memoria y no pasan por aquí. Solo con `./gradlew test -PuiTests`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,6 +53,35 @@ class GameRouteTest {
     }
 
     private fun mountain() = compose.onNodeWithContentDescription(context.getString(R.string.a11y_mountain))
+
+    @Test
+    fun elSonidoEsperaALaPartidaYSigueSusAjustes() {
+        val store = SlowStore(GameEngine.newGame().copy(music = false))
+        val vm = GameViewModel(store)
+        val audio = FakeAudio()
+        val sound = Sound(audio).apply { foreground(true) }
+        compose.setContent { SkiTheme { GameRoute(vm, sound = sound) } }
+        compose.waitForIdle()
+        // Mientras se lee la partida no suena nada: la música espera a saber si está encendida.
+        assertFalse(audio.music)
+
+        store.release.complete(Unit)
+        compose.waitForIdle()
+        // En esta partida estaba apagada.
+        assertFalse(audio.music)
+        compose.runOnIdle { vm.setMusic(true) }
+        compose.waitForIdle()
+        assertTrue(audio.music)
+
+        // Los efectos, igual: apagados no suenan.
+        compose.runOnIdle { sound.moment(Moment.TAP) }
+        assertEquals(1, audio.played.size)
+        compose.runOnIdle { vm.setEffects(false) }
+        compose.waitForIdle()
+        compose.runOnIdle { sound.moment(Moment.LIFT) }
+        assertEquals(1, audio.played.size)
+        assertTrue("la música sigue", audio.music)
+    }
 
     @Test
     fun laPantallaSaleAlCargarLaPartidaYEnsenaLosAvisos() {

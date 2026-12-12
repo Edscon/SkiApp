@@ -48,9 +48,12 @@ class SaveCodecTest {
         assertEquals(setOf("tpv", "engrase"), s.upgrades)
         assertEquals(1_700_000_000_000L, s.lastSeenEpochMs)
         assertEquals(false, s.vibration)
-        // Los ajustes nuevos llegan con su valor por defecto: aviso encendido y permiso sin pedir.
+        // Los ajustes nuevos llegan con su valor por defecto: aviso encendido y permiso sin pedir,
+        // y la música y los efectos encendidos.
         assertEquals(true, s.notifyFull)
         assertEquals(false, s.notifyAsked)
+        assertEquals(true, s.music)
+        assertEquals(true, s.effects)
         // Sigue en la primera estación, en su primera temporada y sin Cristales.
         assertEquals(1, s.progress.station)
         assertEquals(0, s.progress.seasons)
@@ -59,6 +62,19 @@ class SaveCodecTest {
         assertEquals(150_000.0, s.lifetimeEarned, 0.0)
         // Y al volver a guardar ya es una partida v2 idéntica.
         assertEquals(s, SaveCodec.decode(SaveCodec.encode(s)))
+    }
+
+    @Test
+    fun `guarda y carga los ajustes de sonido`() {
+        val s = GameEngine.newGame(5L).copy(music = false, effects = false)
+        val back = SaveCodec.decode(SaveCodec.encode(s))!!
+        assertEquals(false, back.music)
+        assertEquals(false, back.effects)
+        // Una partida guardada antes del sonido, ya en el formato actual, los trae encendidos.
+        val old = SaveCodec.decode("""{"version":${GameState.CURRENT_VERSION},"money":1.0,"vibration":false}""")!!
+        assertEquals(true, old.music)
+        assertEquals(true, old.effects)
+        assertEquals(false, old.vibration)
     }
 
     @Test

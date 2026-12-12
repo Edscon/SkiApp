@@ -56,6 +56,10 @@ data class GameState(
     /** Ya se ha cerrado el mensaje de la Cumbre ([GameEngine.showsSummitTip]). Igual que [introSeen]. */
     val summitTipSeen: Boolean = true,
     // ------------------------------------------------------------------ Ajustes
+    /** Música de fondo. Encendida por defecto: las partidas guardadas sin el campo la tienen. */
+    val music: Boolean = true,
+    /** Efectos de sonido: la Taquilla, las compras y los avisos. */
+    val effects: Boolean = true,
     val vibration: Boolean = true,
     /** Avisar cuando, con la app cerrada, se llene el tope offline. */
     val notifyFull: Boolean = true,

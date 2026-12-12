@@ -26,6 +26,8 @@ class SeasonTest {
         upgrades = setOf("tpv", "marca"),
         revealed = setOf("gen:taquillero", "gen:cartel", "tab:lifts", "zone:2", "zone:3"),
         progress = Progress(seasons = 2, crystals = 7, crystalsEarned = 40, perks = setOf("capital"), records = mapOf("1:2" to 1500.0)),
+        music = false,
+        effects = false,
         vibration = false,
         notifyFull = false,
         notifyAsked = true,
@@ -83,6 +85,8 @@ class SeasonTest {
         assertEquals(1500.0, p.records["1:2"]!!, 0.0)
         assertEquals(summit.revealed, s.revealed)
         // Los ajustes, también.
+        assertFalse(s.music)
+        assertFalse(s.effects)
         assertFalse(s.vibration)
         assertFalse(s.notifyFull)
         assertTrue(s.notifyAsked)
@@ -140,6 +144,8 @@ class SeasonTest {
     fun `reiniciar la partida lo borra todo menos los ajustes`() {
         val r = GameEngine.reset(summit, 5L)
         assertEquals(Progress(), r.progress)
+        assertFalse(r.music)
+        assertFalse(r.effects)
         assertFalse(r.vibration)
         assertFalse(r.notifyFull)
         assertTrue(r.notifyAsked)

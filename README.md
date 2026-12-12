@@ -1888,6 +1888,17 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
 - **Parada 6c:** gustó la D1a, pero «algo más grave». Hay dos versiones: D1a-1, con la melodía una
   octava más grave, y D1a-2, con toda la canción una tercera más grave (Do mayor). Ver
   [docs/audio.md](docs/audio.md), apartado 17.
+- **Elegida la D1a-2,** en un bucle cuyo final empalma con el principio sin que se note.
+- **Fase 1, el motor** (paquete `sound`, todavía sin archivos de sonido):
+  - `Sound` decide qué suena y cuándo, con topes para la Taquilla y las compras;
+  - `AndroidAudio` toca los efectos con SoundPool y la música con dos MediaPlayer encadenados,
+    sin hueco al volver a empezar;
+  - `Feedback` une sonido y vibración;
+  - todo se pausa en segundo plano, durante los anuncios y si otra app se queda el foco de audio.
+
+  Ver [docs/audio.md](docs/audio.md), apartado 18.
+- **Fase 2, los ajustes:** «Música» y «Efectos de sonido» en Ajustes, encendidos por defecto y
+  conservados al reiniciar y al cerrar la temporada.
 
 ## Limitaciones conocidas
 

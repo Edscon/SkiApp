@@ -110,14 +110,16 @@ fun OfflineDialog(report: OfflineReport, onDouble: (() -> Unit)?, onDismiss: () 
 }
 
 /**
- * Ajustes: vibración, aviso de estación a tope ([notify]: encendido y con permiso), estadísticas,
- * versión y reinicio (con confirmación). Con [onPrivacy], la entrada «Privacidad de anuncios» para
- * cambiar el consentimiento. Con [onInfiniteMoney], el interruptor del dinero infinito (en la
- * versión de pruebas; en la de la tienda, solo para apagarlo).
+ * Ajustes: música, efectos de sonido, vibración, aviso de estación a tope ([notify]: encendido y
+ * con permiso), estadísticas, versión y reinicio (con confirmación). Con [onPrivacy], la entrada
+ * «Privacidad de anuncios» para cambiar el consentimiento. Con [onInfiniteMoney], el interruptor
+ * del dinero infinito (en la versión de pruebas; en la de la tienda, solo para apagarlo).
  */
 @Composable
 fun SettingsDialog(
     state: GameState,
+    onMusic: (Boolean) -> Unit,
+    onEffects: (Boolean) -> Unit,
     onVibration: (Boolean) -> Unit,
     notify: Boolean,
     onNotify: (Boolean) -> Unit,
@@ -135,6 +137,8 @@ fun SettingsDialog(
         text = {
             // Con la letra grande no cabe: se desplaza, para llegar a Privacidad de anuncios y a Reiniciar.
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                SwitchRow(stringResource(R.string.settings_music), state.music, onMusic)
+                SwitchRow(stringResource(R.string.settings_effects), state.effects, onEffects)
                 SwitchRow(stringResource(R.string.settings_vibration), state.vibration, onVibration)
                 SwitchRow(stringResource(R.string.settings_notify), notify, onNotify)
                 if (onInfiniteMoney != null) {

@@ -38,6 +38,10 @@ interface GameActions {
     /** Dobla lo ganado fuera del aviso «Mientras no estabas…» (una sola vez). */
     fun doubleOffline(): Boolean
 
+    /** Ajuste: música de fondo. */
+    fun setMusic(enabled: Boolean)
+    /** Ajuste: efectos de sonido. */
+    fun setEffects(enabled: Boolean)
     /** Ajuste: vibrar al tocar y al comprar. */
     fun setVibration(enabled: Boolean)
     /** Ajuste: avisar cuando, con la app cerrada, la estación llegue al tope offline. */

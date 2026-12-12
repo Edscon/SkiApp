@@ -158,6 +158,12 @@ class GameScreenTest {
         override fun setInfiniteMoney(enabled: Boolean) {
             state = GameEngine.setInfiniteMoney(state, enabled)
         }
+        override fun setMusic(enabled: Boolean) {
+            state = state.copy(music = enabled)
+        }
+        override fun setEffects(enabled: Boolean) {
+            state = state.copy(effects = enabled)
+        }
         override fun setVibration(enabled: Boolean) {
             state = state.copy(vibration = enabled)
         }
@@ -471,6 +477,27 @@ class GameScreenTest {
         toggle.assertIsOff()
         toggle.performClick()
         toggle.assertIsOff()
+    }
+
+    @Test
+    fun `ajustes apagan y encienden la musica y los efectos`() {
+        val game = FakeGame(zoneReady())
+        show(game)
+        compose.onNodeWithContentDescription(context.getString(R.string.settings)).performClick()
+        val music = compose.onNodeWithText(context.getString(R.string.settings_music))
+        val effects = compose.onNodeWithText(context.getString(R.string.settings_effects))
+        music.assertIsOn()
+        effects.assertIsOn()
+        music.performClick()
+        music.assertIsOff()
+        assertFalse(game.state.music)
+        assertTrue("los efectos van aparte", game.state.effects)
+        effects.performClick()
+        effects.assertIsOff()
+        assertFalse(game.state.effects)
+        music.performClick()
+        music.assertIsOn()
+        assertTrue(game.state.music)
     }
 
     @Test

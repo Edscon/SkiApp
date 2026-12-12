@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** elegida la D1a-2 (apartado 17), en un bucle que empalma sin corte. Fase 1 hecha: el
-motor de sonido ya está en la app, todavía sin archivos (apartado 18).
+**Estado:** elegida la D1a-2 (apartado 17), en un bucle que empalma sin corte. Fases 1 y 2 hechas:
+el motor de sonido y sus ajustes ya están en la app, todavía sin archivos (apartado 18).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -1098,4 +1098,17 @@ sigue en silencio hasta la fase 3.
 Tests: `SoundTest` y `MusicLevelTest` (JVM), y en `GameScreenTest`, que la Taquilla, las compras,
 el remonte, los hitos, los avisos y el resumen al volver suenan con lo suyo (con una salida de
 sonido falsa, `FakeAudio`).
+
+### Fase 2: los ajustes
+
+- «Música» y «Efectos de sonido» en Ajustes, encima de «Vibración al tocar». Solo interruptores:
+  el volumen va con las teclas del móvil (apartado 7).
+- Encendidos por defecto. Las partidas guardadas sin estos campos los traen encendidos.
+- Se guardan al momento y se conservan al reiniciar y al cerrar la temporada, como la vibración
+  (`GameEngine.withSettingsOf`).
+- `GameRoute` se los pasa a `Sound` al leer la partida y cada vez que cambian. Hasta entonces no
+  suena nada, así que una partida con la música apagada no la oye ni un instante.
+
+Tests: `SaveCodecTest`, `GameEngineTest`, `SeasonTest` y `GameViewModelTest` (se guardan y se
+conservan), `GameScreenTest` (los interruptores) y `GameRouteTest` (llegan al sonido).
 

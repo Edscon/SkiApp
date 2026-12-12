@@ -76,12 +76,13 @@ object GameEngine {
     }
 
     /**
-     * Los ajustes (vibración, avisos y dinero infinito) y lo comprado con dinero real sobreviven a
-     * todo: al cierre de temporada y al reinicio. Con el dinero infinito encendido, al apagarlo vuelve
-     * el dinero de la partida nueva.
+     * Los ajustes (sonido, vibración, avisos y dinero infinito) y lo comprado con dinero real
+     * sobreviven a todo: al cierre de temporada y al reinicio. Con el dinero infinito encendido, al
+     * apagarlo vuelve el dinero de la partida nueva.
      */
     private fun GameState.withSettingsOf(old: GameState): GameState = refill(
         copy(
+            music = old.music, effects = old.effects,
             vibration = old.vibration, notifyFull = old.notifyFull, notifyAsked = old.notifyAsked,
             infiniteMoney = old.infiniteMoney, moneyBeforeInfinite = if (old.infiniteMoney) money else 0.0,
             purchases = old.purchases,

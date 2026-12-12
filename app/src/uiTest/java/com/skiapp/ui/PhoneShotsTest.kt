@@ -70,6 +70,8 @@ class PhoneShotsTest {
         override fun catchCloud() = false
         override fun grantTurbo() = false
         override fun doubleOffline() = false
+        override fun setMusic(enabled: Boolean) = Unit
+        override fun setEffects(enabled: Boolean) = Unit
         override fun setVibration(enabled: Boolean) = Unit
         override fun setNotify(enabled: Boolean) = Unit
         override fun markNotifyAsked() = Unit
