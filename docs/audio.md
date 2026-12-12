@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 6b: hay que
-escuchar las dos versiones de la D1 con menos marcha y un bucle más plano, y elegir (apartado 16).
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 6c: hay que
+escuchar dos versiones más graves de la D1a y elegir (apartado 17).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -1026,3 +1026,33 @@ Las preguntas:
 
 1. ¿Cuál te gusta: D1a (un poco menos) o D1b (bastante menos)?
 2. ¿Los giros de esquís entre partes y los cascabeles se quedan, o fuera?
+
+## 17. Parada 6c: la D1a más grave
+
+Gustó la D1a, pero se pidieron «notas algo más graves»: sonaba demasiado aguda. Lo más agudo era
+la campana de la melodía, que iba una octava por encima del pluck (hasta Mi6, 1319 Hz) y tiene un
+ataque brillante. Hay dos versiones. Todo lo demás es igual que en la D1a: 118 ppm, la misma
+batería, el mismo bucle y los mismos volúmenes.
+
+| | Archivo | Qué cambia |
+|---|---|---|
+| D1a-1 | `parada6c_D1a1_melodia_mas_grave.ogg` | La melodía, una octava más grave: la campana toca a la altura del pluck, y la nota más alta pasa de Mi6 a Mi5 (de 1319 a 659 Hz). El arpegio también va algo más grave. Sigue en Mi mayor |
+| D1a-2 | `parada6c_D1a2_toda_mas_grave.ogg` | Toda la canción, una tercera mayor más grave: Do mayor en vez de Mi mayor. Bajan la melodía, la campana, el colchón, los acordes y el arpegio. El bajo se queda donde estaba, que ya iba grave |
+
+**Comprobado:**
+
+- Ninguna nota larga en tiempo fuerte cae fuera del acorde.
+- Agudo (3–8 kHz respecto a 300–3000 Hz): la D1a tenía −16,1 dB. La D1a-1 baja a −19,0 dB, el
+  cambio más claro; la D1a-2, a −16,8 dB.
+- Con ffmpeg (`ebur128`): −18,0 LUFS, picos de −5,4 y −4,8 dBTP, y LRA de 2,6 y 2,4 LU. Las
+  partes con melodía quedan a menos de 0,8 LU entre sí, y la entrada, unos 2 LU por debajo.
+- En el altavoz de un móvil (simulado), el bombo queda entre −16,5 y −16,1 LU, y la melodía unos
+  4 dB por encima del acompañamiento.
+
+**Tamaño en el juego** (solo el bucle, Ogg calidad 0): 588 y 587 KB en estéreo, 471 y 472 KB en
+mono, como la D1a.
+
+Las preguntas:
+
+1. ¿Cuál te gusta: D1a-1 (la melodía más grave) o D1a-2 (toda la canción más grave)?
+2. ¿Así de grave, o todavía más?

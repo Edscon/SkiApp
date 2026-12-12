@@ -1885,6 +1885,9 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
   D1a, un poco menos (118 ppm), y D1b, bastante menos (110 ppm). Ya no hay subidas, redobles,
   golpes ni platos: cada parte solo añade o quita una capa, y la entrada lleva una campana suave.
   Ver [docs/audio.md](docs/audio.md), apartado 16.
+- **Parada 6c:** gustó la D1a, pero «algo más grave». Hay dos versiones: D1a-1, con la melodía una
+  octava más grave, y D1a-2, con toda la canción una tercera más grave (Do mayor). Ver
+  [docs/audio.md](docs/audio.md), apartado 17.
 
 ## Limitaciones conocidas
 
