@@ -1778,10 +1778,9 @@ capturas, en `docs/img/panel/parada/`:
 
 ## Sonido y música
 
-El juego aún no suena: solo vibra al tocar la Taquilla y al comprar. El objetivo es añadir efectos,
-música tranquila en bucle y, si encaja, ambiente de montaña, todo con interruptores en Ajustes y
-sin cambiar la economía. Va por fases, cada una en su commit. La propuesta entera está en
-[docs/audio.md](docs/audio.md).
+El juego suena: música de fondo en bucle y efectos al tocar la Taquilla, al comprar y con los
+avisos, con interruptores en Ajustes y sin cambiar la economía. Va por fases, cada una en su
+commit. La propuesta y la ficha de cada sonido están en [docs/audio.md](docs/audio.md).
 
 **Fase 0, propuesta (sin tocar la app).**
 
@@ -1899,6 +1898,15 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
   Ver [docs/audio.md](docs/audio.md), apartado 18.
 - **Fase 2, los ajustes:** «Música» y «Efectos de sonido» en Ajustes, encendidos por defecto y
   conservados al reiniciar y al cerrar la temporada.
+- **Fase 3, los sonidos,** generados por los scripts de `tools/sound` (Python, numpy y ffmpeg).
+  Son obra propia, sin grabaciones ni muestras de nadie, y salen iguales byte a byte cada vez:
+  - **la música,** la D1a-2 en un bucle de 40 compases (1:21) que empalma sin clic ni hueco, a
+    −23 LUFS (592 KB);
+  - **19 efectos** en do mayor, con los instrumentos de la música, de −24 LUFS (la Taquilla) a −16
+    (zona, temporada, estación y logros), 228 KB en total;
+  - el ambiente no va: con la música de fondo apenas se oiría y cansaría más.
+
+  Ver la ficha en [docs/audio.md](docs/audio.md), apartado 18.
 
 ## Limitaciones conocidas
 

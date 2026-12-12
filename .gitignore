@@ -11,3 +11,5 @@ build/
 .kotlin/
 # Capturas generadas por los tests de UI (se regeneran con -PuiTests)
 /app/screenshots/
+# Caché de Python de los generadores de sonido (tools/sound)
+__pycache__/

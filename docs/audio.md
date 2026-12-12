@@ -1,7 +1,7 @@
 # Sonido y música
 
-**Estado:** elegida la D1a-2 (apartado 17), en un bucle que empalma sin corte. Fases 1 y 2 hechas:
-el motor de sonido y sus ajustes ya están en la app, todavía sin archivos (apartado 18).
+**Estado:** elegida la D1a-2 (apartado 17), en un bucle que empalma sin corte. Fases 1 a 3 hechas:
+el motor, los ajustes y los sonidos ya están en la app (apartado 18).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -1111,4 +1111,94 @@ sonido falsa, `FakeAudio`).
 
 Tests: `SaveCodecTest`, `GameEngineTest`, `SeasonTest` y `GameViewModelTest` (se guardan y se
 conservan), `GameScreenTest` (los interruptores) y `GameRouteTest` (llegan al sonido).
+
+### Fase 3: los sonidos
+
+Todos salen de los scripts de `tools/sound`, con Python 3, numpy y ffmpeg (Vorbis):
+
+- `synth.py`: los instrumentos y las herramientas (filtros, reverb, mezcla, medidas y archivos).
+- `music.py`: la música.
+- `effects.py`: los efectos.
+
+Desde la raíz del repo:
+
+```bash
+python3 tools/sound/music.py
+```
+
+```bash
+python3 tools/sound/effects.py
+```
+
+La música tarda 2–3 minutos y los efectos, unos 15 segundos. Con las mismas semillas sale el
+mismo archivo, byte a byte.
+
+**Ficha.** Obra propia del proyecto: cada onda se calcula en el script, nota a nota (osciladores,
+ruido filtrado y una reverb también calculada). No hay grabaciones, muestras ni bancos de sonidos
+de nadie, ni se imita ninguna canción. Los cascabeles, que en las paradas salían de un banco de
+sonidos, ahora también se calculan con numpy; miden casi igual (1–2 dB por banda). Se usan como
+el resto del código de la app, sin atribuciones.
+
+**La música:** `music_loop.ogg`, la D1a-2 de la parada 6c.
+
+- House suave, 118 ppm, en do mayor. Son 40 compases: A0 (la entrada), B1, A1, B2 y A2. Dura
+  1:21,36, que son 3 587 797 muestras, justas.
+- **El empalme.** Lo que suena pasado el final (las colas de las notas, la reverb y el eco) se
+  suma al principio, y al revés: la vuelta suena igual que una música que no para. Se ha
+  comprobado así:
+  - Dos vueltas calculadas seguidas, sin dar la vuelta, coinciden con el bucle (la diferencia
+    queda 180 dB por debajo).
+  - En el empalme no hay clic: el salto entre muestras, el cambio de espectro y los agudos
+    quedan como en los otros 39 inicios de compás.
+  - Al dar la vuelta, la música baja 2 LU: de A2, la parte más llena, a A0, la más tranquila,
+    como en la versión elegida. Entre las dos suena el giro de esquís, como en los demás
+    cambios de parte.
+- **Volumen:** −23,1 LUFS, con el pico a −10 dBTP y un rango de 2,2 LU (casi plano).
+- **Tamaño:** estéreo, Vorbis calidad 0, 592 KB.
+- **Comprobación:** `python3 tools/sound/music.py --check` mide la longitud, el empalme y los
+  niveles. Con `--listen archivo.ogg`, escribe tres vueltas seguidas para escuchar el empalme.
+
+**Los efectos:** 19 archivos `sfx_*.ogg` en mono, en do mayor como la música y con sus
+instrumentos (pluck, campana FM y colchón de supersierras).
+
+- Se mide el máximo momentáneo (400 ms), porque son cortos, con el pico por debajo de −1,5 dBTP.
+- Se les quitan los graves que el altavoz del móvil no da (por debajo de 120 Hz). Así lo que se
+  mide es lo que se oye.
+- La cola se corta cuando queda 45 dB por debajo de lo más fuerte. Los grandes acaban antes de
+  que la música vuelva a subir del todo.
+
+| Archivo | Cuándo suena | Qué es | Sonoridad | Dura | Tamaño |
+|---|---|---|---|---|---|
+| `sfx_tap_1…4` | La Taquilla | Mazo de madera, do y sol alternos, casi sin sala | −24 | 0,30–0,34 s | 5 KB cada uno |
+| `sfx_buy_flow` | Comprar en Afluencia | Pluck y campana: do y sol, una quinta que sube | −20 | 1,04 s | 10 KB |
+| `sfx_buy_slopes` | Comprar en Pistas | Campana y un roce de esquís | −20 | 1,28 s | 11 KB |
+| `sfx_buy_services` | Comprar en Servicios | Mazo de madera, más cálido | −20 | 0,98 s | 7 KB |
+| `sfx_buy_upgrades` | Comprar en Mejoras | Pluck cuadrado, más de máquina | −20 | 0,96 s | 9 KB |
+| `sfx_buy_perk` | Una ventaja con Cristales | Las dos notas en cristal, una octava más arriba | −20 | 1,54 s | 10 KB |
+| `sfx_lift` | Mejorar un remonte | El «clonc» del mecanismo y un arpegio que sube | −18 | 1,26 s | 12 KB |
+| `sfx_milestone` | Un hito (×2) | Cuatro campanitas rápidas: do, mi, sol y do | −21 | 1,00 s | 9 KB |
+| `sfx_reward` | El premio de un anuncio | Una subida que acaba en brillo | −18 | 1,68 s | 14 KB |
+| `sfx_offer` | La oferta del día | Dos campanitas | −20 | 1,20 s | 9 KB |
+| `sfx_snow` | Empieza una nevada | Copos que caen (campanas que bajan) y un soplo de viento | −18 | 2,24 s | 18 KB |
+| `sfx_achievement` | Un logro | Arpegio y un acorde que florece | −16 | 2,34 s | 20 KB |
+| `sfx_zone` | Zona nueva | Dos acordes (fa y do) y una frase corta | −16 | 2,52 s | 21 KB |
+| `sfx_season` | Temporada nueva | Re menor, sol y do, y un golpe al llegar | −16 | 2,40 s | 22 KB |
+| `sfx_station` | Estación nueva | Una subida, el acorde entero y una cascada | −16 | 2,40 s | 20 KB |
+| `sfx_offline` | El resumen al volver | Un acorde suave de bienvenida | −18 | 1,88 s | 16 KB |
+
+La sonoridad va en LUFS (máximo momentáneo). Los efectos suman 228 KB; con la música, 819 KB.
+
+**El código.** `SoundFiles` nombra cada archivo (`R.raw.*`), y así la versión optimizada no los
+quita. `SoundFilesTest` comprueba:
+
+- que cada efecto tenga su archivo, con su nombre, y que no sobre ninguno;
+- que los efectos sean mono;
+- que los grandes duren lo que baja la música y acaben antes de que vuelva del todo;
+- que los toques de la Taquilla acaben en 400 ms;
+- que la música sea estéreo y dure 40 compases justos, a la muestra;
+- que todo quepa en 1,5 MB.
+
+**No va el ambiente** (viento y gente de la estación). Con la música dance de fondo apenas se
+oiría, y sería una capa más que cansa. Si se quiere, iría bajo el interruptor de «Música»
+(apartado 7).
 
