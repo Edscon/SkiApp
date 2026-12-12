@@ -1,8 +1,7 @@
 # Sonido y música
 
-**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 6: hay que
-escuchar las versiones dance de las tres piezas de esquí, hechas como bucle de fondo, y elegir
-(apartado 15).
+**Estado:** fase 0 hecha (la propuesta, sin tocar la app). Estamos en la parada 6b: hay que
+escuchar las dos versiones de la D1 con menos marcha y un bucle más plano, y elegir (apartado 16).
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -971,3 +970,59 @@ Las preguntas:
 1. ¿Cuál te gusta: D1 house melódico, D2 dance de radio o D3 disco house?
 2. ¿Así de marcha, más o algo menos?
 3. ¿Dejo la subida y la parte fuerte en cada vuelta, o mejor un bucle más plano, sin subida?
+
+## 16. Parada 6b: la D1 con menos marcha
+
+De las versiones dance gustó la D1 (Telesilla en house), con dos cambios: «menos marcha» y un
+«bucle algo más plano». Como «menos» puede ser mucho o poco, hay dos versiones:
+
+| | Archivo | Tempo | Qué suena |
+|---|---|---|---|
+| D1a | `parada6b_D1a_un_poco_menos.ogg` | 118 ppm | Bombo más suave, palmas suaves, charles abierto a contratiempo, bajo a contratiempo, colchón, pluck en corcheas y la melodía de la 1 en pluck y campana. En la segunda mitad entran unos acordes cortos muy suaves, un shaker y el pluck en semicorcheas |
+| D1b | `parada6b_D1b_bastante_menos.ogg` | 110 ppm | Bombo redondo, chasquidos de dedos en vez de palmas, charles cerrado y shaker, pluck en corcheas y la misma melodía. Las semicorcheas van un poco arrastradas |
+
+**Lo que se ha quitado de la D1:** la subida de ruido, el redoble, el compás sin bombo, el golpe
+grave, los platos, la bajada del final y la melodía troceada en supersierra. El bajo y el colchón
+siguen respirando con el bombo, pero menos.
+
+**Un bucle más plano:**
+
+- Cada parte solo añade o quita una capa. Entre partes suena un giro de esquís suave, cada vez de
+  un lado.
+- La entrada ya no se queda vacía: la campana y el pluck (más bajo) tocan solo la primera nota de
+  cada compás de la melodía, como una campana lejana del telesilla.
+- 40 compases: 1:21 la D1a y 1:27 la D1b.
+
+**Comprobado:**
+
+- Ninguna nota larga en tiempo fuerte cae fuera del acorde, tampoco en la campana de la entrada.
+- Con ffmpeg (`ebur128`): −18,0 LUFS, picos de −5,2 y −3,3 dBTP, LRA de 2,7 y 2,9 LU (la D1 tenía
+  3,7).
+- Por partes: las que llevan melodía quedan a menos de 0,6 LU entre sí; la entrada, de 1,5 a 1,9 LU
+  por debajo. En la D1, la entrada quedaba 3,5 LU por debajo de la parte fuerte.
+- Volumen de cada parte respecto a la mezcla, en LU:
+
+  | | Bombo | Bajo | Melodía | Colchón | Palmas o chasquidos | Charles | Cascabeles |
+  |---|---|---|---|---|---|---|---|
+  | D1a | −6,6 | −7,6 | pluck −7,9 y campana −10,1 | −10,1 | −14,6 | −18,1 | −21,1 |
+  | D1b | −6,9 | −7,9 | pluck −7,7 y campana −9,4 | −9,4 | −14,9 | −18,9 | −20,9 |
+
+- Agudo (3–8 kHz respecto a 300–3000 Hz): −16,1 y −15,3 dB, menos brillante que la D1 (−14,9).
+  Grave (40–100 Hz): +0,9 y −0,1 dB (la D1, +2,0).
+- En el altavoz de un móvil (simulado con un paso alto fuerte en 400 Hz):
+  - el bombo se oye, de −16,7 a −18,3 LU, y el bajo, de −15,9 a −16,3 LU;
+  - la melodía queda unos 3,5 dB por encima del acompañamiento.
+
+**Tamaño en el juego** (solo el bucle, Ogg calidad 0):
+
+| | Estéreo | Mono |
+|---|---|---|
+| D1a | 587 KB | 467 KB |
+| D1b | 609 KB | 477 KB |
+
+Con los efectos (unos 190 KB), una de las dos en estéreo ocupa unos 0,8 MB de los 1,5 MB.
+
+Las preguntas:
+
+1. ¿Cuál te gusta: D1a (un poco menos) o D1b (bastante menos)?
+2. ¿Los giros de esquís entre partes y los cascabeles se quedan, o fuera?

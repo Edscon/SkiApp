@@ -1881,6 +1881,10 @@ sin cambiar la economía. Va por fases, cada una en su commit. La propuesta ente
 
   Las tres llevan bombo en cada pulso, también audible en el móvil, y bajo y acordes que respiran
   con el bombo. Ver [docs/audio.md](docs/audio.md), apartado 15.
+- **Parada 6b:** gustó la D1, con «menos marcha» y un «bucle algo más plano». Hay dos versiones:
+  D1a, un poco menos (118 ppm), y D1b, bastante menos (110 ppm). Ya no hay subidas, redobles,
+  golpes ni platos: cada parte solo añade o quita una capa, y la entrada lleva una campana suave.
+  Ver [docs/audio.md](docs/audio.md), apartado 16.
 
 ## Limitaciones conocidas
 
