@@ -1937,6 +1937,7 @@ commit. La propuesta y la ficha de cada sonido están en [docs/audio.md](docs/au
   - `python3 tools/sound/cc0.py` baja los originales de archive.org, comprueba su huella y prepara
     los archivos de la app; con `--check`, los mide. Sustituye a los scripts de la fase 3, que
     siguen en la historia de git.
+  - la APK optimizada pesa 5,32 MB, 1,16 MB más que sin sonidos (el tope era 1,5 MB).
 
 ## Limitaciones conocidas
 

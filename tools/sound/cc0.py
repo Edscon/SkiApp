@@ -480,6 +480,9 @@ def main():
     if a.check:
         sys.exit(0 if check(a.out) else 1)
     sources = load_sources()
+    # Todos los originales antes de escribir nada: si uno ha cambiado, se para con la app intacta.
+    for key in sources["originales"]:
+        fetch(key, sources, a.cache)
     os.makedirs(a.out, exist_ok=True)
     if a.wav:
         os.makedirs(a.wav, exist_ok=True)

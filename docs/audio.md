@@ -1353,8 +1353,8 @@ python3 tools/sound/cc0.py
 
 - Baja los originales de archive.org (unos 7 MB, a `~/.cache/skiapp-sound`) y comprueba su
   huella. Si un original cambiara, se para sin escribir nada.
-- Escribe los 20 archivos de `res/raw` en unos 45 s. Los mismos originales dan los mismos
-  archivos, byte a byte.
+- Escribe los 20 archivos de `res/raw` en menos de un minuto. Los mismos originales dan los
+  mismos archivos, byte a byte.
 - Con `--listen archivo.ogg`, tres vueltas del bucle seguidas para escuchar el empalme. Con
   `--wav carpeta`, un WAV de cada sonido.
 
@@ -1372,4 +1372,6 @@ y licencia) y se cambia `MUSIC` (canción, tempo, inicio y compases) o `EFFECTS`
 **Tests.** `SoundFilesTest` espera el bucle de 80 s (40 compases a 120 ppm) y las nuevas
 duraciones de los avisos; `AndroidAudioTest`, una música de 80 s.
 
-**Tamaño:** los 20 archivos ocupan 1,14 MB (antes, 0,82 MB). El tope era 1,5 MB.
+**Tamaño:** los 20 archivos ocupan 1,14 MB (antes, 0,82 MB). La APK optimizada pesa 5,32 MB:
+1,16 MB más que sin sonidos (4,16 MB). El tope era 1,5 MB. Los sonidos siguen dentro sin
+comprimir y con su nombre de recurso.
