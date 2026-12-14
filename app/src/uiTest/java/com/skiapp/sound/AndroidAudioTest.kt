@@ -36,7 +36,7 @@ class AndroidAudioTest {
 
     @Before
     fun media() {
-        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(81_356, 0) }
+        ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(80_000, 0) }
         ShadowMediaPlayer.setCreateListener { player, shadow -> players += player to shadow }
     }
 

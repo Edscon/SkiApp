@@ -11,8 +11,8 @@ import org.junit.Test
 /**
  * Los archivos de sonido de `res/raw`: que estén todos y con su nombre, que cada efecto dure lo
  * que el juego espera y que quepan en el tope de tamaño. La duración sale de las cabeceras Ogg,
- * sin descodificar nada. La sonoridad y el empalme del bucle se miden con ffmpeg, en los scripts
- * que los generan (`tools/sound/music.py --check` y el informe de `effects.py`).
+ * sin descodificar nada. La sonoridad y el empalme del bucle se miden con ffmpeg, en el script
+ * que los prepara (`tools/sound/cc0.py --check`).
  */
 class SoundFilesTest {
     private val raw = File("src/main/res/raw")
@@ -51,20 +51,20 @@ class SoundFilesTest {
     }
 
     @Test
-    fun `la musica es un bucle estereo de 40 compases a 118 ppm`() {
+    fun `la musica es un bucle estereo de 40 compases a 120 ppm`() {
         val ogg = Ogg.read(File(raw, "music_loop.ogg"))
         assertEquals(2, ogg.channels)
         assertEquals(44_100, ogg.rate)
-        // 40 compases de 4 pulsos: 160 × 60 / 118 s, a la muestra (el bucle no puede ni sobrar
-        // ni faltar: el final empalma con el principio).
-        assertEquals(Math.round(160 * 60.0 / 118 * 44_100), ogg.samples)
+        // 40 compases de 4 pulsos: 160 × 60 / 120 s = 80 s, a la muestra (el bucle no puede ni
+        // sobrar ni faltar: el final empalma con el principio).
+        assertEquals(Math.round(160 * 60.0 / 120 * 44_100), ogg.samples)
     }
 
     @Test
     fun `todo el sonido cabe en el tope de 1,5 MB`() {
         val bytes = raw.listFiles()!!.sumOf { it.length() }
         assertTrue("$bytes bytes", bytes <= 1_500_000)
-        // La música es casi todo: los efectos, unos 230 KB.
+        // La música es casi todo: los efectos, unos 190 KB.
         val effects = Sfx.entries.sumOf { file(it).length() }
         assertTrue("$effects bytes", effects <= 300_000)
     }

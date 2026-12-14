@@ -424,8 +424,8 @@ Los tests están en `app/src/test` (JVM, con el `AdService` y la tienda falsos) 
 `-PuiTests`). En `docs/` están el balance ([balance.md](docs/balance.md)), la guía para Play Console
 ([play-store.md](docs/play-store.md)), el borrador de la política de privacidad
 ([privacidad.md](docs/privacidad.md)), la tienda con dinero real ([tienda.md](docs/tienda.md)) y el
-sonido ([audio.md](docs/audio.md)). Los scripts que generan la música y los efectos están en
-`tools/sound`.
+sonido ([audio.md](docs/audio.md)). El script que prepara la música y los efectos, a partir de
+grabaciones CC0, está en `tools/sound`.
 
 ## Modelo de datos
 
@@ -1909,8 +1909,8 @@ commit. La propuesta y la ficha de cada sonido están en [docs/audio.md](docs/au
   Ver [docs/audio.md](docs/audio.md), apartado 18.
 - **Fase 2, los ajustes:** «Música» y «Efectos de sonido» en Ajustes, encendidos por defecto y
   conservados al reiniciar y al cerrar la temporada.
-- **Fase 3, los sonidos,** generados por los scripts de `tools/sound` (Python, numpy y ffmpeg).
-  Son obra propia, sin grabaciones ni muestras de nadie, y salen iguales byte a byte cada vez:
+- **Fase 3, los sonidos,** generados por scripts en Python, numpy y ffmpeg (ya no están: los
+  sustituyeron los sonidos CC0 de más abajo). Eran obra propia y salían iguales byte a byte:
   - **la música,** la D1a-2 en un bucle de 40 compases (1:21) que empalma sin clic ni hueco, a
     −23 LUFS (592 KB);
   - **19 efectos** en do mayor, con los instrumentos de la música, de −24 LUFS (la Taquilla) a −16
@@ -1919,13 +1919,24 @@ commit. La propuesta y la ficha de cada sonido están en [docs/audio.md](docs/au
 
   Ver la ficha en [docs/audio.md](docs/audio.md), apartado 18.
 - **Fase 4, las comprobaciones:**
-  - `python3 tools/sound/effects.py --check` y `python3 tools/sound/music.py --check-file` miden
-    los archivos de la app con ffmpeg (sonoridad, picos y el empalme del bucle), en segundos;
+  - `python3 tools/sound/cc0.py --check` (antes, los scripts de la fase 3) mide los archivos de la
+    app con ffmpeg (sonoridad, picos y el empalme del bucle), en segundos;
   - `AndroidAudioTest` prueba con Robolectric el sonido de verdad con esos archivos: carga,
     prioridades, fundidos, la bajada con los avisos, el relevo de reproductores en el bucle y
     que todo se suelte.
 - **Fase 5, la APK:** la optimizada pesa 5,02 MB, 0,82 MB más que antes (el tope era 1,5 MB). Los
   sonidos van dentro sin comprimir, como los leen MediaPlayer y SoundPool.
+- **Sonidos CC0:** no gustaron ni la D1a-2 ni los efectos generados. Ahora todo sale de
+  grabaciones con licencia CC0 (dominio público), cada una con su ficha (ver
+  [docs/audio.md](docs/audio.md), apartado 19):
+  - **la música,** un bucle de 80 s (40 compases a 120 ppm) de una canción de dance pop de un sello
+    de música CC0. Empalma sin clic y lleva los graves algo rebajados; por el altavoz del móvil
+    suena tan fuerte como la de antes (920 KB);
+  - **19 efectos** de paquetes CC0 para juegos: fichas en la Taquilla, monedas al comprar y jingles
+    de pizzicato, pasados a do mayor, en los avisos (192 KB);
+  - `python3 tools/sound/cc0.py` baja los originales de archive.org, comprueba su huella y prepara
+    los archivos de la app; con `--check`, los mide. Sustituye a los scripts de la fase 3, que
+    siguen en la historia de git.
 
 ## Limitaciones conocidas
 

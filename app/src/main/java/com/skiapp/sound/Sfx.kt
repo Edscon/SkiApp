@@ -1,7 +1,7 @@
 package com.skiapp.sound
 
 /**
- * Los efectos: uno por archivo de `res/raw`, generados por `tools/sound/effects.py`.
+ * Los efectos: uno por archivo de `res/raw`, sacados de sonidos CC0 por `tools/sound/cc0.py`.
  *
  * [priority]: si suenan demasiados a la vez, SoundPool corta antes los de menos prioridad (la
  * Taquilla, la que menos). [duckMillis]: lo que baja la música (6 dB) mientras suena; 0, nada. Va
@@ -21,12 +21,12 @@ enum class Sfx(val priority: Int, val duckMillis: Long = 0) {
     MILESTONE(2),
     REWARD(2),
     OFFER(2),
-    SNOW(3, 2_000),
-    ACHIEVEMENT(3, 2_000),
-    ZONE(3, 2_000),
-    SEASON(3, 2_000),
-    STATION(3, 2_000),
-    OFFLINE(3, 1_500),
+    SNOW(3, 900),
+    ACHIEVEMENT(3, 500),
+    ZONE(3, 1_100),
+    SEASON(3, 1_200),
+    STATION(3, 1_200),
+    OFFLINE(3, 800),
     ;
 
     companion object {

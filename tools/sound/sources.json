@@ -1,0 +1,153 @@
+{
+  "nota": "Los originales de los sonidos del juego. Todos tienen licencia CC0 1.0 (dominio público): se pueden usar, cambiar y vender sin pedir permiso ni dar créditos. Los baja y los prepara tools/sound/cc0.py; la huella sha256 asegura que el archivo es el mismo. Por qué es CC0: la página de la licencia de cada uno.",
+  "licencias": {
+    "cancion": {
+      "que": "Un álbum de un sello de música CC0. La página del álbum enlaza la licencia CC0 1.0; la copia de archive.org también la marca.",
+      "pagina": "https://loyaltyfreakmusic.com/music/positive-attitude/",
+      "copia": "https://archive.org/details/LoyaltyFreakMusicPOSITIVEATTITUDE20170920175908839",
+      "licencia": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "jingles": {
+      "que": "Un paquete de jingles cortos para juegos. Su license.txt dice «License (CC0)».",
+      "pagina": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2Flicense.txt",
+      "sha256": "a42f5a692f121ee3353e0d70a33713c4395faa42f4a365905f63eadac109db7b",
+      "copia": "https://archive.org/details/KenneyGameAssets",
+      "licencia": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "rol": {
+      "que": "Un paquete de sonidos para juegos de rol (monedas, metal). Su license.txt dice «License (CC0)».",
+      "pagina": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FRPG%20Audio%2Flicense.txt",
+      "sha256": "6f12f89bf8d1cc417b25afd1f8e6d9560b2b1d1ac2b175cf4ee9c377e180783d",
+      "copia": "https://archive.org/details/KenneyGameAssets",
+      "licencia": "https://creativecommons.org/publicdomain/zero/1.0/"
+    },
+    "mesa": {
+      "que": "Un paquete de juegos de mesa (fichas). Su license.txt dice «CC0 License (Creative Commons Zero)».",
+      "pagina": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2F2D%2FBoardgame%20Pack%2Flicense.txt",
+      "sha256": "1b8accb01e28c856ae16b16e03a47fbdd9272aaf8b9e6b95127186073264c65b",
+      "copia": "https://archive.org/details/KenneyGameAssets",
+      "licencia": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  },
+  "originales": {
+    "cancion": {
+      "que": "Canción de dance pop, 120 ppm, do mayor (2:45)",
+      "licencia": "cancion",
+      "url": "https://archive.org/download/LoyaltyFreakMusicPOSITIVEATTITUDE20170920175908839/Loyalty_Freak_Music_-_06_-_Street_of_love.mp3",
+      "bytes": 6674587,
+      "sha256": "b4a42e2690e20d395b3e65de52a3d83aae67c5f90a75a08d095a8add0d4cda7f"
+    },
+    "fichas_1": {
+      "que": "Fichas que chocan",
+      "licencia": "mesa",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2F2D%2FBoardgame%20Pack%2FBonus%2FchipsCollide1.ogg",
+      "bytes": 10670,
+      "sha256": "4b5aa8e6e7cd409c5e3deb497e54a021d953352fccb3920cb2e6c84a37896060"
+    },
+    "fichas_2": {
+      "que": "Fichas que chocan",
+      "licencia": "mesa",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2F2D%2FBoardgame%20Pack%2FBonus%2FchipsCollide2.ogg",
+      "bytes": 9711,
+      "sha256": "420e7026698b793bd2e7be1d1e7774e798a4750e13bd26cb52713aad2a026b5c"
+    },
+    "fichas_3": {
+      "que": "Fichas que chocan",
+      "licencia": "mesa",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2F2D%2FBoardgame%20Pack%2FBonus%2FchipsCollide3.ogg",
+      "bytes": 10689,
+      "sha256": "53d67c04117ac342093e9afb243d7b38936f297d4ab344127ef507bad833272f"
+    },
+    "monedas_1": {
+      "que": "Un puñado de monedas",
+      "licencia": "rol",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FRPG%20Audio%2FOGG%2FhandleCoins.ogg",
+      "bytes": 25394,
+      "sha256": "8a91f969e932df709df80ee124d86a51389eed9b67f22e5e716bc2bbf60d8dab"
+    },
+    "monedas_2": {
+      "que": "Unas monedas, más corto",
+      "licencia": "rol",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FRPG%20Audio%2FOGG%2FhandleCoins2.ogg",
+      "bytes": 13094,
+      "sha256": "4b857968d64f9ac9336a10ffac6694d7547e1f01566ad6857b30bc8db3ee6c32"
+    },
+    "clic_metal": {
+      "que": "Clic de metal",
+      "licencia": "rol",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FRPG%20Audio%2FOGG%2FmetalClick.ogg",
+      "bytes": 13615,
+      "sha256": "9851a69d0c613e13bceef08060ecc4148f098ef487927cbebe270d642398a3b3"
+    },
+    "pestillo": {
+      "que": "Pestillo de metal",
+      "licencia": "rol",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FRPG%20Audio%2FOGG%2FmetalLatch.ogg",
+      "bytes": 10208,
+      "sha256": "ba9ba60b172b3ebc131a940f25793cd2e207aca7af73dc80d637277f060f1708"
+    },
+    "pizz_00": {
+      "que": "Pizzicato: si♭ y mi♭ (de la dominante a la tónica)",
+      "licencia": "jingles",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2FOGG%2Fjingles_PIZZA%2Fjingles_PIZZA00.ogg",
+      "bytes": 10382,
+      "sha256": "b442ade3308a2bbda4b8c572c86f9f1071c7bdbcfb1e6f915d35c605b61bd475"
+    },
+    "pizz_01": {
+      "que": "Pizzicato: escala de tonos enteros que baja hasta do",
+      "licencia": "jingles",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2FOGG%2Fjingles_PIZZA%2Fjingles_PIZZA01.ogg",
+      "bytes": 16579,
+      "sha256": "3f8f2534a297d19386c233a7ee4fa8737cc40870dd206010263760e1983dde46"
+    },
+    "pizz_02": {
+      "que": "Pizzicato: escala de tonos enteros que sube desde do",
+      "licencia": "jingles",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2FOGG%2Fjingles_PIZZA%2Fjingles_PIZZA02.ogg",
+      "bytes": 16360,
+      "sha256": "4967dc3cd31257716f455ef50f8980378726ce086954c7a5563c0c57ee129e3e"
+    },
+    "pizz_08": {
+      "que": "Pizzicato: re y mi",
+      "licencia": "jingles",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2FOGG%2Fjingles_PIZZA%2Fjingles_PIZZA08.ogg",
+      "bytes": 10825,
+      "sha256": "b3cb6e790980c68be38e8d5cd2e50c408a1c9d8a7aa46ca855ab9b36c6be12c4"
+    },
+    "pizz_09": {
+      "que": "Pizzicato: mi y re",
+      "licencia": "jingles",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2FOGG%2Fjingles_PIZZA%2Fjingles_PIZZA09.ogg",
+      "bytes": 10872,
+      "sha256": "582b561bcfc53c90ef3fef8549829d3be8e01dcd9a0312363d8ed9ca83ed2565"
+    },
+    "pizz_10": {
+      "que": "Pizzicato: re, mi, fa♯ y sol (sube)",
+      "licencia": "jingles",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2FOGG%2Fjingles_PIZZA%2Fjingles_PIZZA10.ogg",
+      "bytes": 14004,
+      "sha256": "baf50beffc4cc2dbb92c9d596a22732a8b5249c7648b681c0df6d0af6c561478"
+    },
+    "pizz_11": {
+      "que": "Pizzicato: sol, fa♯, mi y re (baja)",
+      "licencia": "jingles",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2FOGG%2Fjingles_PIZZA%2Fjingles_PIZZA11.ogg",
+      "bytes": 13830,
+      "sha256": "072fe661c6ce8c7672afaf0af51e27533d6effe99d35584b01d864bde800ecc1"
+    },
+    "pizz_15": {
+      "que": "Pizzicato: do, re, sol, fa y fa",
+      "licencia": "jingles",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2FOGG%2Fjingles_PIZZA%2Fjingles_PIZZA15.ogg",
+      "bytes": 13905,
+      "sha256": "ae6c65768979a16ec802e8fb911c362a6b1423e92302d59d35dab10407324bc3"
+    },
+    "pizz_16": {
+      "que": "Pizzicato: mi♭, si♭ y mi♭ grave (un final)",
+      "licencia": "jingles",
+      "url": "https://archive.org/download/KenneyGameAssets/Kenney%20Game%20Assets.zip/Kenney%20Game%20Assets%2FAudio%2FMusic%20Jingles%2FOGG%2Fjingles_PIZZA%2Fjingles_PIZZA16.ogg",
+      "bytes": 10201,
+      "sha256": "1b1211b6360aae37ea685fee057bcabd034a749c1dfac6a9d643086d96e9b9aa"
+    }
+  }
+}

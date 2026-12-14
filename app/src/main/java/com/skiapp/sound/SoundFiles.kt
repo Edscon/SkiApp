@@ -5,8 +5,8 @@ import com.skiapp.R
 
 /**
  * El archivo de `res/raw` de cada sonido. Se nombran uno a uno, sin buscarlos por su nombre: así
- * la versión optimizada no los quita al recortar recursos. Los genera `tools/sound` (la música,
- * `music.py`; los efectos, `effects.py`).
+ * la versión optimizada no los quita al recortar recursos. Los prepara `tools/sound/cc0.py` a
+ * partir de originales CC0 (su ficha está en `tools/sound/sources.json`).
  */
 object SoundFiles {
     /** La música en bucle. */
