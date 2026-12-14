@@ -1931,9 +1931,11 @@ commit. La propuesta y la ficha de cada sonido están en [docs/audio.md](docs/au
   [docs/audio.md](docs/audio.md), apartado 19):
   - **la música,** un bucle de 80 s (40 compases a 120 ppm) de una canción de dance pop de un sello
     de música CC0. Empalma sin clic y lleva los graves algo rebajados; por el altavoz del móvil
-    suena tan fuerte como la de antes (920 KB);
+    suena tan fuerte como la de antes (854 KB);
   - **19 efectos** de paquetes CC0 para juegos: fichas en la Taquilla, monedas al comprar y jingles
-    de pizzicato, pasados a do mayor, en los avisos (192 KB);
+    de pizzicato, en el tono de la música, en los avisos (202 KB);
+  - **más grave:** todo suena 4 semitonos por debajo de los originales (la música, en la♭ mayor y
+    con el mismo tempo). Se cambia con `TONO` en el script;
   - `python3 tools/sound/cc0.py` baja los originales de archive.org, comprueba su huella y prepara
     los archivos de la app; con `--check`, los mide. Sustituye a los scripts de la fase 3, que
     siguen en la historia de git.

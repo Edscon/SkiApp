@@ -21,12 +21,12 @@ enum class Sfx(val priority: Int, val duckMillis: Long = 0) {
     MILESTONE(2),
     REWARD(2),
     OFFER(2),
-    SNOW(3, 900),
-    ACHIEVEMENT(3, 500),
-    ZONE(3, 1_100),
-    SEASON(3, 1_200),
-    STATION(3, 1_200),
-    OFFLINE(3, 800),
+    SNOW(3, 1_200),
+    ACHIEVEMENT(3, 600),
+    ZONE(3, 1_300),
+    SEASON(3, 1_600),
+    STATION(3, 1_500),
+    OFFLINE(3, 1_100),
     ;
 
     companion object {

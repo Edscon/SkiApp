@@ -6,9 +6,10 @@ jingles de pizzicato. La ficha de cada original (dirección, página de la licen
 sha256) está en sources.json, al lado; el resumen, en docs/audio.md, apartado 19.
 
 El script baja los originales de archive.org a una caché y comprueba su huella. Después recorta,
-pasa los jingles al tono de la música (do mayor), quita los graves que el altavoz del móvil no da,
-iguala el volumen y codifica en Ogg Vorbis para app/src/main/res/raw. Solo usa numpy y ffmpeg.
-Los mismos originales dan siempre los mismos archivos.
+pasa los jingles al tono de la canción (do mayor) y lo baja todo [TONO] semitonos, quita los
+graves que el altavoz del móvil no da, iguala el volumen y codifica en Ogg Vorbis para
+app/src/main/res/raw. Solo usa numpy y ffmpeg. Los mismos originales dan siempre los mismos
+archivos.
 
 Desde la raíz del repo:
     python3 tools/sound/cc0.py                 # baja lo que falte y escribe res/raw
@@ -39,6 +40,14 @@ RAW = os.path.join(ROOT, "app", "src", "main", "res", "raw")
 SOURCES = os.path.join(HERE, "sources.json")
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "skiapp-sound")
 CC0 = "https://creativecommons.org/publicdomain/zero/1.0/"
+
+# ------------------------------------------------------------------------------- el tono
+
+# Todo suena 4 semitonos más grave que la canción original: de do mayor a la♭ mayor. La música
+# conserva el tempo (rubberband de ffmpeg); los efectos se bajan como un disco más lento, así que
+# duran un 26 % más. Los jingles siguen en el tono de la música.
+TONO = -4
+STRETCH = 2 ** (-TONO / 12)
 
 # ------------------------------------------------------------------------------- la música
 
@@ -71,13 +80,15 @@ BEAT = 60.0 / MUSIC["bpm"]
 def layer(original, at=0.0, st=0, db=0.0, until=None):
     """Una capa: [original] desde su primer golpe, [st] semitonos más alta o más baja (cambia
     también la duración), a [db] de volumen y puesta en el segundo [at] del efecto. [until]:
-    dónde cortarla, en segundos desde su primer golpe."""
+    dónde cortarla, en segundos desde su primer golpe. Todo, antes de bajar [TONO]: con él, [at] y
+    [until] se alargan como el sonido."""
     return {"original": original, "at": at, "st": st, "db": db, "until": until}
 
 
 # Archivo de res/raw, sonoridad (el máximo momentáneo, en LUFS), capas y paso bajo (Hz o None).
-# Los jingles se bajan al tono de la música: los que van en mi♭, 3 semitonos (a do); los que van
-# en re, 2. La Taquilla es lo que más suena: lo más suave. Los avisos grandes, lo más alto.
+# Los jingles se pasan al tono de la canción original: los que van en mi♭, 3 semitonos (a do);
+# los que van en re, 2. Luego todo baja [TONO]: las notas de los comentarios ya son las que suenan,
+# en la♭. La Taquilla es lo que más suena: lo más suave. Los avisos grandes, lo más alto.
 EFFECTS = [
     # La Taquilla: tres choques de fichas y el primero dos semitonos más bajo; van rotando. Un
     # golpe de 5 ms se oye más de lo que mide la ventana de 400 ms: van 2 dB más bajos que el
@@ -91,27 +102,27 @@ EFFECTS = [
     ("sfx_buy_slopes", -20.0, [layer("monedas_1", until=0.45)], None),
     ("sfx_buy_services", -20.0, [layer("monedas_2", st=-3)], None),
     ("sfx_buy_upgrades", -20.0, [layer("clic_metal")], None),
-    # Una ventaja con Cristales: sol y do.
+    # Una ventaja con Cristales: mi♭ y la♭.
     ("sfx_buy_perk", -20.0, [layer("pizz_00", st=-3)], None),
-    # Mejorar un remonte: el pestillo y do, re, mi y fa, que suben como el remonte.
+    # Mejorar un remonte: el pestillo y la♭, si♭, do y re♭, que suben como el remonte.
     ("sfx_lift", -18.0, [layer("pestillo", db=-3.0), layer("pizz_10", at=0.12, st=-2)], None),
-    # Hito ×2: do y re, corto.
+    # Hito ×2: la♭ y si♭, corto.
     ("sfx_milestone", -21.0, [layer("pizz_08", st=-2)], None),
     # El premio de un anuncio: la escala de tonos enteros que sube (suena a magia).
     ("sfx_reward", -18.0, [layer("pizz_02")], None),
-    # Oferta del día: re y do, un aviso suave.
+    # Oferta del día: si♭ y la♭, un aviso suave.
     ("sfx_offer", -20.0, [layer("pizz_09", st=-2)], None),
     # Nevada: la escala de tonos enteros que baja, como los copos.
     ("sfx_snow", -18.0, [layer("pizz_01")], None),
-    # Logro: do, sol y do grave, un final.
+    # Logro: la♭, mi♭ y la♭ grave, un final.
     ("sfx_achievement", -16.0, [layer("pizz_16", st=-3)], None),
-    # Zona nueva: do, re, mi y fa, y luego sol y do.
+    # Zona nueva: la♭, si♭, do y re♭, y luego mi♭ y la♭.
     ("sfx_zone", -16.0, [layer("pizz_10", st=-2), layer("pizz_00", at=0.52, st=-3)], None),
-    # Temporada nueva: do, re, sol, fa y fa, y luego sol y do.
+    # Temporada nueva: la♭, si♭, mi♭, re♭ y re♭, y luego mi♭ y la♭.
     ("sfx_season", -16.0, [layer("pizz_15"), layer("pizz_00", at=0.70, st=-3)], None),
-    # Estación nueva, la más grande: la escala que sube y el final de do, sol y do grave.
+    # Estación nueva, la más grande: la escala que sube y el final de la♭, mi♭ y la♭ grave.
     ("sfx_station", -16.0, [layer("pizz_02"), layer("pizz_16", at=0.70, st=-3)], None),
-    # Resumen al volver: fa, mi, re y do, que se posa.
+    # Resumen al volver: re♭, do, si♭ y la♭, que se posa.
     ("sfx_offline", -18.0, [layer("pizz_11", st=-2)], None),
 ]
 
@@ -188,11 +199,15 @@ def _ffmpeg(args):
                           check=False)
 
 
-def decode(path, channels=2, semitones=0):
+def decode(path, channels=2, semitones=0, keep_tempo=False):
     """Lee un archivo de sonido con ffmpeg: array float (n, channels) a SR Hz. Con [semitones],
-    más agudo o más grave (y más corto o más largo), como un disco a otra velocidad."""
+    más agudo o más grave (y más corto o más largo), como un disco a otra velocidad; con
+    [keep_tempo], con rubberband, que cambia el tono sin cambiar la duración."""
     args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", path]
-    if semitones:
+    if semitones and keep_tempo:
+        args += ["-af", f"aresample={SR},rubberband=pitch={2 ** (semitones / 12):.6f}:channels=together:"
+                        "pitchq=quality"]
+    elif semitones:
         rate = int(round(SR * 2 ** (semitones / 12)))
         args += ["-af", f"aresample={SR},asetrate={rate},aresample={SR}"]
     args += ["-f", "f32le", "-ac", str(channels), "-ar", str(SR), "-"]
@@ -353,10 +368,10 @@ def effect(layers, lowpass, sources, cache):
     """Monta las capas de un efecto, en mono, sin graves por debajo de 120 Hz."""
     parts = []
     for ly in layers:
-        x = from_first_hit(decode(fetch(ly["original"], sources, cache), 1, ly["st"])[:, 0])
+        x = from_first_hit(decode(fetch(ly["original"], sources, cache), 1, ly["st"] + TONO)[:, 0])
         if ly["until"] is not None:
-            x = end_fade(x[: samples(ly["until"])].copy(), 0.03)
-        parts.append((samples(ly["at"]), x * 10 ** (ly["db"] / 20)))
+            x = end_fade(x[: samples(ly["until"] * STRETCH)].copy(), 0.03)
+        parts.append((samples(ly["at"] * STRETCH), x * 10 ** (ly["db"] / 20)))
     out = np.zeros(max(i + len(x) for i, x in parts))
     for i, x in parts:
         out[i:i + len(x)] += x
@@ -367,9 +382,10 @@ def effect(layers, lowpass, sources, cache):
 
 
 def music(sources, cache):
-    """El bucle, estéreo, a su volumen. Los graves se rebajan en la canción entera, antes de
-    cortarla: así el filtro no ve un borde y el empalme queda igual de limpio."""
-    x = fft_filter(decode(fetch(MUSIC["original"], sources, cache), 2), shelf_gain(MUSIC["graves_db"]))
+    """El bucle, estéreo, a su volumen. El tono y los graves se bajan en la canción entera, antes
+    de cortarla: así ni rubberband ni el filtro ven un borde y el empalme queda igual de limpio."""
+    x = decode(fetch(MUSIC["original"], sources, cache), 2, TONO, keep_tempo=True)
+    x = fft_filter(x, shelf_gain(MUSIC["graves_db"]))
     s, f = samples(MUSIC["inicio"]), samples(MUSIC["fundido"])
     y = x[s:s + LOOP].copy()
     w = (0.5 - 0.5 * np.cos(np.pi * (np.arange(f) + 0.5) / f))[:, None]

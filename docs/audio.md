@@ -1,8 +1,9 @@
 # Sonido y música
 
 **Estado:** la música y los efectos son ahora grabaciones con licencia CC0 (apartado 19): un
-bucle de 80 s de una canción de dance pop y efectos de fichas, monedas y pizzicato. Sustituyen a
-la D1a-2 y a los efectos generados (apartados 17 y 18). Falta escucharlo en un móvil.
+bucle de 80 s de una canción de dance pop y efectos de fichas, monedas y pizzicato, todo 4
+semitonos más grave que el original. Sustituyen a la D1a-2 y a los efectos generados (apartados 17
+y 18). Falta escucharlo en un móvil.
 
 Objetivo: efectos para lo que hace el jugador y para los momentos importantes, música tranquila en
 bucle y, si encaja, ambiente de montaña. Tiene que acompañar el estilo pintado y cálido de la
@@ -1173,165 +1174,30 @@ instrumentos (pluck, campana FM y colchón de supersierras).
 
 | Archivo | Cuándo suena | Qué es | Sonoridad | Dura | Tamaño |
 |---|---|---|---|---|---|
-| `sfx_tap_1…4` | La Taquilla | Mazo de madera, do y sol alternos, casi sin sala | −24 | 0,30–0,34 s | 5 KB cada uno |
-| `sfx_buy_flow` | Comprar en Afluencia | Pluck y campana: do y sol, una quinta que sube | −20 | 1,04 s | 10 KB |
-| `sfx_buy_slopes` | Comprar en Pistas | Campana y un roce de esquís | −20 | 1,28 s | 11 KB |
-| `sfx_buy_services` | Comprar en Servicios | Mazo de madera, más cálido | −20 | 0,98 s | 7 KB |
-| `sfx_buy_upgrades` | Comprar en Mejoras | Pluck cuadrado, más de máquina | −20 | 0,96 s | 9 KB |
-| `sfx_buy_perk` | Una ventaja con Cristales | Las dos notas en cristal, una octava más arriba | −20 | 1,54 s | 10 KB |
-| `sfx_lift` | Mejorar un remonte | El «clonc» del mecanismo y un arpegio que sube | −18 | 1,26 s | 12 KB |
-| `sfx_milestone` | Un hito (×2) | Cuatro campanitas rápidas: do, mi, sol y do | −21 | 1,00 s | 9 KB |
-| `sfx_reward` | El premio de un anuncio | Una subida que acaba en brillo | −18 | 1,68 s | 14 KB |
-| `sfx_offer` | La oferta del día | Dos campanitas | −20 | 1,20 s | 9 KB |
-| `sfx_snow` | Empieza una nevada | Copos que caen (campanas que bajan) y un soplo de viento | −18 | 2,24 s | 18 KB |
-| `sfx_achievement` | Un logro | Arpegio y un acorde que florece | −16 | 2,34 s | 20 KB |
-| `sfx_zone` | Zona nueva | Dos acordes (fa y do) y una frase corta | −16 | 2,52 s | 21 KB |
-| `sfx_season` | Temporada nueva | Re menor, sol y do, y un golpe al llegar | −16 | 2,40 s | 22 KB |
-| `sfx_station` | Estación nueva | Una subida, el acorde entero y una cascada | −16 | 2,40 s | 20 KB |
-| `sfx_offline` | El resumen al volver | Un acorde suave de bienvenida | −18 | 1,88 s | 16 KB |
+| `sfx_tap_1…4` | La Taquilla | Fichas que chocan: tres grabaciones y la primera, 2 semitonos más grave | −26 | 0,14–0,18 s | 6 KB cada uno |
+| `sfx_buy_flow` | Comprar en Afluencia | Unas monedas | −20 | 0,38 s | 10 KB |
+| `sfx_buy_slopes` | Comprar en Pistas | Un puñado de monedas | −20 | 0,56 s | 12 KB |
+| `sfx_buy_services` | Comprar en Servicios | Las monedas de Afluencia, 3 semitonos más graves | −20 | 0,46 s | 10 KB |
+| `sfx_buy_upgrades` | Comprar en Mejoras | Un clic de metal | −20 | 0,48 s | 10 KB |
+| `sfx_buy_perk` | Una ventaja con Cristales | Pizzicato: mi♭ y la♭ | −20 | 0,72 s | 9 KB |
+| `sfx_lift` | Mejorar un remonte | Un pestillo de metal y pizzicato que sube: la♭, si♭, do y re♭ | −18 | 1,24 s | 14 KB |
+| `sfx_milestone` | Un hito (×2) | Pizzicato: la♭ y si♭ | −21 | 0,78 s | 9 KB |
+| `sfx_reward` | El premio de un anuncio | Pizzicato: la escala de tonos enteros que sube (suena a magia) | −18 | 1,18 s | 14 KB |
+| `sfx_offer` | La oferta del día | Pizzicato: si♭ y la♭ | −20 | 0,78 s | 9 KB |
+| `sfx_snow` | Empieza una nevada | Pizzicato: la escala de tonos enteros que baja, como los copos | −18 | 1,24 s | 14 KB |
+| `sfx_achievement` | Un logro | Pizzicato: la♭, mi♭ y la♭ grave (un final) | −16 | 0,68 s | 9 KB |
+| `sfx_zone` | Zona nueva | Pizzicato: la♭, si♭, do, re♭, mi♭ y la♭ | −16 | 1,38 s | 15 KB |
+| `sfx_season` | Temporada nueva | Pizzicato: la♭, si♭, mi♭, re♭, re♭, mi♭ y la♭ | −16 | 1,60 s | 16 KB |
+| `sfx_station` | Estación nueva | La escala que sube y el final de la♭, mi♭ y la♭ grave | −16 | 1,56 s | 17 KB |
+| `sfx_offline` | El resumen al volver | Pizzicato: re♭, do, si♭ y la♭, que se posa | −18 | 1,10 s | 12 KB |
 
-La sonoridad va en LUFS (máximo momentáneo). Los efectos suman 228 KB; con la música, 819 KB.
+La sonoridad va en LUFS (máximo momentáneo). Los efectos suman 202 KB.
 
-**El código.** `SoundFiles` nombra cada archivo (`R.raw.*`), y así la versión optimizada no los
-quita. `SoundFilesTest` comprueba:
-
-- que cada efecto tenga su archivo, con su nombre, y que no sobre ninguno;
-- que los efectos sean mono;
-- que los grandes duren lo que baja la música y acaben antes de que vuelva del todo;
-- que los toques de la Taquilla acaben en 400 ms;
-- que la música sea estéreo y dure 40 compases justos, a la muestra;
-- que todo quepa en 1,5 MB.
-
-**No va el ambiente** (viento y gente de la estación). Con la música dance de fondo apenas se
-oiría, y sería una capa más que cansa. Si se quiere, iría bajo el interruptor de «Música»
-(apartado 7).
-
-### Fase 4: las comprobaciones
-
-*Con los sonidos CC0, la comprobación es `python3 tools/sound/cc0.py --check` (apartado 19).*
-
-Dos órdenes miden los archivos de la app con `ebur128` de ffmpeg, sin generarlos ni cambiarlos.
-Tardan unos segundos y salen con error si algo falla:
-
-```bash
-python3 tools/sound/effects.py --check
-```
-
-```bash
-python3 tools/sound/music.py --check-file
-```
-
-- **Efectos:** cada uno a medio LU de su sonoridad, con el pico por debajo de −1 dBTP. Los 19,
-  bien (la tabla de la fase 3).
-- **Música:**
-  - 3 587 797 muestras, las justas;
-  - −23,1 LUFS, con el pico a −10,0 dBTP y un rango de 2,2 LU;
-  - el empalme, comparado con los otros 39 inicios de compás (en todos entra el bombo): el salto
-    entre muestras queda en el percentil 72 y el cambio de espectro en 10 ms, en el 39. En
-    agudos, 1,1 dB sobre la mediana: no hay clic.
-
-**`AndroidAudioTest`** (Robolectric, con los archivos de la app; SoundPool y MediaPlayer son de
-mentira, pero se ve qué se les pide):
-
-- Un efecto no suena hasta que está cargado. Después suena una vez, con su prioridad y la
-  velocidad en ×2 como mucho. Tras soltarlo, no suena nada.
-- La música pide el foco, entra con un fundido y deja el segundo reproductor preparado detrás.
-  Un aviso grande la baja a la mitad (6 dB) y luego vuelve. Al apagarla sale con un fundido y se
-  pausa.
-- Al acabar una vuelta, el segundo pasa a ser el que suena y se prepara un tercero.
-- Al soltarlo se liberan los reproductores y el foco.
-
-Lo que no se puede comprobar aquí es cómo suena en un móvil de verdad: no hay emulador ni
-dispositivo. Hay que escucharlo en uno, sobre todo el empalme (a 1:21) y el volumen de los
-efectos frente a la música.
-
-### Fase 5: la APK
-
-- La APK optimizada (R8) pesa 5,02 MB: 0,82 MB más que la anterior (4,16 MB). El tope era 1,5 MB.
-- Lleva los 20 archivos de sonido sin comprimir, que es como MediaPlayer y SoundPool los leen
-  del APK. R8 acorta el nombre de cada archivo, pero el recurso conserva el suyo
-  (`raw/music_loop`, `raw/sfx_tap_1`…) y ninguno se queda fuera al recortar.
-- Para probarla en un móvil va firmada con la clave de depuración. La de publicación sigue
-  saliendo sin firmar.
-
-## 19. Sonidos CC0
-
-No gustaron ni la D1a-2 ni los efectos generados. Ahora todo sale de grabaciones con licencia
-CC0 1.0 (dominio público): se pueden usar, cambiar y vender sin pedir permiso ni dar créditos.
-
-### De dónde salen
-
-La ficha de cada original (dirección, página de la licencia y huella sha256) está en
-`tools/sound/sources.json`.
-
-- **La música:** una canción de dance pop de un sello de música CC0. La página del álbum enlaza
-  la licencia CC0 1.0: <https://loyaltyfreakmusic.com/music/positive-attitude/>. Se baja de su
-  copia en archive.org, que también la marca CC0 y publica la huella del archivo (coincide).
-- **Los efectos:** tres paquetes de sonidos para juegos de un mismo autor, en una copia de
-  archive.org (<https://archive.org/details/KenneyGameAssets>): jingles cortos, sonidos de rol
-  (monedas y metal) y juegos de mesa (fichas). El `license.txt` de los tres dice CC0. Otros
-  paquetes de la misma copia (casino, interfaz y digital) traen un texto que deja usarlos sin
-  créditos, pero no dice CC0: se han dejado fuera.
-- Descartados: OpenGameArt y Free Music Archive piden a los asistentes de IA que no entren
-  (apartado 10); Freesound no deja bajar con programas; y dos bancos más rechazan las descargas
-  desde aquí.
-
-### La música
-
-**Cómo se eligió.** En el sello se miraron 12 álbumes (132 canciones) con licencia CC0, con
-medidas de ffmpeg: tempo, tono, brillo, graves, volumen y cuánto varía. Se buscaba lo que salió
-de las paradas: dance pop de fondo, tipo radio, con poca marcha, un bucle plano y graves. Se
-descartaron las versiones de canciones conocidas y los remixes de otros autores.
-
-La elegida es **«Street of love»**, del álbum *POSITIVE ATTITUDE !*: 120 ppm justos, do mayor, con
-muchos graves y un volumen que casi no se mueve (rango de 1,2 LU en toda la canción).
-
-**El bucle:**
-
-- 40 compases a 120 ppm desde el 1:01,53 de la canción: 80 s, que son 3 528 000 muestras
-  justas. Se buscó, entre todos los pares de compases, el inicio y el final cuyos alrededores más
-  se parecen (ritmo, bandas de frecuencia y acordes).
-- El último tiempo (0,5 s) se funde con el tiempo de antes del inicio. Al dar la vuelta, la
-  canción sigue como seguía.
-- Comprobado como el de antes, con los otros 39 inicios de compás: el salto entre muestras queda
-  en el percentil 85 y el cambio de espectro en 10 ms, en el 28. En agudos, 0,7 dB sobre la
-  mediana: no hay clic. Los 2 s de antes y de después del empalme miden lo mismo (−21,5 LUFS).
-
-**Volumen.** La canción tiene muchos graves: de 40 a 200 Hz, 4 a 7 dB por encima de los medios.
-
-- Se rebajan 4 dB por debajo de 150 Hz, para que de fondo no retumbe con auriculares.
-- Por el altavoz de un móvil (de 400 Hz a 9 kHz) suena a −27 LUFS, casi como la música de antes
-  (−26,4). Así los efectos quedan igual de claros sobre ella.
-- Con auriculares mide −20,6 LUFS (antes, −23,1). El pico, −8,8 dBTP; el rango, 1,5 LU.
-- Estéreo, Vorbis calidad 3: 920 KB.
-
-### Los efectos
-
-19 archivos `sfx_*.ogg` en mono, con los mismos nombres que antes.
-
-| Archivo | Cuándo suena | Qué es | Sonoridad | Dura | Tamaño |
-|---|---|---|---|---|---|
-| `sfx_tap_1…4` | La Taquilla | Fichas que chocan: tres grabaciones y la primera, 2 semitonos más grave | −26 | 0,14–0,16 s | 6 KB cada uno |
-| `sfx_buy_flow` | Comprar en Afluencia | Unas monedas | −20 | 0,30 s | 10 KB |
-| `sfx_buy_slopes` | Comprar en Pistas | Un puñado de monedas | −20 | 0,44 s | 11 KB |
-| `sfx_buy_services` | Comprar en Servicios | Las monedas de Afluencia, 3 semitonos más graves | −20 | 0,36 s | 10 KB |
-| `sfx_buy_upgrades` | Comprar en Mejoras | Un clic de metal | −20 | 0,38 s | 9 KB |
-| `sfx_buy_perk` | Una ventaja con Cristales | Pizzicato: sol y do | −20 | 0,58 s | 9 KB |
-| `sfx_lift` | Mejorar un remonte | Un pestillo de metal y pizzicato que sube: do, re, mi y fa | −18 | 0,98 s | 13 KB |
-| `sfx_milestone` | Un hito (×2) | Pizzicato: do y re | −21 | 0,62 s | 9 KB |
-| `sfx_reward` | El premio de un anuncio | Pizzicato: la escala de tonos enteros que sube (suena a magia) | −18 | 0,94 s | 13 KB |
-| `sfx_offer` | La oferta del día | Pizzicato: re y do | −20 | 0,62 s | 9 KB |
-| `sfx_snow` | Empieza una nevada | Pizzicato: la escala de tonos enteros que baja, como los copos | −18 | 0,98 s | 13 KB |
-| `sfx_achievement` | Un logro | Pizzicato: do, sol y do grave (un final) | −16 | 0,54 s | 8 KB |
-| `sfx_zone` | Zona nueva | Pizzicato: do, re, mi, fa, sol y do | −16 | 1,10 s | 14 KB |
-| `sfx_season` | Temporada nueva | Pizzicato: do, re, sol, fa, fa, sol y do | −16 | 1,28 s | 15 KB |
-| `sfx_station` | Estación nueva | La escala que sube y el final de do, sol y do grave | −16 | 1,24 s | 16 KB |
-| `sfx_offline` | El resumen al volver | Pizzicato: fa, mi, re y do, que se posa | −18 | 0,88 s | 11 KB |
-
-La sonoridad va en LUFS (máximo momentáneo). Los efectos suman 192 KB.
-
-- **En el tono de la música.** Los jingles se pasan a do mayor, como un disco a otra velocidad.
-  Los que iban en mi♭ bajan 3 semitonos (duran un 19 % más) y los que iban en re, 2 (un 12 %).
+- **En el tono de la música.** Los jingles se pasan a do mayor, el tono de la canción original:
+  los que iban en mi♭ bajan 3 semitonos y los que iban en re, 2.
+- **Más graves, como la música.** Después, todos los efectos bajan 4 semitonos más (a la♭ mayor
+  los jingles), como un disco más lento: duran un 26 % más. Las fichas, las monedas y el metal
+  también bajan. La Taquilla apenas se alarga, porque la cola se corta igual.
 - **Como antes:** sin graves por debajo de 120 Hz, la cola cortada cuando queda 45 dB por debajo
   y cada uno a su sonoridad, con el pico por debajo de −1,5 dBTP.
 - **La Taquilla va 2 dB más baja** que el toque de antes. Un golpe de 5 ms se oye más de lo que
@@ -1339,8 +1205,9 @@ La sonoridad va en LUFS (máximo momentáneo). Los efectos suman 192 KB.
   punta (1–2 dB en 5 ms).
 - **Vorbis calidad 6.** Con menos, un golpe tan corto sale hasta 1 dB más alto o más bajo según
   cómo caiga.
-- **Los avisos grandes duran menos** que antes: de 0,5 a 1,3 s, en vez de 2–2,5. La música baja
-  lo que dura cada uno (`Sfx.duckMillis`) y ha vuelto del todo cuando acaba la cola.
+- **Los avisos grandes duran menos** que los generados: de 0,7 a 1,6 s, en vez de 2–2,5. La música
+  baja mientras suena cada uno (`Sfx.duckMillis`, su duración redondeada a la décima de segundo
+  por abajo) y vuelve en 0,6 s.
 
 ### El script
 
@@ -1368,6 +1235,10 @@ python3 tools/sound/cc0.py --check
 
 **Para cambiar de canción o de efecto:** se añade el original a `sources.json` (dirección, huella
 y licencia) y se cambia `MUSIC` (canción, tempo, inicio y compases) o `EFFECTS` en `cc0.py`.
+
+**Para cambiar el tono:** `TONO` en `cc0.py`, en semitonos (0 es el de la canción; ahora, −4). Los
+jingles lo siguen solos. Los avisos cambian de duración con él: hay que poner `Sfx.duckMillis` a
+la nueva, que `SoundFilesTest` comprueba.
 
 **Tests.** `SoundFilesTest` espera el bucle de 80 s (40 compases a 120 ppm) y las nuevas
 duraciones de los avisos; `AndroidAudioTest`, una música de 80 s.
