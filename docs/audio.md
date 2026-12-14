@@ -1243,6 +1243,6 @@ la nueva, que `SoundFilesTest` comprueba.
 **Tests.** `SoundFilesTest` espera el bucle de 80 s (40 compases a 120 ppm) y las nuevas
 duraciones de los avisos; `AndroidAudioTest`, una música de 80 s.
 
-**Tamaño:** los 20 archivos ocupan 1,14 MB (antes, 0,82 MB). La APK optimizada pesa 5,32 MB:
-1,16 MB más que sin sonidos (4,16 MB). El tope era 1,5 MB. Los sonidos siguen dentro sin
+**Tamaño:** los 20 archivos ocupan 1,08 MB (los generados, 0,82 MB). La APK optimizada pesa
+5,27 MB: 1,11 MB más que sin sonidos (4,16 MB). El tope era 1,5 MB. Los sonidos siguen dentro sin
 comprimir y con su nombre de recurso.
